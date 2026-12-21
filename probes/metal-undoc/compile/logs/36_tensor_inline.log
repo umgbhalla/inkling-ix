@@ -1,0 +1,38 @@
+36_tensor_inline.metal:5:60: error: no matching constructor for initialization of 'tensor<half, extents<int, 8, 8>, metal::tensor_inline>'
+    thread tensor<half, extents<int, 8, 8>, tensor_inline> tile(in, extents<int, 8, 8>());
+                                                           ^    ~~~~~~~~~~~~~~~~~~~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1884:14: note: candidate constructor template not viable: cannot pass pointer to address space 'device' as a pointer to default address space in 1st argument
+  METAL_FUNC tensor(data_handle_type ptr,
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:2089:14: note: candidate template ignored: could not match 'tensor<metal::__tensor_base<metal::tensor<half, metal::extents<int, 8, 8>, metal::tensor_inline>>::element_type, OtherExtents, metal::tensor_inline>' (aka 'tensor<half, OtherExtents, metal::tensor_inline>') against 'device half *'
+  METAL_FUNC tensor(const thread tensor<element_type, OtherExtents, tensor_inline, Tags...> &other,
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1905:14: note: candidate constructor not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC tensor(const thread tensor &other) thread {
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1913:23: note: candidate constructor template not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC explicit tensor(const thread tensor<element_type, OtherExtents, tensor_inline, Tags...> &other) thread
+                      ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1922:14: note: candidate constructor template not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC tensor(const thread  tensor<element_type, OtherExtents, tensor_handle, OtherTags...> &other) thread
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1958:14: note: candidate constructor template not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC tensor(const device  tensor<element_type, OtherExtents, tensor_handle, OtherTags...> &other) thread
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1995:14: note: candidate constructor template not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC tensor(const device coherent(device) tensor<element_type, OtherExtents, tensor_handle, OtherTags...> &other) thread
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:2032:14: note: candidate constructor template not viable: requires single argument 'other', but 2 arguments were provided
+  METAL_FUNC tensor(const constant  tensor<element_type, OtherExtents, tensor_handle, OtherTags...> &other) thread
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1866:14: note: candidate constructor template not viable: requires 3 arguments, but 2 were provided
+  METAL_FUNC tensor(data_handle_type ptr,
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:2077:14: note: candidate constructor template not viable: requires 3 arguments, but 2 were provided
+  METAL_FUNC tensor(const thread tensor<element_type, OtherExtents, tensor_inline, Tags...> &other,
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:1854:14: note: candidate constructor not viable: requires 0 arguments, but 2 were provided
+  METAL_FUNC tensor() thread
+             ^
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "36_tensor_inline.metal", "-o", "air/36_tensor_inline.air"], "wall_s": 0.024, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

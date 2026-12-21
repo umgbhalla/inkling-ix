@@ -1,0 +1,5 @@
+49_bfloat2_vec.metal:6:21: error: functional-style cast from 'float' to 'bfloat2' (vector of 2 'bfloat' values) is not allowed
+    bfloat2 w = v + bfloat2(1.0f);
+                    ^~~~~~~~~~~~
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "49_bfloat2_vec.metal", "-o", "air/49_bfloat2_vec.air"], "wall_s": 0.019, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

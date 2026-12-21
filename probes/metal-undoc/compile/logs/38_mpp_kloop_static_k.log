@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "38_mpp_kloop_static_k.metal", "-o", "air/38_mpp_kloop_static_k.air"], "wall_s": 0.097, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

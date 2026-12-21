@@ -1,0 +1,1 @@
+metal: error: cannot use 'assembler' output with multiple -arch options

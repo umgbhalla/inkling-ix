@@ -1,0 +1,19 @@
+=== float_tiny ===
+TINY fast: 1e-38->0x00000000(0) 1e-30->0x00000000(0) 1e-20->0x00000000(0) 1e-10->0x00000000(0) 1e-08->0x00000000(0) 1e-06->0x3587fff8(1.01328e-06) 1e-05->0x3727ff92(1.00135e-05) 0.001->0x3a83126a(0.000999999)
+TINY precise: 1e-38->0x006ce3ee(1e-38) 1e-30->0x0da24260(1e-30) 1e-20->0x1e3ce508(1e-20) 1e-10->0x2edbe6ff(1e-10) 1e-08->0x322bcc77(1e-08) 1e-06->0x358637bd(1e-06) 1e-05->0x3727c5ac(1e-05) 0.001->0x3a83126c(0.001)
+=== float_contract ===
+CONTRACT pragma_off fmaMatch=994/1024 separateMatch=1024/1024
+=== bfloat_mma ===
+BFLOAT_MMA k_bf16 threads=131072 TFLOPS=12.95 out0=16390.0 (expect 2054)
+BFLOAT_MMA k_half threads=131072 TFLOPS=15.61 out0=16390.0 (expect 2054)
+=== mpp bfloat ===
+MPP lib=mpp_bf16.metallib M=1024 N=1024 K=1024 reps=5 median_s=0.0034 TFLOPS=3.14
+MPP lib=mpp_bf16.metallib M=2048 N=2048 K=2048 reps=2 median_s=0.0048 TFLOPS=7.10
+=== overlap ===
+OVERLAP seq_s=0.0906 par_s=0.0825 speedup=1.098 (MMA 40 reps + 20x512MB copy)
+=== io ===
+IO posix_read_copy MB=128 ms=16.46 GBps=8.15
+IO mtlio_batched MB=128 chunks=16 ms=1.69 GBps=79.37
+=== step ===
+STEP classic_us p50=142.1 p90=155.1 p99=234.0
+STEP mtl4_us p50=71.0 p90=81.1 p99=185.0 speedup=2.00x

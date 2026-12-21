@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "46_reduce_rows_fixed.metal", "-o", "air/46_reduce_rows_fixed.air"], "wall_s": 0.103, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

@@ -1,0 +1,35 @@
+08_tensor_basic.metal:11:17: error: no member named 'static_slice' in 'metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto sA = A.static_slice<8, 8>(0, 0);
+              ~ ^
+08_tensor_basic.metal:11:33: error: expected unqualified-id
+    auto sA = A.static_slice<8, 8>(0, 0);
+                                ^
+08_tensor_basic.metal:11:32: error: expected ';' at end of declaration
+    auto sA = A.static_slice<8, 8>(0, 0);
+                               ^
+                               ;
+08_tensor_basic.metal:12:17: error: no member named 'static_slice' in 'metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto sB = B.static_slice<8, 8>(0, 0);
+              ~ ^
+08_tensor_basic.metal:12:33: error: expected unqualified-id
+    auto sB = B.static_slice<8, 8>(0, 0);
+                                ^
+08_tensor_basic.metal:12:32: error: expected ';' at end of declaration
+    auto sB = B.static_slice<8, 8>(0, 0);
+                               ^
+                               ;
+08_tensor_basic.metal:13:17: error: no member named 'static_slice' in 'metal::tensor<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto sC = C.static_slice<8, 8>(0, 0);
+              ~ ^
+08_tensor_basic.metal:13:33: error: expected unqualified-id
+    auto sC = C.static_slice<8, 8>(0, 0);
+                                ^
+08_tensor_basic.metal:13:32: error: expected ';' at end of declaration
+    auto sC = C.static_slice<8, 8>(0, 0);
+                               ^
+                               ;
+08_tensor_basic.metal:19:5: error: type 'tensor<device float, dextents<int32_t, 2>>' (aka 'tensor<device float, extents<int, 18446744073709551615UL, 18446744073709551615UL>>') does not provide a call operator
+    C(1, 1) = float(e + s);
+    ^
+10 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "08_tensor_basic.metal", "-o", "air/08_tensor_basic.air"], "wall_s": 0.053, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

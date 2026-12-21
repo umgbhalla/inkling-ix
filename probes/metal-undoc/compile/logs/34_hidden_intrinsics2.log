@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "34_hidden_intrinsics2.metal", "-o", "air/34_hidden_intrinsics2.air"], "wall_s": 0.021, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

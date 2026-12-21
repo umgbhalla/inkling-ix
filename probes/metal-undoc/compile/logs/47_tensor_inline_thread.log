@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "47_tensor_inline_thread.metal", "-o", "air/47_tensor_inline_thread.air"], "wall_s": 0.029, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

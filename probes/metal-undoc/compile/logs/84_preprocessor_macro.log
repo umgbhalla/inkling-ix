@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "84_preprocessor_macro.metal", "-o", "air/84_preprocessor_macro.air"], "wall_s": 0.021, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

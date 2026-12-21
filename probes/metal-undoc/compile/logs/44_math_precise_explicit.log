@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "44_math_precise_explicit.metal", "-o", "air/44_math_precise_explicit.air"], "wall_s": 0.02, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

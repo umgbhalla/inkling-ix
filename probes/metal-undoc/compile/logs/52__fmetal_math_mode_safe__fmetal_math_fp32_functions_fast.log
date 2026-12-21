@@ -1,0 +1,1 @@
+metal: error: unsupported argument 'safe -fmetal-math-fp32-functions=fast' to option '-fmetal-math-mode='

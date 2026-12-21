@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "48_mpp_thread_scope_include.metal", "-o", "air/48_mpp_thread_scope_include.air"], "wall_s": 0.095, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

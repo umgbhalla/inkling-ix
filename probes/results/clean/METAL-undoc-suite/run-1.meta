@@ -1,0 +1,6 @@
+probe=METAL-undoc-suite run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix && bash probes/metal-undoc/run_probes.sh
+wall_s=0.967
+pre_load=2.82 pre_gpu=0 post_load=2.76 post_gpu=0 max_other_cpu=98.4
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=322300832 after=322299316

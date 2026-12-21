@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "76_mpp_conv2d_bfloat.metal", "-o", "air/76_mpp_conv2d_bfloat.air"], "wall_s": 0.093, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

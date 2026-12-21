@@ -1,0 +1,26 @@
+In module 'metal_stdlib' imported from 02_simdgroup_half_16x16.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:94:3: error: static_assert failed due to requirement '_valid_simdgroup_matrix_size(16, 16)' "invalid size for 'simdgroup_matrix'"
+  static_assert(_valid_simdgroup_matrix_size(Cols, Cols), "invalid size for 'simdgroup_matrix'");
+  ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+02_simdgroup_half_16x16.metal:5:40: note: in instantiation of template class 'metal::simdgroup_matrix<half, 16>' requested here
+    simdgroup_matrix<half, 16, 16> a = make_filled_simdgroup_matrix<half, 16, 16>(1.0h);
+                                       ^
+In module 'metal_stdlib' imported from 02_simdgroup_half_16x16.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:126:10: error: type '_make_filled_simdgroup_matrix_impl<half, 16, 16>' does not provide a call operator
+  return _make_filled_simdgroup_matrix_impl<T, Cols, Rows>()(T(value));
+         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+02_simdgroup_half_16x16.metal:5:40: note: in instantiation of function template specialization 'metal::make_filled_simdgroup_matrix<half, 16, 16, half, void>' requested here
+    simdgroup_matrix<half, 16, 16> a = make_filled_simdgroup_matrix<half, 16, 16>(1.0h);
+                                       ^
+In module 'metal_stdlib' imported from 02_simdgroup_half_16x16.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:181:3: error: type '_simdgroup_store_impl<half, metal::ulong, 0, 16, 16>' (aka '_simdgroup_store_impl<half, unsigned long, 0, 16, 16>') does not provide a call operator
+  _simdgroup_store_impl<T, ulong, __METAL_SIMDGROUP_LOAD_STORE_BOUNDS_CHECK_NONE__, Cols, Rows>()(a, dst, elements_per_row, matrix_origin, transpose_matrix);
+  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+02_simdgroup_half_16x16.metal:6:5: note: in instantiation of function template specialization 'metal::simdgroup_store<half, 16, 16>' requested here
+    simdgroup_store(a, out, 16, ulong2(0, 0), false);
+    ^
+3 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "02_simdgroup_half_16x16.metal", "-o", "air/02_simdgroup_half_16x16.air"], "wall_s": 0.033, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

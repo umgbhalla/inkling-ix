@@ -1,0 +1,40 @@
+# Goal: undocumented / untested Metal features with clear inference gains (M4 Max)
+
+## Requirements
+1. Find Metal (GPU) features relevant to inference (matmul/MMA, memory streaming, launch/compile,
+   determinism/numerics, instrumentation) that are poorly documented or untested on this Mac.
+2. Never risk a kernel panic:
+   - static header/dyld/strings inspection and compile-only (`xcrun metal`) probes first;
+   - runtime probes only via `probes/harness/ixprobe` (GPU lease, idle gate), one at a time,
+     short (<2 s active work), tiny valid descriptors first, public Metal API only, no private
+     IOGPU/AGX/ANE runtime calls, no sudo, no system-setting changes;
+   - every new probe compiled with `taskpolicy -b nice -n 19` and run through a timeout/child guard;
+   - cap buffers <=1 GiB; never repeat the 56 GiB memory-touch probe;
+   - after any crash, stop, inspect logs, blacklist the feature.
+3. Every number tagged [M] measured, [S] source, [E] estimate; record baseline and variant.
+4. "Clear gain" = a reproducible measured improvement (speed/tok/s/mm/s >=5% beyond noise, or a
+   correctness/determinism/rounding gain, or a large cold-start reduction) that survives a second run.
+5. Deliverables: `probes/results/METAL-UNDOC.md` (methods, raw numbers, verdict per feature),
+   `probes/results/METAL-*.txt` raw outputs, packet card `packets/R-METAL-UNDOC.md`, updates to
+   `spec/05-hwmodel-search.md`/`spec/13-research-gaps.md` where relevant, scratch cleanup, commit/push
+   only own files after `git pull --rebase`.
+6. Agent comms: read/append `.comms/log.md`, ping ix-lean with rex for anything needed; ix-metal owns
+   the GPU lease and Metal probes.
+
+## Candidate queue (safe order)
+- [x] Float control: `MTLCompileOptions.mathFloatingPointFunctions = .precise` vs `.fast`,
+      `mathMode`, `preserveInvariance`, `-ffp-contract` / pragma contract.
+- [x] MPP `matmul2d` `relaxed_precision=true` vs false: no speed gain (interleaved AB).
+- [x] `MTLBinaryArchive`: 16 heavy kernels cold 134.67 ms → archived 0.83 ms (~162×).
+- [ ] `MTL4PipelineDataSetSerializer` / `MTL4Archive` if classic archive works.
+- [x] Buffer storage modes (`shared` vs `private`) read bandwidth: no gain (535 vs 544 GB/s).
+- [x] `MTL4CommandQueue` vs classic: empty p50 100→64 µs; 8-dispatch step 142→71 µs (2.00×).
+- [x] Blit-compute overlap 1.098×; MTLIO batched loads 79.37 vs 8.15 GB/s (9.74×).
+- [x] Static/compile-only: bf16 native `bfloat`; int4b MPP compiles; convolution/coop compiles; no 16x16 simdgroup.
+- [x] `MTLMathFloatingPointFunctions` speed cost measured; MTL4 counters/serializer documented from sources.
+- [x] MTL4 ML encoder/tensor view pools documented as low-value/untested for custom kernels (METAL-WEB.md).
+
+## Current evidence
+- `METAL-float-control.txt`: precise math functions drop tanh max error 403→1 ULP, exp 6→1, rsqrt 1→0;
+  FMA contraction unchanged (1024/1024) for all mathMode/preserveInvariance combos (gain: correctness).
+- Pending: MPP relaxed, binary archive, storage, queue, static/web agent reports.

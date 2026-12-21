@@ -1,0 +1,32 @@
+In module 'metal_stdlib' imported from 59_simdgroup_int8.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:93:3: error: static_assert failed due to requirement 'is_simdgroup_matrix_element<int>::value' "invalid element type 'T' for 'simdgroup_matrix'"
+  static_assert(is_simdgroup_matrix_element<T>::value, "invalid element type 'T' for 'simdgroup_matrix'");
+  ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+59_simdgroup_int8.metal:5:37: note: in instantiation of template class 'metal::simdgroup_matrix<int, 8>' requested here
+    simdgroup_matrix<int, 8, 8> a = make_filled_simdgroup_matrix<int, 8, 8>(1);
+                                    ^
+In module 'metal_stdlib' imported from 59_simdgroup_int8.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:119:7: error: no member named 'thread_elements' in 'metal::simdgroup_matrix<int, 8>'
+    d.thread_elements() = __metal_simdgroup_matrix_8x8_init_filled(value);
+    ~ ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:126:10: note: in instantiation of member function 'metal::_make_filled_simdgroup_matrix_impl<int, 8, 8>::operator()' requested here
+  return _make_filled_simdgroup_matrix_impl<T, Cols, Rows>()(T(value));
+         ^
+59_simdgroup_int8.metal:5:37: note: in instantiation of function template specialization 'metal::make_filled_simdgroup_matrix<int, 8, 8, int, void>' requested here
+    simdgroup_matrix<int, 8, 8> a = make_filled_simdgroup_matrix<int, 8, 8>(1);
+                                    ^
+In module 'metal_stdlib' imported from 59_simdgroup_int8.metal:1:
+In module 'metal_simdgroup_matrix' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:148:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:170:42: error: no member named 'thread_elements' in 'metal::simdgroup_matrix<int, 8>'
+    __metal_simdgroup_matrix_8x8_store(a.thread_elements(), dst, elements_per_row, matrix_origin, transpose_matrix, B);
+                                       ~ ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:181:3: note: in instantiation of member function 'metal::_simdgroup_store_impl<int, unsigned long, 0, 8, 8>::operator()' requested here
+  _simdgroup_store_impl<T, ulong, __METAL_SIMDGROUP_LOAD_STORE_BOUNDS_CHECK_NONE__, Cols, Rows>()(a, dst, elements_per_row, matrix_origin, transpose_matrix);
+  ^
+59_simdgroup_int8.metal:6:5: note: in instantiation of function template specialization 'metal::simdgroup_store<int, 8, 8>' requested here
+    simdgroup_store(a, out, 8, ulong2(0, 0), false);
+    ^
+3 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "59_simdgroup_int8.metal", "-o", "air/59_simdgroup_int8.air"], "wall_s": 0.02, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

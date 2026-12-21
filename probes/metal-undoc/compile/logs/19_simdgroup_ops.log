@@ -1,0 +1,5 @@
+19_simdgroup_ops.metal:10:10: error: no viable conversion from 'metal::simd_vote' to 'uint' (aka 'unsigned int')
+    uint b = simd_ballot(x > 0.0f);
+         ^   ~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "19_simdgroup_ops.metal", "-o", "air/19_simdgroup_ops.air"], "wall_s": 0.02, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

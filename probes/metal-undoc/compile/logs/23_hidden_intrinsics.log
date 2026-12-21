@@ -1,0 +1,20 @@
+23_hidden_intrinsics.metal:9:5: error: no matching function for call to 'simdgroup_load'
+    simdgroup_load(a, in, 8);
+    ^~~~~~~~~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:147:17: note: candidate template ignored: deduced type 'const threadgroup half *' of 2nd parameter does not match adjusted type 'const constant half *' of argument [with T = half, Cols = 8, Rows = 8]
+METAL_FUNC void simdgroup_load(thread simdgroup_matrix<T, Cols, Rows> &d, const threadgroup T *src, ulong elements_per_row = Cols, ulong2 matrix_origin = ulong2(0, 0), bool transpose_matrix = false)
+                ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:152:17: note: candidate template ignored: deduced type 'const device half *' of 2nd parameter does not match adjusted type 'const constant half *' of argument [with T = half, Cols = 8, Rows = 8]
+METAL_FUNC void simdgroup_load(thread simdgroup_matrix<T, Cols, Rows> &d, const device T *src, ulong elements_per_row = Cols, ulong2 matrix_origin = ulong2(0, 0), bool transpose_matrix = false)
+                ^
+23_hidden_intrinsics.metal:10:5: error: no matching function for call to 'simdgroup_load'
+    simdgroup_load(b, in, 8);
+    ^~~~~~~~~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:147:17: note: candidate template ignored: deduced type 'const threadgroup half *' of 2nd parameter does not match adjusted type 'const constant half *' of argument [with T = half, Cols = 8, Rows = 8]
+METAL_FUNC void simdgroup_load(thread simdgroup_matrix<T, Cols, Rows> &d, const threadgroup T *src, ulong elements_per_row = Cols, ulong2 matrix_origin = ulong2(0, 0), bool transpose_matrix = false)
+                ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_simdgroup_matrix:152:17: note: candidate template ignored: deduced type 'const device half *' of 2nd parameter does not match adjusted type 'const constant half *' of argument [with T = half, Cols = 8, Rows = 8]
+METAL_FUNC void simdgroup_load(thread simdgroup_matrix<T, Cols, Rows> &d, const device T *src, ulong elements_per_row = Cols, ulong2 matrix_origin = ulong2(0, 0), bool transpose_matrix = false)
+                ^
+2 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "23_hidden_intrinsics.metal", "-o", "air/23_hidden_intrinsics.air"], "wall_s": 0.021, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

@@ -1,0 +1,9 @@
+MPP_AB mpp_relaxed_false.metallib dtype=f16 M=1024 reps=5 ms=1.336 TFLOPS=8.04
+MPP_AB mpp_relaxed_true.metallib dtype=f16 M=1024 reps=5 ms=1.307 TFLOPS=8.22
+MPP_AB mpp_bf16.metallib dtype=bf16 M=1024 reps=5 ms=1.337 TFLOPS=8.03
+MPP_AB mpp_relaxed_false.metallib dtype=f16 M=2048 reps=2 ms=3.423 TFLOPS=10.04
+MPP_AB mpp_relaxed_true.metallib dtype=f16 M=2048 reps=2 ms=3.459 TFLOPS=9.93
+MPP_AB mpp_bf16.metallib dtype=bf16 M=2048 reps=2 ms=3.146 TFLOPS=10.92
+MPP_AB mpp_relaxed_false.metallib dtype=f16 M=4096 reps=1 ms=9.019 TFLOPS=15.24
+MPP_AB mpp_relaxed_true.metallib dtype=f16 M=4096 reps=1 ms=9.057 TFLOPS=15.18
+MPP_AB mpp_bf16.metallib dtype=bf16 M=4096 reps=1 ms=9.065 TFLOPS=15.16

@@ -1,0 +1,30 @@
+18_mpp_reduce_rows.metal:11:17: error: no member named 'static_slice' in 'metal::tensor<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+              ~ ^
+18_mpp_reduce_rows.metal:11:34: error: expected unqualified-id
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+                                 ^
+18_mpp_reduce_rows.metal:11:33: error: expected ';' at end of declaration
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+                                ^
+                                ;
+In file included from 18_mpp_reduce_rows.metal:2:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h:10:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h:389:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h:8793:3: error: static_assert failed due to requirement '__tensor_ops_detail::__is_same_v<metal::execution_simdgroups<4>, metal::execution_simdgroups<1>>' "reduce_rows requires a single SIMD group"
+  static_assert(__tensor_ops_detail::__is_same_v<typename SrcLayout::scope_t,
+  ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h:595:22: note: in instantiation of function template specialization 'mpp::tensor_ops::__mutmul2d_detail::__reduce_rows<float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::extents<int, 18446744073709551615>, mpp::tensor_ops::__mutmul2d_detail::__operand_layout<{64, 32, 16, false, false, false, 0}, mpp::tensor_ops::__mutmul2d_detail::__matmul2d_cooperative_operand_index::destination, metal::execution_simdgroups<4>, half, half, float, int>, mpp::tensor_ops::__mutmul2d_detail::__reduction_operand_layout<{64, 32, 16, false, false, false, 0}, 0, metal::execution_simdgroups<4>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>, float, int>>' requested here
+  __mutmul2d_detail::__reduce_rows<ElementType, SrcExtents, DstExtents, SrcLayout, DstLayout>(
+                     ^
+18_mpp_reduce_rows.metal:15:22: note: in instantiation of function template specialization 'mpp::tensor_ops::reduce_rows<float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::extents<int, 18446744073709551615>, mpp::tensor_ops::__mutmul2d_detail::__operand_layout<{64, 32, 16, false, false, false, 0}, mpp::tensor_ops::__mutmul2d_detail::__matmul2d_cooperative_operand_index::destination, metal::execution_simdgroups<4>, half, half, float, int>, mpp::tensor_ops::__mutmul2d_detail::__reduction_operand_layout<{64, 32, 16, false, false, false, 0}, 0, metal::execution_simdgroups<4>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>, float, int>>' requested here
+    mpp::tensor_ops::reduce_rows(cT, rT, mpp::tensor_ops::reduction_operation::sum, 0.0f);
+                     ^
+In file included from 18_mpp_reduce_rows.metal:2:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h:10:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h:389:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h:8796:3: error: static_assert failed due to requirement '__tensor_ops_detail::__is_same_v<metal::execution_simdgroups<4>, metal::execution_simdgroups<1>>' "reduce_rows requires a single SIMD group"
+  static_assert(__tensor_ops_detail::__is_same_v<typename DstLayout::scope_t,
+  ^             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+5 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "18_mpp_reduce_rows.metal", "-o", "air/18_mpp_reduce_rows.air"], "wall_s": 0.094, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "33_coherent_tensor_atomic.metal", "-o", "air/33_coherent_tensor_atomic.air"], "wall_s": 0.046, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

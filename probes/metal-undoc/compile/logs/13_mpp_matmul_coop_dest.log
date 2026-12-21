@@ -1,0 +1,22 @@
+13_mpp_matmul_coop_dest.metal:15:20: error: use of undeclared identifier 'full'; did you mean 'all'?
+    #pragma unroll full
+                   ^~~~
+                   all
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_relational:734:17: note: 'all' declared here
+METAL_FUNC bool all(bool x)
+                ^
+13_mpp_matmul_coop_dest.metal:15:20: error: invalid argument of type 'bool (bool)'; expected an integer type
+    #pragma unroll full
+                   ^
+13_mpp_matmul_coop_dest.metal:20:20: error: use of undeclared identifier 'full'; did you mean 'all'?
+    #pragma unroll full
+                   ^~~~
+                   all
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_relational:734:17: note: 'all' declared here
+METAL_FUNC bool all(bool x)
+                ^
+13_mpp_matmul_coop_dest.metal:20:20: error: invalid argument of type 'bool (bool)'; expected an integer type
+    #pragma unroll full
+                   ^
+4 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "13_mpp_matmul_coop_dest.metal", "-o", "air/13_mpp_matmul_coop_dest.air"], "wall_s": 0.109, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

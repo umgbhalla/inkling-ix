@@ -1,0 +1,129 @@
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+In file included from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:11:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:140:25: error: no template named 'index_sequence'; did you mean 'integer_sequence'?
+      []<size_t... Pos>(index_sequence<Pos...>)
+                        ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:24:1: note: 'integer_sequence' declared here
+using integer_sequence = _integer_sequence<T, I...>;
+^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+In file included from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:11:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:140:40: error: template argument for template type parameter must be a type
+      []<size_t... Pos>(index_sequence<Pos...>)
+                                       ^~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:23:20: note: template parameter is declared here
+template <typename T, T... I>
+                   ^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+In file included from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:11:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:368:28: error: no template named 'common_type_t'
+        using CommonType = common_type_t<index_type, _OtherIndexType>;
+                           ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:369:25: error: unknown type name 'CommonType'
+        if (static_cast<CommonType>(lhs.extent(r)) !=
+                        ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:370:25: error: unknown type name 'CommonType'
+            static_cast<CommonType>(rhs.extent(r)))
+                        ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:407:1: error: C++ requires a type specifier for all declarations
+extents(IndexTypes...) -> extents<size_t, size_t(((void)sizeof(IndexTypes), dynamic_extent))...>;
+^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:438:14: error: no template named 'common_type_t'
+  using Tp = common_type_t<IndexType, From>;
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:439:22: error: unknown type name 'Tp'
+  return static_cast<Tp>(value) < static_cast<Tp>(extent);
+                     ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:439:47: error: unknown type name 'Tp'
+  return static_cast<Tp>(value) < static_cast<Tp>(extent);
+                                              ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:455:5: error: no template named 'index_sequence'; did you mean 'integer_sequence'?
+    index_sequence<Idxs...>, thread const Extents &ext, From... values)
+    ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:24:1: note: 'integer_sequence' declared here
+using integer_sequence = _integer_sequence<T, I...>;
+^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+In file included from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:11:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:455:20: error: template argument for template type parameter must be a type
+    index_sequence<Idxs...>, thread const Extents &ext, From... values)
+                   ^~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:23:20: note: template parameter is declared here
+template <typename T, T... I>
+                   ^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+In file included from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:11:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:464:44: error: expected expression
+      make_index_sequence<Extents::rank()>(), ext, values...);
+                                           ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:464:7: error: use of undeclared identifier 'make_index_sequence'
+      make_index_sequence<Extents::rank()>(), ext, values...);
+      ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__mdspan/extents.h:461:31: error: no return statement in constexpr function
+METAL_INTERNAL constexpr bool is_multidimensional_index_in(thread const Extents &ext, From... values)
+                              ^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:122:37: error: use of undeclared identifier 'is_volatile_v'
+  using __t_with_cv = conditional_t<is_volatile_v<U>, volatile __t_with_const, __t_with_const>;
+                                    ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:124:16: error: unknown type name '__t_with_cv'
+  using type = __t_with_cv;
+               ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:189:41: error: no template named 'add_pointer'; did you mean 'is_pointer'?
+using __tensor_data_handle_t = typename add_pointer<typename __tensor_data_handle_type<T>::type>::type;
+                                        ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_type_traits:617:8: note: 'is_pointer' declared here
+struct is_pointer : _is_pointer_impl<remove_cv_t<T>>
+       ^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:534:35: error: no template named 'index_sequence'; did you mean 'integer_sequence'?
+    : _offsets([&]<size_t... Pos>(index_sequence<Pos...>) {
+                                  ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:24:1: note: 'integer_sequence' declared here
+using integer_sequence = _integer_sequence<T, I...>;
+^
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+While building module 'metal_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:
+In file included from <module-includes>:1:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_tensor:534:50: error: template argument for template type parameter must be a type
+    : _offsets([&]<size_t... Pos>(index_sequence<Pos...>) {
+                                                 ^~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_utility:23:20: note: template parameter is declared here
+template <typename T, T... I>
+                   ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+While building module 'metal_stdlib' imported from 25_tensor_slice_index.metal:1:
+While building module 'metal_cooperative_tensor' imported from /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:
+In file included from <module-includes>:1:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:10:10: fatal error: could not build module 'metal_tensor'
+#include <metal_tensor>
+ ~~~~~~~~^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_stdlib:126:10: fatal error: could not build module 'metal_cooperative_tensor'
+#include <metal_cooperative_tensor>
+ ~~~~~~~~^
+25_tensor_slice_index.metal:1:10: fatal error: could not build module 'metal_stdlib'
+#include <metal_stdlib>
+ ~~~~~~~~^
+23 errors generated.

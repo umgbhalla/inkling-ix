@@ -1,0 +1,11 @@
+#include <metal_stdlib>
+using namespace metal;
+
+kernel void k(device half *out [[buffer(0)]], device half *in [[buffer(1)]]) {
+    simdgroup_matrix<half, 8, 8> a;
+    simdgroup_load(a, in, 8, ulong2(0, 0), false);
+    simdgroup_matrix<half, 8, 8> b;
+    simdgroup_load(b, in, 8, ulong2(0, 0), false);
+    simdgroup_matrix<half, 8, 8> c = a * b;
+    simdgroup_store(c, out, 8, ulong2(0, 0), false);
+}

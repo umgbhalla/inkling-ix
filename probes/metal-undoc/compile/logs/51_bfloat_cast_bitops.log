@@ -1,0 +1,5 @@
+51_bfloat_cast_bitops.metal:7:14: error: as_type cast from 'int' to 'bfloat' is not allowed
+    out[1] = as_type<bfloat>(as_type<ushort>(x) & ushort(0x7FFF));
+             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "51_bfloat_cast_bitops.metal", "-o", "air/51_bfloat_cast_bitops.air"], "wall_s": 0.019, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

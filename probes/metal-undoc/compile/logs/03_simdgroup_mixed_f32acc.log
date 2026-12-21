@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "03_simdgroup_mixed_f32acc.metal", "-o", "air/03_simdgroup_mixed_f32acc.air"], "wall_s": 0.022, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

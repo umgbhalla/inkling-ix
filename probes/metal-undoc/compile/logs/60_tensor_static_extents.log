@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "60_tensor_static_extents.metal", "-o", "air/60_tensor_static_extents.air"], "wall_s": 0.054, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

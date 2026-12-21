@@ -68,11 +68,12 @@ die-level size still not read from a primary source).
 Probe: `swiftc -O -framework Metal -framework Foundation probes/mma.swift -o probes/mma && ./probes/mma`
 plus `probes/mma_sweep.swift`, `probes/mma_check.swift`.
 
-- **bf16 in MSL**: `bfloat16` is an incomplete reserved type (`__Reserved_Name__Do_not_use_bfloat16`) and
-  `__HAVE_BFLOAT__` is not defined by the Metal compiler (32023.883) for this M4 target, in both
-  `xcrun metal -std=metal4.0` and runtime `MTLCompileOptions` (versions 3.1/3.2/4.0). No bf16 shader type
-  exists here; bf16 math must be emulated (unpack to fp32/fp16). Host `MTLDataTypeBFloat` / `MTLTensorDataTypeBFloat16`
-  exists for MTLTensor/MPP descriptors, but MSL scalar `bfloat16` does not compile. [M]
+- **bf16 in MSL (CORRECTED 2026-12-22)**: the MSL scalar type is **`bfloat`**, not `bfloat16`.
+  `__HAVE_BFLOAT__` is defined under `-std=metal4.0`; `bfloat`, `bfloat2/3/4`, `simdgroup_bfloat8x8`,
+  mixed `simdgroup_matrix<float,8,8>` with bfloat inputs, and MPP bfloat matmul all compile and run on
+  this M4 Max (runtime: simdgroup 12.95 TFLOPS with exact test output 16390; MPP bf16 15.16 TFLOPS at
+  4096^3 vs fp16 15.24). `bfloat16` is a reserved name/wide-vector typedef and fails. See
+  probes/results/METAL-UNDOC.md, METAL-STATIC.md. [M]
 - **half `simdgroup_matrix<half,8,8>`**: peak **14.98 TFLOPS** (131072 threads, 128 threads/group, 4/8/16
   independent accumulators; 1024 iterations of `simdgroup_multiply_accumulate` per kernel; 3 runs median).
   With loaded A/B operands: 14.50–14.98 TFLOPS. [M]

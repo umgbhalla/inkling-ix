@@ -1,0 +1,1 @@
+metal: error: unknown argument: '-fno-fast-math -ffp-contract=off'

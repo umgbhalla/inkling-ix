@@ -1,0 +1,17 @@
+42_mpp_matmul_missing_include.metal:7:27: error: use of undeclared identifier 'mpp'
+    constexpr auto desc = mpp::tensor_ops::matmul2d_descriptor(64, 32, static_cast<int>(dynamic_extent));
+                          ^
+42_mpp_matmul_missing_include.metal:8:5: error: use of undeclared identifier 'mpp'
+    mpp::tensor_ops::matmul2d<desc, execution_simdgroups<4>> op;
+    ^
+42_mpp_matmul_missing_include.metal:8:37: error: use of undeclared identifier 'execution_simdgroups'
+    mpp::tensor_ops::matmul2d<desc, execution_simdgroups<4>> op;
+                                    ^
+42_mpp_matmul_missing_include.metal:8:62: error: use of undeclared identifier 'op'
+    mpp::tensor_ops::matmul2d<desc, execution_simdgroups<4>> op;
+                                                             ^
+42_mpp_matmul_missing_include.metal:12:5: error: use of undeclared identifier 'op'
+    op.run(mA, mB, mC);
+    ^
+5 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "42_mpp_matmul_missing_include.metal", "-o", "air/42_mpp_matmul_missing_include.air"], "wall_s": 0.054, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

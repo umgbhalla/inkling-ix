@@ -1,0 +1,5 @@
+79_mpp_column_reduce_compat.metal:17:10: warning: unused variable 'compat' [-Wunused-variable]
+    bool compat = mpp::tensor_ops::is_iterator_compatible(cT, colT);
+         ^
+1 warning generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "79_mpp_column_reduce_compat.metal", "-o", "air/79_mpp_column_reduce_compat.air"], "wall_s": 0.103, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

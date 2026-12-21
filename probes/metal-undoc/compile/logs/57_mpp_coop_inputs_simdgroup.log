@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "57_mpp_coop_inputs_simdgroup.metal", "-o", "air/57_mpp_coop_inputs_simdgroup.air"], "wall_s": 0.103, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

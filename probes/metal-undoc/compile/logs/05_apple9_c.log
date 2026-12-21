@@ -1,0 +1,30 @@
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)
+metal: error: materialize-arch command failed with exit code 1 (use -v to see invocation)

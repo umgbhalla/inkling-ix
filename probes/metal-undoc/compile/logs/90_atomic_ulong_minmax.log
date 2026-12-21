@@ -1,0 +1,2 @@
+
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "90_atomic_ulong_minmax.metal", "-o", "air/90_atomic_ulong_minmax.air"], "wall_s": 0.022, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

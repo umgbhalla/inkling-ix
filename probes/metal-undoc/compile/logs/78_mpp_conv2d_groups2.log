@@ -1,0 +1,10 @@
+In file included from 78_mpp_conv2d_groups2.metal:2:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h:9:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsConvolution2d.h:119:3: error: static_assert failed due to requirement 'mpp::tensor_ops::convolution2d_descriptor{{32, 8, 8, 1}, {32, 8, 8, 1}, {1, 1}, 0, 0, {1, 1}, {1, 1}, 2, false, 0}.groups == 1' "only group size 1 supported currently"
+  static_assert(Descriptor.groups == 1,
+  ^             ~~~~~~~~~~~~~~~~~~~~~~
+78_mpp_conv2d_groups2.metal:13:67: note: in instantiation of template class 'mpp::tensor_ops::convolution2d<{{32, 8, 8, 1}, {32, 8, 8, 1}, {1, 1}, 0, 0, {1, 1}, {1, 1}, 2, false, 0}, metal::execution_simdgroups<4>>' requested here
+    mpp::tensor_ops::convolution2d<desc, execution_simdgroups<4>> op;
+                                                                  ^
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "78_mpp_conv2d_groups2.metal", "-o", "air/78_mpp_conv2d_groups2.air"], "wall_s": 0.076, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

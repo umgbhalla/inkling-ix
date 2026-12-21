@@ -1,0 +1,14 @@
+07_float8_probe.metal:5:16: error: 'float8' (aka '__Reserved_Name__Do_not_use_float8') is an incomplete type
+    float8 a = float8(1.0f);
+               ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_extended_vector:151:16: note: forward declaration of '__Reserved_Name__Do_not_use_float8'
+typedef struct __Reserved_Name__Do_not_use_float8 float8;
+               ^
+07_float8_probe.metal:5:12: error: variable has incomplete type 'float8' (aka '__Reserved_Name__Do_not_use_float8')
+    float8 a = float8(1.0f);
+           ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_extended_vector:151:16: note: forward declaration of '__Reserved_Name__Do_not_use_float8'
+typedef struct __Reserved_Name__Do_not_use_float8 float8;
+               ^
+2 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "07_float8_probe.metal", "-o", "air/07_float8_probe.air"], "wall_s": 0.018, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

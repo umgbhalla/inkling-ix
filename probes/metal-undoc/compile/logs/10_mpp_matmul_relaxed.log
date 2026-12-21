@@ -1,0 +1,32 @@
+10_mpp_matmul_relaxed.metal:11:17: error: no member named 'static_slice' in 'metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto tA = A.static_slice<dynamic_extent, 64>(0, tgid.y * 64);
+              ~ ^
+10_mpp_matmul_relaxed.metal:11:46: error: expected unqualified-id
+    auto tA = A.static_slice<dynamic_extent, 64>(0, tgid.y * 64);
+                                             ^
+10_mpp_matmul_relaxed.metal:11:45: error: expected ';' at end of declaration
+    auto tA = A.static_slice<dynamic_extent, 64>(0, tgid.y * 64);
+                                            ^
+                                            ;
+10_mpp_matmul_relaxed.metal:12:17: error: no member named 'static_slice' in 'metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto tB = B.static_slice<32, dynamic_extent>(tgid.x * 32, 0);
+              ~ ^
+10_mpp_matmul_relaxed.metal:12:34: error: declaration of variable 'dynamic_extent' with deduced type 'auto' requires an initializer
+    auto tB = B.static_slice<32, dynamic_extent>(tgid.x * 32, 0);
+                                 ^
+10_mpp_matmul_relaxed.metal:12:48: error: expected ';' at end of declaration
+    auto tB = B.static_slice<32, dynamic_extent>(tgid.x * 32, 0);
+                                               ^
+                                               ;
+10_mpp_matmul_relaxed.metal:13:17: error: no member named 'static_slice' in 'metal::tensor<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>>'
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+              ~ ^
+10_mpp_matmul_relaxed.metal:13:34: error: expected unqualified-id
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+                                 ^
+10_mpp_matmul_relaxed.metal:13:33: error: expected ';' at end of declaration
+    auto tC = C.static_slice<32, 64>(tgid.x * 32, tgid.y * 64);
+                                ^
+                                ;
+9 errors generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "10_mpp_matmul_relaxed.metal", "-o", "air/10_mpp_matmul_relaxed.air"], "wall_s": 0.089, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

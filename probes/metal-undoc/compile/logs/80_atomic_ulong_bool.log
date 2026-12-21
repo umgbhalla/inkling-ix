@@ -1,0 +1,11 @@
+80_atomic_ulong_bool.metal:6:17: error: no matching function for call to 'atomic_fetch_add_explicit'
+    ulong old = atomic_fetch_add_explicit(u, 1ul, memory_order_relaxed);
+                ^~~~~~~~~~~~~~~~~~~~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_atomic:492:14: note: candidate template ignored: requirement '_valid_fetch_add_type<threadgroup unsigned long *, void>::value' was not satisfied [with T = unsigned long, U = unsigned long]
+METAL_FUNC T atomic_fetch_add_explicit(
+             ^
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_atomic:500:14: note: candidate template ignored: requirement '_valid_fetch_add_type<device unsigned long *, void>::value' was not satisfied [with T = unsigned long, U = unsigned long]
+METAL_FUNC T atomic_fetch_add_explicit(
+             ^
+1 error generated.
+{"cmd": ["xcrun", "metal", "-std=metal4.0", "-S", "-c", "80_atomic_ulong_bool.metal", "-o", "air/80_atomic_ulong_bool.air"], "wall_s": 0.021, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

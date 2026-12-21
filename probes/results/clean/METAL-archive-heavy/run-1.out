@@ -1,0 +1,6 @@
+=== heavy cold (B) ===
+ARCHIVE mode=cold N=16 total_ms=134.67 per_ms=8.417
+=== heavy archive create (A) ===
+ARCHIVE mode=create N=16 add_ms=148.60 total_ms=160.89
+=== heavy archive use (A) ===
+ARCHIVE mode=use N=16 load_ms=0.26 pipelines_ms=0.57 per_ms=0.035

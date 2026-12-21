@@ -1,7 +1,7 @@
 """The 48-visit schedule: prelude 0-5, core 6-17 three times, coda 18-23."""
 import numpy as np
 
-from .formats import F32, Weights
+from .formats import F32, Weights, widen_bf16
 from . import ops
 
 GLOBAL = {5, 11, 17, 23}
@@ -95,7 +95,7 @@ class Model:
     def hidden(self, tokens, stats=None):
         """Final normalised hidden states [T,2304] (O1)."""
         w, self.at = self.w, -1
-        x0 = (w.raw("model.llm.embed.weight")[tokens].astype(np.uint32) << 16).view(F32)
+        x0 = widen_bf16(w.raw("model.llm.embed.weight")[tokens])
         x0 = ops.rmsnorm(x0, w("model.llm.embed_norm.weight"))
         blocks, partial = [], x0
 

@@ -2,8 +2,8 @@
 id:         P-TILE-CHECK
 track:      T-HW
 module:     probes/chunk-mm
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Check every expert plan entry and dispatch size against a CPU partition
 ladder:     L4 [S] measured on production planner with deterministic inputs.

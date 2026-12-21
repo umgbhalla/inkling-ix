@@ -20,4 +20,25 @@ Swapping a kernel: keep its buffers, run check.py, then measure.
 
 Proved so far: the rounding branches in kernels/moe.metal (scaled_e2m1), see lean/spec/IxSpec/QuantE2M1.lean. The rest is tested, not proved.
 
-Not done: ring cache for local layers (memory grows with length), batched prompt, sampling, bit-exact sum order (cspec).
+The serial engine keeps separate keys and values for each visit. The
+40 local visits [S] each keep up to 1,024 positions [S] in a ring. The
+8 global visits [S] keep the full sequence. Only cache addresses wrap.
+Time order, relative distances, and the trace format stay the same.
+
+Run the layout check from `engine/` without a model or GPU workload.
+
+~~~sh
+mkdir -p build
+taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift tests/kv_layout.swift -o build/kv-layout
+build/kv-layout
+~~~
+
+Test local rotations and global history against the built Metal library
+from the same directory. This uses the GPU without loading the model.
+
+~~~sh
+taskpolicy -b nice -n 19 swiftc -O -j 2 tests/kv_ring.swift -o build/kv-ring
+../probes/harness/ixprobe kv-ring --lease gpu --repeat 1 -- build/kv-ring build/ix.metallib
+~~~
+
+Still open are batched prompts, sampling and bit-exact sum order (cspec).

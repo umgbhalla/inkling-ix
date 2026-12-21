@@ -14,6 +14,34 @@ private struct HeadGatherArgs { var cols: UInt32 }
 private struct HeadFallbackArgs { var cols: UInt32; var cap: UInt32 }
 private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }
 
+// The loop visits the same physical layer with separate KV state on each pass.
+private enum VisitPlan {
+    static let prelude = 0..<6, core = 6..<18, coda = 18..<24, passes = 0..<3
+    static let layers = Array(prelude) + passes.flatMap { _ in core } + Array(coda)
+}
+
+/// Byte offsets in each of the key and value buffers.
+struct KVLayout {
+    static let window = 1024
+    static let rowBytes = 1024 * MemoryLayout<UInt16>.stride
+    private(set) var starts: [Int] = []
+    private(set) var bytes = 0
+
+    init(cap: Int) {
+        for layer in VisitPlan.layers {
+            starts.append(bytes)
+            let rows = GLOBAL.contains(layer) ? cap : min(cap, Self.window)
+            bytes += rows * Self.rowBytes
+        }
+    }
+
+    func offset(visit: Int, pos: Int) -> Int {
+        let global = GLOBAL.contains(VisitPlan.layers[visit])
+        let row = global ? pos : pos % Self.window
+        return starts[visit] + row * Self.rowBytes
+    }
+}
+
 /// Named f32 regions of one scratch buffer.
 struct Arena {
     private(set) var offsets: [String: Int] = [:]
@@ -30,6 +58,7 @@ final class Engine {
     let queue: MTLCommandQueue
     let w: Weights
     let cap: Int  // longest sequence
+    let kv: KVLayout
     private var pipes: [String: MTLComputePipelineState] = [:]
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
@@ -68,8 +97,9 @@ final class Engine {
             return b
         }
         scratch = make(arena.size)
-        keys = make(48 * cap * 2048)
-        values = make(48 * cap * 2048)
+        kv = KVLayout(cap: cap)
+        keys = make(kv.bytes)
+        values = make(kv.bytes)
         history = make(48 * 4 * 4 * H * 4)
         token = make(16)
         generated = make(cap * 4)
@@ -269,9 +299,9 @@ final class Engine {
         then()
 
         // attention (L7-L19): fused kv_store + query + attention (one barrier saved per visit)
-        let tap = isGlobal ? "static_w" : "weight", row = v * cap * 2048
+        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v]
         let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
-        let first = isGlobal ? 0 : max(0, pos - 1023)
+        let first = isGlobal ? 0 : max(0, pos + 1 - KVLayout.window)
         groups("attention_all", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
                                  weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
                                  at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
@@ -377,14 +407,14 @@ final class Engine {
             }
             v += 1
         }
-        for l in 0..<6 { run(l, next: 1, bank: nil) }
-        for pass in 0..<3 {
+        for l in VisitPlan.prelude { run(l, next: 1, bank: nil) }
+        for pass in VisitPlan.passes {
             let pair = pass % 2 == 0 ? [2, 3] : [5, 6], old = pass % 2 == 0 ? [5, 6] : [2, 3]
             blocks = [0]
             partial = 1
-            for l in 6..<18 { run(l, next: pair[l / 12], bank: pass == 0 ? nil : old) }
+            for l in VisitPlan.core { run(l, next: pair[l / 12], bank: pass == 0 ? nil : old) }
         }
-        for l in 18..<24 { run(l, next: 4, bank: nil) }
+        for l in VisitPlan.coda { run(l, next: 4, bank: nil) }
 
         if head {  // (O1, O2) certified 5-bit screen + guarded full-head fallback
             attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))

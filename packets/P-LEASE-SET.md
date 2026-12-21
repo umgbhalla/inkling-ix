@@ -2,8 +2,8 @@
 id:         P-LEASE-SET
 track:      T-HW
 module:     probes/harness
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Request multiple probe leases with one command
 ladder:     Measurement infrastructure only. No numerical change.

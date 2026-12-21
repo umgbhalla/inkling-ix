@@ -74,3 +74,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-E4M3-DECODE.md`: in-register E4M3 scale decode verified bit-exact for all 256 bytes
   but slower (63.7-63.8 vs65.2-65.7 tok/s; expert_nvfp4 3.96->4.12ms, expert_mxfp8
   0.585->0.855ms); table L1 hits win. Reverted.
+- `ENGINE-EXPERT-SHX.md`: caching shared expert input x in 9KB threadgroup shared memory was
+  trace-identical but much slower (expert_nvfp4 3.97->7.87ms, 52.2 vs65.6 tok/s) due occupancy
+  loss; reverted. (One transient system GPU slowdown noted/discarded.)

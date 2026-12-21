@@ -88,3 +88,9 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   byte-identical/128 IDs; prompt 26 tokens 0.61->0.28 s; decode 65.6 tok/s. Rejected neutral
   head_screen5f unroll9 (1.005x), 4-row (0.990x), expert_mxfp8 unroll12; caught invalid attention
   RING bitmask (RING=1056 not power of two) via hash check and reverted.
+- `ENGINE-ATTRES-BCAST.md`: broadcast attn_res/attn_res_norm reductions and softmax weights done once
+  in thread 0 through shared memory (same arithmetic order); bit-identical full trace and 128 IDs;
+  isolated kernel hash-equal 1.36-1.46x res / 1.35-1.65x norm; engine profile attn_res 0.675->0.582ms,
+  attn_res_norm 0.631->0.619ms on latest main; clean paired A/B +0.45 tok/s (65.5->66.0, -0.11ms).
+  Rejected hash-equal attention_all variants: lane0 exp+shuffle (0.972x), manual unroll2 (0.952x),
+  incremental RING row (0.966x).

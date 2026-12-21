@@ -46,28 +46,91 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         if (simd_is_first()) part[sg][n] = sum;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float r[5];
-    float3 e[5], top = -INFINITY, z = 0;
-    for (uint n = 0; n < a.nsrc; n++) {
-        float4 sum = 0;
-        for (uint i = 0; i < 24; i++) sum += part[i][n];
-        r[n] = 1.0f / sqrt(sum.x / H + EPS);
-        e[n] = sum.yzw * r[n];
-        top = max(top, e[n]);
+    threadgroup float4 pS[5];
+    threadgroup float3 zS;
+    if (tid == 0) {
+        if (many) {
+            float r[5];
+            float3 e[5], top = -INFINITY, z = 0;
+            for (uint n = 0; n < a.nsrc; n++) {
+                float4 sum = 0;
+                for (uint i = 0; i < 24; i++) sum += part[i][n];
+                r[n] = 1.0f / sqrt(sum.x / H + EPS);
+                e[n] = sum.yzw * r[n];
+                top = max(top, e[n]);
+            }
+            for (uint n = 0; n < a.nsrc; n++) {
+                float3 p = exp(e[n] - top);
+                z += p;
+                p *= r[n];
+                pS[n] = float4(p, 0.0f);
+            }
+            zS = z;
+        } else if (two) {
+            float r[5];
+            float2 e[5], top = -INFINITY, z = 0;
+            for (uint n = 0; n < a.nsrc; n++) {
+                float4 sum = 0;
+                for (uint i = 0; i < 24; i++) sum += part[i][n];
+                r[n] = 1.0f / sqrt(sum.x / H + EPS);
+                e[n] = float2(sum.y, sum.z) * r[n];
+                top = max(top, e[n]);
+            }
+            for (uint n = 0; n < a.nsrc; n++) {
+                float2 p = exp(e[n] - top);
+                z += p;
+                p *= r[n];
+                pS[n] = float4(p.x, p.y, 0.0f, 0.0f);
+            }
+            zS = float3(z.x, z.y, 1.0f);
+        } else {
+            float r[5];
+            float e[5], top = -INFINITY, z = 0;
+            for (uint n = 0; n < a.nsrc; n++) {
+                float4 sum = 0;
+                for (uint i = 0; i < 24; i++) sum += part[i][n];
+                r[n] = 1.0f / sqrt(sum.x / H + EPS);
+                e[n] = sum.y * r[n];
+                top = max(top, e[n]);
+            }
+            for (uint n = 0; n < a.nsrc; n++) {
+                float p = exp(e[n] - top);
+                z += p;
+                p *= r[n];
+                pS[n] = float4(p, 0.0f, 0.0f, 0.0f);
+            }
+            zS = float3(z, 1.0f, 1.0f);
+        }
     }
-    float3 o0 = 0, o1 = 0, o2 = 0;
-    for (uint n = 0; n < a.nsrc; n++) {
-        float3 p = exp(e[n] - top);
-        z += p;
-        p *= r[n];
-        o0 += p.x * x[n];
-        o1 += p.y * x[n];
-        o2 += p.z * x[n];
-    }
-    for (uint i = 0; i < 3; i++) {
-        out[c[i]] = o0[i] / z.x;
-        if (two) out[H + c[i]] = o1[i] / z.y;
-        if (many) out[2 * H + c[i]] = o2[i] / z.z;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (many) {
+        float3 o0 = 0, o1 = 0, o2 = 0;
+        for (uint n = 0; n < a.nsrc; n++) {
+            float3 p = pS[n].xyz;
+            o0 += p.x * x[n];
+            o1 += p.y * x[n];
+            o2 += p.z * x[n];
+        }
+        for (uint i = 0; i < 3; i++) {
+            out[c[i]] = o0[i] / zS.x;
+            out[H + c[i]] = o1[i] / zS.y;
+            out[2 * H + c[i]] = o2[i] / zS.z;
+        }
+    } else if (two) {
+        float3 o0 = 0, o1 = 0;
+        for (uint n = 0; n < a.nsrc; n++) {
+            float2 p = pS[n].xy;
+            o0 += p.x * x[n];
+            o1 += p.y * x[n];
+        }
+        for (uint i = 0; i < 3; i++) {
+            out[c[i]] = o0[i] / zS.x;
+            out[H + c[i]] = o1[i] / zS.y;
+        }
+    } else {
+        float3 o0 = 0;
+        for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
+        for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
     }
 }
 
@@ -187,26 +250,33 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         if (simd_is_first()) part[sg][n] = sum;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float r[5];
-    float3 e[5], top = -INFINITY, z = 0;
-    for (uint n = 0; n < a.nsrc; n++) {
-        float4 sum = 0;
-        for (uint i = 0; i < 24; i++) sum += part[i][n];
-        r[n] = 1.0f / sqrt(sum.x / H + EPS);
-        e[n] = sum.y * r[n];
-        top = max(top, e[n]);
+    threadgroup float2 pS[5];
+    threadgroup float zS;
+    if (tid == 0) {
+        float r[5];
+        float e[5], top = -INFINITY, z = 0;
+        for (uint n = 0; n < a.nsrc; n++) {
+            float4 sum = 0;
+            for (uint i = 0; i < 24; i++) sum += part[i][n];
+            r[n] = 1.0f / sqrt(sum.x / H + EPS);
+            e[n] = sum.y * r[n];
+            top = max(top, e[n]);
+        }
+        for (uint n = 0; n < a.nsrc; n++) {
+            float p = exp(e[n] - top);
+            z += p;
+            p *= r[n];
+            pS[n] = float2(p, 0.0f);
+        }
+        zS = z;
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     float3 o0 = 0;
-    for (uint n = 0; n < a.nsrc; n++) {
-        float3 p = exp(e[n] - top);
-        z += p;
-        p *= r[n];
-        o0 += p.x * x[n];
-    }
+    for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
     threadgroup float uS[H];
-    uS[c.x] = o0.x / z.x;
-    uS[c.y] = o0.y / z.x;
-    uS[c.z] = o0.z / z.x;
+    uS[c.x] = o0.x / zS;
+    uS[c.y] = o0.y / zS;
+    uS[c.z] = o0.z / zS;
     threadgroup float partN[8];
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (tid < 256) {

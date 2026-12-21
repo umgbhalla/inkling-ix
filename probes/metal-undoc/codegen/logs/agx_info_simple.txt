@@ -1,0 +1,28 @@
+source: native/simple.native
+index: 0
+name: k
+arch: applegpu_g16s
+text_bytes: 102
+main_offset: 0x0040 (64)
+main_bytes: 38
+sha256: 8b40f3ad08df3d745d1a31fb6d8495dc0d3b5c19b517508ce84b2d56532d546d
+symbols:
+  0x0040  _agc.main
+  0x0000  _agc.main.constant_program
+metadata:
+  kernel_name: k
+  stage: compute
+  entry_symbol: agc.main
+  preamble_symbol: _agc.main.constant_program
+  gpr_count: 2
+  uniform_reg_count: 4
+  threadgroup_memory_bytes: 0
+  spill_bytes: 0
+  has_barrier: False
+  uses_dynamic_threadgroup_memory: False
+  bindings:
+    [0] device read_write float out size=4 @ u0:u1
+  attributes:
+    uint tid
+  sections: __GPU_ARCH_LD_MD, __GPU_LD_MD, __GPU_METADATA, __GPU_REMARKS_MD, __GPU_STATS_MD, __descriptor, __metallib, __reflection
+preamble: active=4B total=64B padding=60B unknown=0B

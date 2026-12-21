@@ -1,0 +1,1 @@
+{"libraries":{"paths":[{"label":"L","path":"/Users/umang/hub/umgbhalla/inkling-ix/probes/metal-undoc/codegen/lib/simple.metallib"}]},"pipelines":{"compute_pipelines":[{"compute_function":"alias:L#k"}]}}

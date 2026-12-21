@@ -48,6 +48,10 @@ no kernel panic/GPU reset; lease free.
 - Static deep dive (`METAL-PERF2-STATIC.md`, 40 compile probes): cooperative tensor constraints, chained
   matmul/reduction recipes, `requiredThreadsPerThreadgroup=32N`, int4b host tensor rules/packing gap,
   function constants/static extents AIR effects, local G16 ISA disassembly unavailable.
+- Codegen deep dive (`METAL-PERF2-CODEGEN.md`): compile-only G16 ISA path via metal-tt pipeline JSON +
+  agx-disassembler `[M]`; offline MPP lowering unavailable; 64×64 simdgroup GEMM 36 GPR/0 spill, 78/124
+  address instructions; M4 decode lever = few-row 8×8 simdgroup MMA for batched streams; avoid MPP fusion
+  at M=1.
 - Memory deep dive (`METAL-PERF2-MEMORY.md`): bytesNoCopy full-range wiring + cold mmap ~2 GB/s [S];
   residency idle-unwire ~1–2 s + heartbeat/sharding; cross-VA coherence trap; no buffer cache hints;
   preallocate/in-place KV; power/clock 1.45–3.8× Low vs High Power; ranked probe recipes.

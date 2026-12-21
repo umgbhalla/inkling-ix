@@ -1,0 +1,21 @@
+KERNEL: k (applegpu_g16s)
+  source: native/simple.native
+  code: 5 insts, 38B (coverage=100.0%, unknown=0B, bad_branches=0)
+  cfg: 1 block, 0 loops
+  kinds: alu=3, mem=1, stop=1
+  mnemonics: conv=1, device_store=1, f32_alu=1, get_sr=1, stop=1
+  subops: conv/u32_to_f32=1, device_store=1, f32_alu/ffma32=1, get_sr=1, stop=1
+  preamble: active=4B / 64B (unknown=0B)
+
+METADATA:
+  gprs=2  uniforms=4  tg_mem=0B  spill=0B  barrier=no
+  bindings:
+    [0] out (device) @ u0:u1
+
+DATAFLOW:
+  peak_regs=4 (peak_half=8)  max_gpr=r32  def_use_edges=8
+  uniforms_read=u0..u1
+  special_regs=tid.x
+
+SCOREBOARD / STALLS:
+  async_producers=0  wait_points=1  barriers=0  max_in_flight=0  high_stalls=0

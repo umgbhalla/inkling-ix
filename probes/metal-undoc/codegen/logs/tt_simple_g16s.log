@@ -1,0 +1,6 @@
+applegpu-nt: note: [AGX] Plugin interface not implemented: AIRNTEmitObject
+applegpu-nt: error: plugin '/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/wrapper-nt.dylib' cannot emit object
+air-tt: applegpu-nt command failed
++ /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/bin/applegpu-nt -arch applegpu_g16s -platform_version macos 26.5 26.5 -sysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk codegen/air/simple.air -o /var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/applegpu-nt-4fbfda.out
+air-tt: air-tt command failed
++ /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/bin/air-tt -tt1 -verbose -arch applegpu_g16s -no-pack-reflections codegen/air/simple.air -o codegen/lib/simple_g16s.metallib

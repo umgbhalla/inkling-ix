@@ -148,6 +148,22 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
 - Power/clock matters: Low vs High Power 1.45–3.8× decode; memory-bound decode ~37 W GPU + 15.7 W RAM;
   short kernels land in low P-states; record powermode/AC and interleave ABAB.
 
+## Codegen / G16 ISA deep dive (full detail: `METAL-PERF2-CODEGEN.md`) [M/S]
+- Real G16 ISA disassembly is available compile-only: `.metal -> metal -c -> metallib -> pipeline JSON ->
+  metal-tt -arch applegpu_g16s -> .native`, then `xLPMG/agx-disassembler` (pure Python, AGX3/Apple9).
+  `metal-objdump` alone shows AIR LLVM IR only; direct `metal-tt` on `.air` fails; `metal-objdump -d` on
+  `.native` has no instruction printer for agx3.
+- Offline MPP lowering is unavailable on this toolchain: cooperative-tensor kernels fail
+  `unsupported deferred-static-alloca-size`; non-cooperative `matmul2d` emits unlowered stubs (0 `mma`),
+  static vs dynamic probes byte-identical; function-constant kernels cannot lower unresolved offline.
+- Compile-only codegen numbers: 64×64 simdgroup f32 GEMM = 124 insts/1176 B, 36 GPR/16 uniform, 0 spill,
+  4 `mma/acc.f32` in 44-inst loop but 78 int-ALU address instructions; static tensor-extent probe emitted
+  heavy guard branches (74 insts, 28 sync, many if/icmp) — verify per kernel before assuming static extents
+  trim checks.
+- Web tuning leverage: MPP on M4 is shader-core lowering; few-row 8×8 simdgroup MMA is proven batched-decode
+  lever (llama.cpp #29869: 8 streams 36.8→95.3 tok/s, 2.59×; single stream neutral); MPP prefill wins mostly
+  layout/direct loads/stores; register pressure/barriers dominate fusion; never fuse attention (3.6–9× loss).
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

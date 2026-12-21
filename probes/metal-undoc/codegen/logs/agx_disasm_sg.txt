@@ -1,0 +1,105 @@
+; source=native/sg.native arch=applegpu_g16s insts=124 coverage=100.0%
+INSTRUCTION COUNTS: sg_gemm (applegpu_g16s)
+  source: native/sg.native
+  totals: 124 insts, 1176B (decoded=1176B, unknown=0B)
+  mix: mma=4 (3.2%)  fp_alu=0 (0.0%)  int_alu=78 (62.9%)  mov_sr=24 (19.4%)  mem=8 (6.5%)  ctrl=10 (8.1%)  |  alu+mma/mem=10.25  fp+mma/mem=0.50
+
+  BY KIND:
+    Name               Count   Inst%   Bytes   Byte%
+    ------------------------------------------------
+    alu                  102   82.3%     954   81.1%
+    mem                    8    6.5%     112    9.5%
+    sync                   6    4.8%      28    2.4%
+    mma                    4    3.2%      48    4.1%
+    branch                 3    2.4%      30    2.6%
+    stop                   1    0.8%       4    0.3%
+
+  BY MNEMONIC:
+    Name               Count   Inst%   Bytes   Byte%
+    ------------------------------------------------
+    iadd_isub             29   23.4%     290   24.7%
+    imad_imul             21   16.9%     252   21.4%
+    shift_extr            20   16.1%     240   20.4%
+    mov                   19   15.3%      76    6.5%
+    bitop                  6    4.8%      60    5.1%
+    get_sr                 5    4.0%      24    2.0%
+    device_load            4    3.2%      56    4.8%
+    device_store           4    3.2%      56    4.8%
+    mma                    4    3.2%      48    4.1%
+    jmp_exec_none          2    1.6%      20    1.7%
+    icmp                   2    1.6%      12    1.0%
+    pop_exec               2    1.6%      12    1.0%
+    if_icmp                2    1.6%       8    0.7%
+    jmp_exec_any           1    0.8%      10    0.9%
+    else_icmp              1    0.8%       4    0.3%
+    stop                   1    0.8%       4    0.3%
+    while_icmp             1    0.8%       4    0.3%
+
+  BY SUBOP:
+    Name                Count   Inst%   Bytes   Byte%
+    -------------------------------------------------
+    iadd_isub/iadd         29   23.4%     290   24.7%
+    mov                    19   15.3%      76    6.5%
+    shift_extr/shl         18   14.5%     216   18.4%
+    imad_imul/imad         11    8.9%     132   11.2%
+    imad_imul/imul         10    8.1%     120   10.2%
+    bitop/and               6    4.8%      60    5.1%
+    get_sr                  5    4.0%      24    2.0%
+    device_load             4    3.2%      56    4.8%
+    device_store            4    3.2%      56    4.8%
+    mma/acc.f32             4    3.2%      48    4.1%
+    shift_extr/bfe          2    1.6%      24    2.0%
+    jmp_exec_none           2    1.6%      20    1.7%
+    pop_exec                2    1.6%      12    1.0%
+    jmp_exec_any            1    0.8%      10    0.9%
+    icmp/sgt                1    0.8%       6    0.5%
+    icmp/slt                1    0.8%       6    0.5%
+    else_icmp               1    0.8%       4    0.3%
+    if_icmp/if              1    0.8%       4    0.3%
+    if_icmp/loop_push       1    0.8%       4    0.3%
+    stop                    1    0.8%       4    0.3%
+    while_icmp/while        1    0.8%       4    0.3%
+
+LOOP INSTRUCTION COUNTS (1):
+  LOOP BB_0x0114 (blocks=1, back_edges=[BB_0x0114]):
+    totals: 44 insts, 490B (decoded=490B, unknown=0B)
+    mix: mma=4 (9.1%)  fp_alu=0 (0.0%)  int_alu=33 (75.0%)  mov_sr=1 (2.3%)  mem=4 (9.1%)  ctrl=2 (4.5%)  |  alu+mma/mem=9.25  fp+mma/mem=1.00
+
+    BY KIND:
+      Name               Count   Inst%   Bytes   Byte%
+      ------------------------------------------------
+      alu                   34   77.3%     372   75.9%
+      mem                    4    9.1%      56   11.4%
+      mma                    4    9.1%      48    9.8%
+      branch                 1    2.3%      10    2.0%
+      sync                   1    2.3%       4    0.8%
+
+    BY MNEMONIC:
+      Name               Count   Inst%   Bytes   Byte%
+      ------------------------------------------------
+      shift_extr            11   25.0%     132   26.9%
+      iadd_isub             11   25.0%     110   22.4%
+      imad_imul              8   18.2%      96   19.6%
+      device_load            4    9.1%      56   11.4%
+      mma                    4    9.1%      48    9.8%
+      bitop                  2    4.5%      20    4.1%
+      jmp_exec_any           1    2.3%      10    2.0%
+      get_sr                 1    2.3%       8    1.6%
+      icmp                   1    2.3%       6    1.2%
+      while_icmp             1    2.3%       4    0.8%
+
+    BY SUBOP:
+      Name               Count   Inst%   Bytes   Byte%
+      ------------------------------------------------
+      iadd_isub/iadd        11   25.0%     110   22.4%
+      shift_extr/shl        10   22.7%     120   24.5%
+      imad_imul/imad         5   11.4%      60   12.2%
+      device_load            4    9.1%      56   11.4%
+      mma/acc.f32            4    9.1%      48    9.8%
+      imad_imul/imul         3    6.8%      36    7.3%
+      bitop/and              2    4.5%      20    4.1%
+      shift_extr/bfe         1    2.3%      12    2.4%
+      jmp_exec_any           1    2.3%      10    2.0%
+      get_sr                 1    2.3%       8    1.6%
+      icmp/slt               1    2.3%       6    1.2%
+      while_icmp/while       1    2.3%       4    0.8%

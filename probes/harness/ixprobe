@@ -18,7 +18,14 @@ while [ "$1" != "--" ]; do
 done
 shift
 OUT="$ROOT/probes/results/clean/$ID"; mkdir -p "$OUT"
-LEASEDIR="$ROOT/probes/.lease"; mkdir -p "$LEASEDIR"
+# Git lists the primary worktree first. Keep its existing locks visible to
+# linked checkouts, including paths with whitespace. Reports stay in ROOT.
+primary="$ROOT"
+if [ -e "$ROOT/.git" ]; then
+  IFS= read -r -d '' first < <(git -C "$ROOT" worktree list --porcelain -z) || exit 1
+  primary=${first#worktree }
+fi
+LEASEDIR="$primary/probes/.lease"; mkdir -p "$LEASEDIR" || exit 1
 SCRATCH=""; MONPID=""; HELD=""
 
 cleanup() {

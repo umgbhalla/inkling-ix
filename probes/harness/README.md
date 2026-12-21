@@ -9,3 +9,10 @@ idle gate (load < 3, GPU util ≤ 5%) ─▶ lease (gpu|cpu|mem, one holder) ─
 ~~~
 
 Env knobs: IX_LOAD_MAX, IX_GPU_IDLE_MAX, IX_OTHER_CPU_MAX. Other agents: take the same lease before GPU benchmarks.
+
+All linked Git worktrees use the primary checkout's `probes/.lease`.
+The report stays in the invoking checkout under `probes/results/clean`.
+Standalone copies without Git metadata keep local leases.
+
+Run `python3 probes/harness/test_lease.py` to check contention and release
+in a temporary repository. It runs only small shell commands.

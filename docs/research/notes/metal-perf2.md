@@ -94,3 +94,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   attn_res_norm 0.631->0.619ms on latest main; clean paired A/B +0.45 tok/s (65.5->66.0, -0.11ms).
   Rejected hash-equal attention_all variants: lane0 exp+shuffle (0.972x), manual unroll2 (0.952x),
   incremental RING row (0.966x).
+- `ENGINE-DISPATCH-OVERHEAD.md`: empty-kernel dispatch floors (2304 groups 10.5us, 200058 groups 293us)
+  and memory bandwidth of head_screen (~482 GB/s)/gemv (~493 GB/s) show remaining big stages are near
+  the hardware ceiling; rejected hash-equal attention_all bf16 shared caches (0.970x).

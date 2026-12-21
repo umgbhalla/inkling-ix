@@ -63,3 +63,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   (1028-token prompt matches old kernels; short trace byte-identical, no regression);
   swiglu+quant_nvfp4 fusion tested but slower (59.7 vs 63.4 tok/s, 8x72 thread starvation),
   reverted.
+- `ENGINE-CTRL-GEMV-ENVFP4.md`: controller_up+norm rejected (61.0 vs 63.2 tok/s, threadgroup
+  starvation); dense gemv4 neutral (63.5 vs 63.6, trace identical); E-NVFP4-DOT independently
+  verified 63.3/63.5 -> 65.8/65.8 tok/s (+3.8%, trace identical) and landed; unroll 3/12 slower.

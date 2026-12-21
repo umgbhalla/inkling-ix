@@ -32,7 +32,7 @@ final class Engine {
     let cap: Int  // longest sequence
     private var pipes: [String: MTLComputePipelineState] = [:]
     private var arena = Arena()
-    let scratch, keys, values, history, tables, token, generated: MTLBuffer
+    let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
     let headLow, headHigh, headPartial, headIds, headCand, headLogits, headHnorm, headCtrl, headFargs: MTLBuffer
     let headAvailable: Bool
@@ -73,12 +73,9 @@ final class Engine {
         history = make(48 * 4 * 4 * H * 4)
         token = make(16)
         generated = make(cap * 4)
-        tables = make(256 * 4 + 256 * 4)  // nibble pairs (half2), then E4M3 values (f32)
-        let e2m1: [Float16] = [0, 0.5, 1, 1.5, 2, 3, 4, 6]
-        let nib = tables.contents().bindMemory(to: Float16.self, capacity: 512)
-        let fp8 = (tables.contents() + 1024).bindMemory(to: Float.self, capacity: 256)
+        fp8Table = make(256 * 4)
+        let fp8 = fp8Table.contents().bindMemory(to: Float.self, capacity: 256)
         for b in 0..<256 {
-            for (i, n) in [b & 15, b >> 4].enumerated() { nib[b * 2 + i] = n & 8 != 0 ? -e2m1[n & 7] : e2m1[n & 7] }
             let e = (b >> 3) & 15, m = Float(b & 7)
             let mag = e == 0 ? m * 0x1p-9 : (8 + m) * Float(sign: .plus, exponent: e - 10, significand: 1)
             fp8[b] = b & 128 != 0 ? -mag : mag
@@ -347,8 +344,7 @@ final class Engine {
     }
     private func expert(_ nv: Bool, _ name: String, _ x: Ref, _ y: Ref, cols: Int, perSlot: Bool) {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
-        enc.setBuffer(tables, offset: 0, index: 8)
-        enc.setBuffer(tables, offset: 1024, index: 9)
+        enc.setBuffer(fp8Table, offset: 0, index: 8)
         groups(nv ? "expert_nvfp4" : "expert_mxfp8",
                [weight(name), weight(name + "_scale")] + extra + [at("ids"), x, y],
                SIMD2<UInt32>(UInt32(cols), perSlot ? 1 : 0), 8 * H / 4, by: 32)

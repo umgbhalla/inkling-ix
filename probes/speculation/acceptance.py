@@ -31,16 +31,16 @@ for path in sys.argv[3:]:
     for n in range(8, len(text) - SLOTS - 1):
         h = drafter.draft_hidden(text[n], n, context)
         ids, unary = drafter.candidates(h)
-        previous, on_text = text[n], True
+        on_text = True
         ratio, kept = 1.0, []
         for j in range(SLOTS):
             row, truth = n + j, text[n + j + 1]
-            if on_text:
-                token = ids[j][drafter.scores(h, ids, unary, j, previous).argmax()]
+            s = drafter.scores(h, ids, unary, j, text[row]).astype(np.float64)
+            if on_text:  # then the token before this slot is text[row]
+                token = ids[j][s.argmax()]
                 seen[j] += 1
                 hit[j] += token == best[row]
-                on_text, previous = token == truth, token
-            s = drafter.scores(h, ids, unary, j, text[row]).astype(np.float64)
+                on_text = token == truth
             q = np.exp(s - s.max())
             q = (q / q.sum())[ids[j] == truth].sum()
             ratio *= min(1.0, q / np.exp(logits[row, truth] - logz[row]))

@@ -2,8 +2,8 @@
 id:         P-CHAIN-ORDER
 track:      T-HW
 module:     probes/chunk-mm
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Compare the production dot kernels against independent ordered CPU sums
 ladder:     L4 [S] measured GPU agreement. No change to engine arithmetic.

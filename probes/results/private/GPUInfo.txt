@@ -1,0 +1,33 @@
+# Private framework inventory: GPUInfo
+# Machine: Apple M4 Max, macOS 26.5.2 (25F84), arm64e
+# Image: /System/Library/PrivateFrameworks/GPUInfo.framework/GPUInfo
+# Kind: C++
+# Purpose: GPU board/ROM/EFI version and static/dynamic GPU statistics helpers.
+# ObjC classes: 0   Exported symbols: 18
+# Method: dyld_info -exports/-section on dyld shared cache; dlopen+objc_copyClassNamesForImage/class_copyMethodList (read-only metadata).
+
+## ObjC classes: none found (C/C++ only framework)
+
+## Exported symbols (18)
+/System/Library/PrivateFrameworks/GPUInfo.framework/GPUInfo [arm64e]:
+    -exports:
+        offset      symbol
+        0x00000C0C  __Z10GetBoardIdv
+        0x00000CA0  __Z11ValidConfigi
+        0x00003960  __Z11getFUL_logsP14__CFDictionary
+        0x00000A54  __Z12nvram_deletev
+        0x00002E48  __Z13get_gpu_DevIDP16__GPUWranglerGPUP14__CFDictionary
+        0x0000323C  __Z13get_gpu_RevIDP16__GPUWranglerGPUP14__CFDictionary
+        0x000022A0  __Z13get_gpu_modelP16__GPUWranglerGPUP14__CFDictionary
+        0x00000B98  __Z15nvram_setfromtoii
+        0x00000AB4  __Z15nvram_setstringNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE
+        0x00001AEC  __Z17get_gpu_EFIATYROMP16__GPUWranglerGPUP14__CFDictionary
+        0x00003638  __Z18getGPUFirmwareListv
+        0x00001148  __Z19get_gpu_EFIVersionBP16__GPUWranglerGPUP14__CFDictionary
+        0x00002A4C  __Z20get_gpu_EFIVersionFWP16__GPUWranglerGPUP14__CFDictionary
+        0x00001EC8  __Z22get_gpu_EFIVersionROMBP16__GPUWranglerGPUP14__CFDictionary
+        0x00002650  __Z23get_gpu_EFIVersionROMBLP16__GPUWranglerGPUP14__CFDictionary
+        0x00004194  __Z35gpustatistics_get_static_statisticsv
+        0x000043B0  __Z36gpustatistics_get_dynamic_statisticsv
+        0x00003898  __Z8get_SSIDv
+

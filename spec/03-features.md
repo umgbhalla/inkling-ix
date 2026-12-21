@@ -19,10 +19,10 @@ Each feature: id, behaviour, ladder level, acceptance check. Priority P0 (needed
 | F-ATT-G | Global attention, paged, split over GPU groups | Chunk-partial softmax with fixed 256-key chunks | Bitwise; A1 |
 | F-FUSE | Visit-level fusion | Minimise barriers per visit | Bit-neutral (R2) |
 | F-GRAPH | Pre-recorded decode graph | Record 48-visit command sequence once, replay per token | Same bits as un-recorded |
-| F-SAMP | GPU sampler | Fused softcap + temperature + top-k/p/min-p over 201K vocab, seeded | Distribution test + bitwise replay |
+| F-SAMP | GPU sampler | Fused softcap + temperature + top-k/p/min-p over the 200058 real ids (rows may be stored at stride 201024; ids 200058..201023 masked to -inf and never emitted), seeded [S vLLM configs.py:69-71 @8cd19a63; https://github.com/vllm-project/vllm/issues/75376; https://github.com/huggingface/transformers/issues/51605] | Distribution test + bitwise replay |
 | F-PREFILL | Chunked prefill | Chunk size from planner | prefill == decode bitwise (or documented ladder) |
 | F-BATCH | Batch twins M=2..8 | Same reduction trees as M=1 | Batch-invariant bits (R2) |
-| F-PREFIX | Prefix cache RAM + SSD | Radix tree keyed by tokens; stores KV + conv + loop state | Hit == recompute bitwise |
+| F-PREFIX | Prefix cache RAM + SSD | Radix tree keyed by tokens; stores KV + conv + loop state | Hit == recompute bitwise. Preconditions, each with its own test: (a) every kernel is row-count invariant; (b) conv-state reads for a hit never alias writes in the same launch [S https://github.com/vllm-project/vllm/issues/70266 ; https://github.com/vllm-project/vllm/issues/70043 ; fix https://github.com/vllm-project/vllm/pull/70473] |
 | F-LONG | 512K context | Paged global KV, SSD tier optional | Completes; resumable |
 
 ## Lossy (FAST mode only, L4)
@@ -56,7 +56,7 @@ Each feature: id, behaviour, ladder level, acceptance check. Priority P0 (needed
 | F-SITES | Every computed value named | Site table covers refmath |
 | F-CAPTURE | Capture any site set to SSD | Identity-hook run bitwise == no-hook run (H1) |
 | F-PATCH | Set / add / ablate / patch-from-run / SAE splice | Lean H2–H4; cone patching == full rerun (H5) |
-| F-LENS | Logit, tuned, coda lens per visit | Reproduces Goodfire figures on Base |
+| F-LENS | Logit, tuned, coda lens per visit; Jacobian lens (J-lens) needed to reproduce Goodfire Fig 9, which compares four lenses [S https://www.goodfire.com/research/interpreting-inkling-2-mini Fig 9, fn 3] | Reproduces Goodfire figures on Base |
 | F-DECOMP | Goodfire decomposition x′ = Σ c_w + c_ρ | D4 proved over ℝ; s_ρ measured per figure |
 | F-MON | Always-on monitor plan | Overhead measured; bounded memory |
 | F-REPLAY | Bitwise replay of any run | Manifest + seed → identical tokens and captures |

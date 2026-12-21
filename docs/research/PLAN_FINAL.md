@@ -953,7 +953,7 @@ Agent lane: Lean boilerplate, tests, transcription, probe harnesses, eval harnes
 | D8 | sudo for powermetrics; raising iogpu.wired_limit_mb | No |
 | D9 | GF data truncation (method unknown) | first 33 tokens + full-doc variant |
 | D10 | Lean pin | leanprover/lean4:v4.37.0 + mathlib rev b19a33db (FloatLib's manifest); Mathlib v4.37.1 rejected (conflicts) |
-| D11 | Licences: FloatLib MIT, VeriTile MIT, AIRLean Apache-2.0, Anneal Apache-2.0 [S leangpu]; TileCert, LePallas unknown | MIT/Apache only |
+| D11 | Licences: FloatLib MIT, VeriTile MIT, AIRLean Apache-2.0, Anneal BSD-2-Clause OR Apache-2.0 OR MIT [S https://github.com/google/anneal README License], TensorLean Apache-2.0, Hesper Apache-2.0, VerifiedGPU MIT, TorchLean MIT [S GitHub licence API]; TileCert unknown; LePallas has no public repo (arXiv 2612.14168 only), licence unknown | MIT/Apache only |
 | D12 | Contribute M4 Max / macOS 26.5.2 profile to AIRLean | Yes, in M9 |
 | D13 (new) | Delete original safetensors after hash-verified repack | Yes (re-downloadable by commit SHA) |
 | D14 (new) | Pause automatic macOS updates during research campaigns | Recommended; user's call; this plan never changes it |

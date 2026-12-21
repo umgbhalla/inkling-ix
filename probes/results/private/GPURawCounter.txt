@@ -1,0 +1,199 @@
+# Private framework inventory: GPURawCounter
+# Machine: Apple M4 Max, macOS 26.5.2 (25F84), arm64e
+# Image: /System/Library/PrivateFrameworks/GPURawCounter.framework/GPURawCounter
+# Kind: Objective-C + C
+# Purpose: GPU raw counter plugin host (GRCCopyAllCounterSourceGroup); enumeration returned 0 groups on this machine (see probe).
+# ObjC classes: 6   Exported symbols: 30
+# Method: dyld_info -exports/-section on dyld shared cache; dlopen+objc_copyClassNamesForImage/class_copyMethodList (read-only metadata).
+
+## ObjC class list (name : superclass)
+  GPURawCounterSelect : NSObject
+  GPURawCounterSourceTriggerSelect : NSObject
+  _GPURawCounter : NSObject
+  _GPURawCounterSource : NSObject
+  _GPURawCounterSourceGroup : NSObject
+  _GPURawCounterSourceTrigger : NSObject
+
+## ObjC metadata (full: properties, ivars, class/instance methods, protocols)
+# Objective-C class inventory: /System/Library/PrivateFrameworks/GPURawCounter.framework/GPURawCounter
+# classes: 6
+
+class GPURawCounterSelect : NSObject
+    @property name  [T@"NSString",R,C,V_name]
+    @property options  [T@"NSDictionary",R,C,V_options]
+    ivar _name @"NSString"
+    ivar _options @"NSDictionary"
+    methods (+):
+      + selectWithName:options:
+    methods (-):
+      - dealloc
+      - description
+      - initWithName:options:
+      - name
+      - options
+
+class GPURawCounterSourceTriggerSelect : NSObject
+    @property name  [T@"NSString",R,C,V_name]
+    @property options  [T@"NSDictionary",R,C,V_options]
+    ivar _name @"NSString"
+    ivar _options @"NSDictionary"
+    methods (+):
+      + selectWithName:options:
+    methods (-):
+      - dealloc
+      - description
+      - initWithName:options:
+      - name
+      - options
+
+class _GPURawCounter : NSObject
+    @property name  [T@"NSString",R,C,V_name]
+    @property description  [T@"NSString",R,C,V_description]
+    @property counterValueType  [TQ,R,V_counterValueType]
+    ivar _name @"NSString"
+    ivar _description @"NSString"
+    ivar _counterValueType Q
+    methods (+):
+    methods (-):
+      - counterValueType
+      - dealloc
+      - description
+      - initWithName:description:valueType:
+      - name
+    protocol GPURawCounter
+
+class _GPURawCounterSource : NSObject
+    @property name  [T@"NSString",R,V_name]
+    @property sourceGroup  [T@"<GPURawCounterSourceGroup>",R,V_sourceGroup]
+    @property options  [T@"NSDictionary",C,V_options]
+    @property features  [T@"NSDictionary",R,C,V_features]
+    @property hash  [TQ,R]
+    @property superclass  [T#,R]
+    @property description  [T@"NSString",R,C]
+    @property debugDescription  [T@"NSString",?,R,C]
+    ivar _name @"NSString"
+    ivar _sourceGroup @"<GPURawCounterSourceGroup>"
+    ivar _options @"NSDictionary"
+    ivar _features @"NSDictionary"
+    methods (+):
+    methods (-):
+      - availableCounters
+      - availableTriggers
+      - dealloc
+      - drainRingBufferAtIndex:dataSize:
+      - drainRingBufferAtIndex:dataSize:error:
+      - features
+      - flushRingBuffers
+      - initWithSourceGroup:name:
+      - isEnabled
+      - name
+      - options
+      - pollCountersAtBufferIndex:withBlock:
+      - pollCountersAtBufferIndex:withBlock:error:
+      - postProcessRawDataWithRingBufferIndex:source:sourceSize:sourceRead:sourceWrite:output:outputSize:outputRead:outputWrite:isLast:
+      - postProcessRawDataWithRingBufferIndex:source:sourceSize:sourceRead:sourceWrite:output:outputSize:outputRead:outputWrite:isLast:error:
+      - postProcessRawDataWithRingBufferSource:sourceSize:sourceRead:sourceWrite:output:outputSize:outputRead:outputWrite:isLast:
+      - postProcessRawDataWithRingBufferSource:sourceSize:sourceRead:sourceWrite:output:outputSize:outputRead:outputWrite:isLast:error:
+      - postProcessRawDataWithSource:sourceSize:sourceRead:output:outputSize:outputWritten:isLast:
+      - postProcessRawDataWithSource:sourceSize:sourceRead:output:outputSize:outputWritten:isLast:error:
+      - requestCounters:firstErrorIndex:
+      - requestCounters:firstErrorIndex:error:
+      - requestTriggers:firstErrorIndex:
+      - requestTriggers:firstErrorIndex:error:
+      - resetRawDataPostProcessor
+      - ringBufferInfoAtIndex:base:size:dataOffset:dataSize:
+      - ringBufferInfoAtIndex:base:size:dataOffset:dataSize:error:
+      - ringBufferNum
+      - selectedCounters
+      - selectedTriggers
+      - setEnabled:
+      - setEnabled:error:
+      - setOptions:
+      - sourceGroup
+    protocol GPURawCounterSource
+
+class _GPURawCounterSourceGroup : NSObject
+    @property name  [T@"NSString",R,V_name]
+    @property sourceList  [T@"NSArray",R,V_sourceList]
+    @property acceleratorPort  [TI,R,V_acceleratorPort]
+    @property options  [T@"NSDictionary",C,V_options]
+    @property features  [T@"NSDictionary",R,C,V_features]
+    @property sampleMarker  [TQ,R]
+    @property hash  [TQ,R]
+    @property superclass  [T#,R]
+    @property description  [T@"NSString",R,C]
+    @property debugDescription  [T@"NSString",?,R,C]
+    ivar _acceleratorPort I
+    ivar _name @"NSString"
+    ivar _sourceList @"NSArray"
+    ivar _options @"NSDictionary"
+    ivar _features @"NSDictionary"
+    methods (+):
+    methods (-):
+      - acceleratorPort
+      - dealloc
+      - features
+      - initWithAcceleratorPort:
+      - name
+      - options
+      - sampleMarker
+      - setOptions:
+      - sourceList
+      - startSampling
+      - startSamplingWithError:
+      - stopSampling
+      - stopSamplingWithError:
+      - subDivideCounterList:withOptions:
+    protocol GPURawCounterSourceGroup
+
+class _GPURawCounterSourceTrigger : NSObject
+    @property name  [T@"NSString",R,C,V_name]
+    @property description  [T@"NSString",R,C,V_description]
+    @property options  [T@"NSDictionary",R,C,V_options]
+    ivar _name @"NSString"
+    ivar _description @"NSString"
+    ivar _options @"NSDictionary"
+    methods (+):
+    methods (-):
+      - dealloc
+      - description
+      - initWithName:description:options:
+      - name
+      - options
+    protocol GPURawCounterSourceTrigger
+
+## Exported symbols (30)
+/System/Library/PrivateFrameworks/GPURawCounter.framework/GPURawCounter [arm64e]:
+    -exports:
+        offset      symbol
+        0x00000D08  _GRCCopyAllCounterSourceGroup
+        0x00000D58  _GRCCopyAllCounterSourceGroupWithError
+        0x00001350  _GRCReleaseAllCounterSourceGroup
+        0x3F243340  _OBJC_CLASS_$_GPURawCounterSelect
+        0x3F243318  _OBJC_CLASS_$_GPURawCounterSourceTriggerSelect
+        0x3F2432F0  _OBJC_CLASS_$__GPURawCounter
+        0x3F2432C8  _OBJC_CLASS_$__GPURawCounterSource
+        0x3F2432A0  _OBJC_CLASS_$__GPURawCounterSourceGroup
+        0x3F243278  _OBJC_CLASS_$__GPURawCounterSourceTrigger
+        0x3D1373E0  _OBJC_IVAR_$__GPURawCounter._counterValueType
+        0x3D1373DC  _OBJC_IVAR_$__GPURawCounter._description
+        0x3D1373D8  _OBJC_IVAR_$__GPURawCounter._name
+        0x3D13740C  _OBJC_IVAR_$__GPURawCounterSource._features
+        0x3D137400  _OBJC_IVAR_$__GPURawCounterSource._name
+        0x3D137408  _OBJC_IVAR_$__GPURawCounterSource._options
+        0x3D137404  _OBJC_IVAR_$__GPURawCounterSource._sourceGroup
+        0x3D137410  _OBJC_IVAR_$__GPURawCounterSourceGroup._acceleratorPort
+        0x3D137420  _OBJC_IVAR_$__GPURawCounterSourceGroup._features
+        0x3D137414  _OBJC_IVAR_$__GPURawCounterSourceGroup._name
+        0x3D13741C  _OBJC_IVAR_$__GPURawCounterSourceGroup._options
+        0x3D137418  _OBJC_IVAR_$__GPURawCounterSourceGroup._sourceList
+        0x3D1373F0  _OBJC_IVAR_$__GPURawCounterSourceTrigger._description
+        0x3D1373EC  _OBJC_IVAR_$__GPURawCounterSourceTrigger._name
+        0x3D1373F4  _OBJC_IVAR_$__GPURawCounterSourceTrigger._options
+        0x3F243250  _OBJC_METACLASS_$_GPURawCounterSelect
+        0x3F243228  _OBJC_METACLASS_$_GPURawCounterSourceTriggerSelect
+        0x3F243200  _OBJC_METACLASS_$__GPURawCounter
+        0x3F2431D8  _OBJC_METACLASS_$__GPURawCounterSource
+        0x3F2431B0  _OBJC_METACLASS_$__GPURawCounterSourceGroup
+        0x3F243188  _OBJC_METACLASS_$__GPURawCounterSourceTrigger
+

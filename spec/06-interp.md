@@ -23,10 +23,10 @@ Same (manifest, seed, contract key = Mac model + macOS build + Metal compiler + 
 Boot fingerprint mismatch ⇒ bit-exact claims disabled until re-verified.
 
 ## Goodfire reproduction on Base
-Source: https://www.goodfire.com/research/interpreting-inkling-2-mini (instruct model; Base results are new data).
+Source: https://www.goodfire.com/research/interpreting-inkling-2-mini (checkpoint not named by Goodfire; [E] likely Instruct or a pre-release: post dated Nov 20 2026, "early access to the weights of Inkling 2 Mini", Base released Dec 11 2026 [S https://thinkingmachines.ai/news/inkling-2-mini-base/]; Base results are new data).
 - Decomposition x′ = Σ_w c_w with current-loop c_w = κ ⊙ α r o_w and previous-loop c_w = γ ⊙ β r^[t−1] o_w (+ c_ρ, measured).
 - Layer-to-layer, block-to-block and loop-to-loop communication maps; "layers write to themselves / read from future layers".
-- Logit lens, tuned lens, coda lens per visit and pass.
+- Logit lens, tuned lens, coda lens per visit and pass, plus the Jacobian lens (J-lens) that Goodfire Fig 9 also compares [S https://www.goodfire.com/research/interpreting-inkling-2-mini Fig 9, fn 3].
 
 ## Extensions enabled by this engine
 - Causal tests of every correlational Goodfire claim (patch the message, ablate gain, swap passes).

@@ -7,7 +7,11 @@ Full theorem statements and red-team corrections: docs/research/PLAN_FINAL.md §
 ~~~text
 proved in Lean       model structure, index maps, decode tables, softmax algebra over ℝ,
                      decomposition algebra over ℝ, hook laws, speculative decoding distribution
-proved by Anneal     small integer Rust functions (slots, rings, bit unpack, header offsets)
+proved by Anneal     small pure scalar-integer Rust functions (Profile v1: slots, ring index, nibble index on scalars).
+                     Functions over slices/arrays/structs need experimental Profile v2 and their receipts carry the
+                     "experimental Profile v2 MIR semantics" assumption. All receipts are for x86_64-unknown-linux-gnu MIR
+                     (Linux VM here), not the aarch64-apple-darwin binary
+                     [S https://github.com/google/anneal/blob/main/docs/alpha.md L11-30, L199-230; https://github.com/google/anneal/issues/988]
 bit-tested           every Metal kernel vs ix-ref C-mode (exhaustive where finite, randomized + grid otherwise)
 measured             C-mode vs fp64 (X64) vs CUDA dumps; every FAST-mode knob
 trusted (TCB)        Lean kernel, Anneal trusted/ core, Metal compiler, GPU hardware, macOS
@@ -37,7 +41,7 @@ trusted (TCB)        Lean kernel, Anneal trusted/ core, Metal compiler, GPU hard
 
 ### Schedules (what makes speed provably free)
 - **R1** Reduction order is irrelevant over a commutative monoid (ℝ level).
-- **R2 schedule and batch invariance.** Two schedules with the same per-element reduction tree give bitwise-equal outputs (given race freedom and the SIMD/MMA determinism assumptions, which are tested). Corollary: batching, plan switches and chunk grouping are bit-neutral.
+- **R2 schedule and batch invariance.** Two schedules with the same per-element reduction tree give bitwise-equal outputs (given race freedom and the SIMD/MMA determinism assumptions, which are tested; MSL leaves the simdgroup_matrix element-to-thread mapping, simd_sum order and accumulator precision unspecified, and an all-half accumulator accumulates in fp16 [unverified, base M4], so R2 needs the MMA accumulator pinned to float and a measured order [S MSL v4.1 §2.4, §6.8, §6.9; https://github.com/v-code01/silent-fp16]). Corollary: batching, plan switches and chunk grouping are bit-neutral.
 
 ### Sampling
 - **L2 speculative decoding.** Rejection sampling with any drafter yields exactly the target distribution (finite distributions, standard Leviathan/Chen argument).
@@ -51,5 +55,5 @@ Float laws used are typeclass hypotheses restricted to finite inputs (no axioms;
 
 ## Toolchains
 - lean/spec: leanprover/lean4:v4.37.0, Mathlib rev from FloatLib's manifest (b19a33db).
-- lean/anneal: Anneal's pinned toolchain, separate lake project.
+- lean/anneal: Anneal's pinned toolchain (leanprover/lean4:v4.35.0), separate lake project. Of the cited libraries only FloatLib and TorchLean share lean/spec's v4.37.0 / mathlib b19a33db; VeriTile (v4.29.0), TensorLean (v4.34.1), Hesper (v4.28.0), VerifiedGPU (v4.25.0-rc2) are reference only [S https://github.com/google/anneal/blob/main/docs/semantics/PROFILE_CARD.md; lean-toolchain files of each repo].
 - Anneal is alpha; its trial decides scope. Fallbacks: Verus or Kani for host code, exhaustive aarch64 checks for scalar code.

@@ -1,0 +1,1334 @@
+# Private framework inventory: AppleNeuralEngine
+# Machine: Apple M4 Max, macOS 26.5.2 (25F84), arm64e
+# Image: /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/AppleNeuralEngine
+# Kind: Objective-C + C
+# Purpose: ANE runtime client: models, requests, IOSurface mapping, shared events, chaining, in-memory MIL models, performance stats.
+# ObjC classes: 34   Exported symbols: 133
+# Method: dyld_info -exports/-section on dyld shared cache; dlopen+objc_copyClassNamesForImage/class_copyMethodList (read-only metadata).
+
+## ObjC class list (name : superclass)
+  _ANEBuffer : NSObject
+  _ANEChainingRequest : NSObject
+  _ANEClient : NSObject
+  _ANECloneHelper : NSObject
+  _ANEDaemonConnection : NSObject
+  _ANEDataReporter : NSObject
+  _ANEDeviceController : NSObject
+  _ANEDeviceInfo : NSObject
+  _ANEErrors : NSObject
+  _ANEHashEncoding : NSObject
+  _ANEIOSurfaceObject : NSObject
+  _ANEIOSurfaceOutputSets : NSObject
+  _ANEInMemoryModel : NSObject
+  _ANEInMemoryModelDescriptor : NSObject
+  _ANEInputBuffersReady : NSObject
+  _ANELog : NSObject
+  _ANEModel : NSObject
+  _ANEModelInstanceParameters : NSObject
+  _ANEModelToken : NSObject
+  _ANEOutputSetEnqueue : NSObject
+  _ANEPerformanceStats : NSObject
+  _ANEPerformanceStatsIOSurface : NSObject
+  _ANEProcedureData : NSObject
+  _ANEProgramForEvaluation : NSObject
+  _ANEProgramIOSurfacesMapper : NSObject
+  _ANEQoSMapper : NSObject
+  _ANERequest : NSObject
+  _ANESandboxingHelper : NSObject
+  _ANESharedEvents : NSObject
+  _ANESharedSignalEvent : NSObject
+  _ANESharedWaitEvent : NSObject
+  _ANEStrings : NSObject
+  _ANEVirtualClient : NSObject
+  _ANEWeight : NSObject
+
+## ObjC metadata (full: properties, ivars, class/instance methods, protocols)
+# Objective-C class inventory: /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/AppleNeuralEngine
+# classes: 34
+
+class _ANEBuffer : NSObject
+    @property ioSurfaceObject  [T@"_ANEIOSurfaceObject",R,N,V_ioSurfaceObject]
+    @property symbolIndex  [T@"NSNumber",R,N,V_symbolIndex]
+    @property source  [Tq,R,N,V_source]
+    ivar _ioSurfaceObject @"_ANEIOSurfaceObject"
+    ivar _symbolIndex @"NSNumber"
+    ivar _source q
+    methods (+):
+      + bufferWithIOSurfaceObject:symbolIndex:source:
+      + new
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithIOSurfaceObject:symbolIndex:source:
+      - ioSurfaceObject
+      - source
+      - symbolIndex
+    protocol NSSecureCoding
+
+class _ANEChainingRequest : NSObject
+    @property inputBuffer  [T@"NSArray",R,N,V_inputBuffer]
+    @property outputSets  [T@"NSArray",R,N,V_outputSets]
+    @property loopbackInputSymbolIndex  [T@"NSArray",R,N,V_loopbackInputSymbolIndex]
+    @property loopbackOutputSymbolIndex  [T@"NSArray",R,N,V_loopbackOutputSymbolIndex]
+    @property signalEvents  [T@"NSArray",R,N,V_signalEvents]
+    @property transactionHandle  [T@"NSNumber",R,N,V_transactionHandle]
+    @property procedureIndex  [T@"NSNumber",R,N,V_procedureIndex]
+    @property fwEnqueueDelay  [T@"NSNumber",R,N,V_fwEnqueueDelay]
+    @property memoryPoolId  [T@"NSNumber",R,N,V_memoryPoolId]
+    ivar _inputBuffer @"NSArray"
+    ivar _outputSets @"NSArray"
+    ivar _loopbackInputSymbolIndex @"NSArray"
+    ivar _loopbackOutputSymbolIndex @"NSArray"
+    ivar _signalEvents @"NSArray"
+    ivar _transactionHandle @"NSNumber"
+    ivar _procedureIndex @"NSNumber"
+    ivar _fwEnqueueDelay @"NSNumber"
+    ivar _memoryPoolId @"NSNumber"
+    methods (+):
+      + chainingRequestWithInputs:outputSets:lbInputSymbolId:lbOutputSymbolId:procedureIndex:signalEvents:transactionHandle:fwEnqueueDelay:memoryPoolId:
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - description
+      - encodeWithCoder:
+      - fwEnqueueDelay
+      - initWithCoder:
+      - initWithInputs:outputs:lbInputSymbolId:lbOutputSymbolId:procedureIndex:signalEvents:transactionHandle:fwEnqueueDelay:memoryPoolId:
+      - inputBuffer
+      - loopbackInputSymbolIndex
+      - loopbackOutputSymbolIndex
+      - memoryPoolId
+      - outputSets
+      - procedureIndex
+      - signalEvents
+      - transactionHandle
+      - validate
+    protocol NSSecureCoding
+
+class _ANEClient : NSObject
+    @property conn  [T@"_ANEDaemonConnection",R,N,V_conn]
+    @property allowRestrictedAccess  [TB,R,N,V_allowRestrictedAccess]
+    @property fastConn  [T@"_ANEDaemonConnection",R,N]
+    @property priorityQ  [T@"NSArray",R,N,V_priorityQ]
+    @property virtualClient  [T@"_ANEVirtualClient",R,N,V_virtualClient]
+    @property connectionsUsedForLoadingModels  [T@"NSMutableDictionary",R,N,V_connectionsUsedForLoadingModels]
+    @property connections  [T@"NSMutableDictionary",R,N,V_connections]
+    @property isRootDaemon  [TB,R,N,V_isRootDaemon]
+    ivar _lock {os_unfair_lock_s="_os_unfair_lock_opaque"I}
+    ivar _fastConn @"_ANEDaemonConnection"
+    ivar _allowRestrictedAccess B
+    ivar _isRootDaemon B
+    ivar _conn @"_ANEDaemonConnection"
+    ivar _priorityQ @"NSArray"
+    ivar _virtualClient @"_ANEVirtualClient"
+    ivar _connectionsUsedForLoadingModels @"NSMutableDictionary"
+    ivar _connections @"NSMutableDictionary"
+    methods (+):
+      + initialize
+      + new
+      + sharedConnection
+      + sharedPrivateConnection
+    methods (-):
+      - .cxx_destruct
+      - allowRestrictedAccess
+      - beginRealTimeTask
+      - buffersReadyWithModel:inputBuffers:options:qos:error:
+      - compileModel:options:qos:error:
+      - compiledModelExistsFor:
+      - compiledModelExistsMatchingHash:
+      - conn
+      - connectionForLoadingModel:options:
+      - connectionUsedForLoadingModel:
+      - connections
+      - connectionsUsedForLoadingModels
+      - dealloc
+      - doBuffersReadyWithModel:inputBuffers:options:qos:error:
+      - doEnqueueSetsWithModel:outputSet:options:qos:error:
+      - doEvaluateDirectWithModel:options:request:qos:error:
+      - doLoadModel:options:qos:error:
+      - doLoadModelNewInstance:options:modelInstParams:qos:error:
+      - doPrepareChainingWithModel:options:chainingReq:qos:error:
+      - doUnloadModel:options:qos:error:
+      - echo:
+      - endRealTimeTask
+      - enqueueSetsWithModel:outputSet:options:qos:error:
+      - evaluateRealTimeWithModel:options:request:error:
+      - evaluateWithModel:options:request:qos:error:
+      - fastConn
+      - fastConnWithoutLock
+      - init
+      - initWithRestrictedAccessAllowed:
+      - isAnetoolRootDaemonConnection
+      - isRootDaemon
+      - isVirtualClient
+      - loadModel:options:qos:error:
+      - loadModelNewInstance:options:modelInstParams:qos:error:
+      - loadRealTimeModel:options:qos:error:
+      - mapIOSurfacesWithModel:request:cacheInference:error:
+      - prepareChainingWithModel:options:chainingReq:qos:error:
+      - priorityQ
+      - purgeCompiledModel:
+      - purgeCompiledModelMatchingHash:
+      - reportEvaluateFailure:failureReason:qIdx:
+      - sessionHintWithModel:hint:options:report:error:
+      - unloadModel:options:qos:error:
+      - unloadRealTimeModel:options:qos:error:
+      - unmapIOSurfacesWithModel:request:
+      - virtualClient
+
+class _ANECloneHelper : NSObject
+    methods (+):
+      + cloneIfWritable:isEncryptedModel:cloneDirectory:
+      + shouldSkipCloneFor:isEncryptedModel:
+    methods (-):
+
+class _ANEDaemonConnection : NSObject
+    @property daemonConnection  [T@"NSXPCConnection",R,N,V_daemonConnection]
+    @property restricted  [TB,R,N,V_restricted]
+    ivar _restricted B
+    ivar _daemonConnection @"NSXPCConnection"
+    methods (+):
+      + daemonConnection
+      + daemonConnectionRestricted
+      + userDaemonConnection
+    methods (-):
+      - .cxx_destruct
+      - beginRealTimeTaskWithReply:
+      - compileModel:sandboxExtension:options:qos:withReply:
+      - compiledModelExistsFor:withReply:
+      - compiledModelExistsMatchingHash:withReply:
+      - daemonConnection
+      - dealloc
+      - echo:withReply:
+      - endRealTimeTaskWithReply:
+      - init
+      - initWithMachServiceName:restricted:
+      - loadModel:sandboxExtension:options:qos:withReply:
+      - loadModelNewInstance:options:modelInstParams:qos:withReply:
+      - prepareChainingWithModel:options:chainingReq:qos:withReply:
+      - purgeCompiledModel:withReply:
+      - purgeCompiledModelMatchingHash:withReply:
+      - reportTelemetryToPPS:playload:
+      - restricted
+      - unloadModel:options:qos:withReply:
+    protocol _ANEDaemonProtocol
+
+class _ANEDataReporter : NSObject
+    methods (+):
+      + addValue:forScalarKey:
+      + analyticsKey:
+      + reportClient:modelName:
+      + reportErrorMsg:status:
+      + reportTelemetryToCoreAnalytics:payload:
+      + reportTelemetryToPPS:playload:
+    methods (-):
+
+class _ANEDeviceController : NSObject
+    @property usecount  [Tq,N,V_usecount]
+    @property isPrivileged  [TB,R,N,V_isPrivileged]
+    @property device  [T^{ANEDeviceStruct=^v^v^vCiQ},N,V_device]
+    @property programHandle  [TQ,R,N,V_programHandle]
+    ivar _isPrivileged B
+    ivar _usecount q
+    ivar _device ^{ANEDeviceStruct=^v^v^vCiQ}
+    ivar _programHandle Q
+    methods (+):
+      + controllerWithPrivilegedVM:
+      + controllerWithProgramHandle:
+      + initialize
+      + new
+      + sharedPrivilegedConnection
+    methods (-):
+      - device
+      - init
+      - initWithANEPrivilegedVM:
+      - initWithProgramHandle:priviledged:
+      - isPrivileged
+      - programHandle
+      - setDevice:
+      - setUsecount:
+      - start
+      - stop
+      - usecount
+
+class _ANEDeviceInfo : NSObject
+    methods (+):
+      + aneArchitectureType
+      + aneBoardType
+      + aneSubType
+      + aneSubTypeAndVariant
+      + aneSubTypeProductVariant
+      + aneSubTypeVariant
+      + bootArgs
+      + buildVersion
+      + hasANE
+      + isBoolBootArgSetTrue:
+      + isBootArgPresent:
+      + isExcessivePowerDrainWhenIdle
+      + isInternalBuild
+      + isVirtualMachine
+      + numANECores
+      + numANEs
+      + precompiledModelChecksDisabled
+      + productName
+    methods (-):
+
+class _ANEErrors : NSObject
+    methods (+):
+      + badArgumentForMethod:
+      + baseModelIdentifierNotFoundForNewInstanceMethod:
+      + createErrorWithCode:description:
+      + dataNotFoundForMethod:
+      + entitlementErrorForMethod:
+      + fileAccessErrorForMethod:
+      + fileNotFoundErrorForMethod:
+      + guestToHostInterfaceTooOld:
+      + hostTooOld:
+      + invalidModelErrorForMethod:
+      + invalidModelInstanceErrorForMethod:
+      + invalidModelKeyErrorForMethod:
+      + missingCodeSigningErrorForMethod:
+      + modelIdentifierNotFoundForMethod:
+      + modelNewInstanceCacheIdentifierNotNilMethod:
+      + notSupportedErrorForMethod:
+      + priorityErrorForMethod:
+      + programChainingPrepareErrorForMethod:
+      + programCreationErrorForMethod:
+      + programIOSurfacesMapErrorForMethod:code:
+      + programIOSurfacesUnmapErrorForMethod:code:
+      + programInferenceOtherErrorForMethod:
+      + programInferenceOverflowErrorForMethod:
+      + programInferenceProgramNotFoundForMethod:
+      + programLoadErrorForMethod:
+      + programLoadErrorForMethod:code:
+      + programLoadNewInstanceErrorForMethod:
+      + programLoadNewInstanceErrorForMethod:code:
+      + systemModelPurgeNotAllowedForMethod:
+      + timeoutErrorForMethod:
+      + virtualizationDataError:
+      + virtualizationHostError:
+      + virtualizationHostError:error:
+      + virtualizationKernelError:kernelErrorCode:
+    methods (-):
+
+class _ANEHashEncoding : NSObject
+    methods (+):
+      + convertToHexString:length:
+      + copySHA256For:toBuffer:
+      + hashForString:seed:
+      + hexStringForBytes:length:
+      + hexStringForData:
+      + hexStringForDataArray:
+      + hexStringForString:
+    methods (-):
+
+class _ANEIOSurfaceObject : NSObject
+    @property ioSurface  [T^{__IOSurface=},R,N,V_ioSurface]
+    @property startOffset  [T@"NSNumber",R,N,V_startOffset]
+    ivar _ioSurface ^{__IOSurface=}
+    ivar _startOffset @"NSNumber"
+    methods (+):
+      + createIOSurfaceWithWidth:pixel_size:height:
+      + createIOSurfaceWithWidth:pixel_size:height:bytesPerElement:
+      + new
+      + objectWithIOSurface:
+      + objectWithIOSurface:startOffset:
+      + objectWithIOSurfaceNoRetain:startOffset:
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - dealloc
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithIOSurface:startOffset:shouldRetain:
+      - ioSurface
+      - startOffset
+    protocol NSSecureCoding
+
+class _ANEIOSurfaceOutputSets : NSObject
+    @property statsSurRef  [T^{__IOSurface=},R,N,V_statsSurRef]
+    @property outputBuffer  [T@"NSArray",R,N,V_outputBuffer]
+    ivar _statsSurRef ^{__IOSurface=}
+    ivar _outputBuffer @"NSArray"
+    methods (+):
+      + new
+      + objectWithstatsSurRef:outputBuffer:
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - dealloc
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithstatsSurRef:outputBuffer:
+      - outputBuffer
+      - statsSurRef
+    protocol NSSecureCoding
+
+class _ANEInMemoryModel : NSObject
+    @property sharedConnection  [T@"_ANEClient",R,N,V_sharedConnection]
+    @property modelAttributes  [T@"NSDictionary",&,N,V_modelAttributes]
+    @property modelURL  [T@"NSURL",&,N,V_modelURL]
+    @property isMILModel  [TB,R,N,V_isMILModel]
+    @property compilerOptionsFileName  [T@"NSString",C,N,V_compilerOptionsFileName]
+    @property model  [T@"_ANEModel",&,N,V_model]
+    @property string_id  [TQ,R,N,V_string_id]
+    @property programHandle  [TQ,N,V_programHandle]
+    @property queueDepth  [Tc,N,V_queueDepth]
+    @property intermediateBufferHandle  [TQ,N,V_intermediateBufferHandle]
+    @property program  [T@"_ANEProgramForEvaluation",&,N,V_program]
+    @property perfStatsMask  [TI,N,V_perfStatsMask]
+    @property state  [TQ,N,V_state]
+    @property descriptor  [T@"_ANEInMemoryModelDescriptor",&,N,V_descriptor]
+    @property hexStringIdentifier  [T@"NSString",R,C,N,V_hexStringIdentifier]
+    ivar _queueDepth c
+    ivar _isMILModel B
+    ivar _perfStatsMask I
+    ivar _modelAttributes @"NSDictionary"
+    ivar _hexStringIdentifier @"NSString"
+    ivar _intermediateBufferHandle Q
+    ivar _sharedConnection @"_ANEClient"
+    ivar _modelURL @"NSURL"
+    ivar _compilerOptionsFileName @"NSString"
+    ivar _model @"_ANEModel"
+    ivar _string_id Q
+    ivar _programHandle Q
+    ivar _program @"_ANEProgramForEvaluation"
+    ivar _state Q
+    ivar _descriptor @"_ANEInMemoryModelDescriptor"
+    methods (+):
+      + inMemoryModelWithDescriptor:
+      + initialize
+      + new
+    methods (-):
+      - .cxx_destruct
+      - compileWithQoS:options:error:
+      - compiledModelExists
+      - compilerOptionsFileName
+      - compilerOptionsWithOptions:isCompiledModelCached:
+      - dealloc
+      - descriptor
+      - evaluateWithQoS:options:request:error:
+      - hexStringIdentifier
+      - init
+      - initWithDesctiptor:
+      - intermediateBufferHandle
+      - isMILModel
+      - loadWithQoS:options:error:
+      - localModelPath
+      - mapIOSurfacesWithRequest:cacheInference:error:
+      - model
+      - modelAttributes
+      - modelURL
+      - perfStatsMask
+      - program
+      - programHandle
+      - purgeCompiledModel
+      - queueDepth
+      - saveModelFiles
+      - setCompilerOptionsFileName:
+      - setDescriptor:
+      - setIntermediateBufferHandle:
+      - setModel:
+      - setModelAttributes:
+      - setModelURL:
+      - setPerfStatsMask:
+      - setProgram:
+      - setProgramHandle:
+      - setQueueDepth:
+      - setState:
+      - sharedConnection
+      - state
+      - string_id
+      - unloadWithQoS:error:
+      - unmapIOSurfacesWithRequest:
+
+class _ANEInMemoryModelDescriptor : NSObject
+    @property networkTextHash  [T@"NSString",R,C,N,V_networkTextHash]
+    @property weightsHash  [T@"NSString",R,C,N,V_weightsHash]
+    @property optionsPlistHash  [T@"NSString",R,N,V_optionsPlistHash]
+    @property networkText  [T@"NSData",R,C,N,V_networkText]
+    @property weights  [T@"NSDictionary",R,N,V_weights]
+    @property optionsPlist  [T@"NSData",R,N,V_optionsPlist]
+    @property isMILModel  [TB,R,N,V_isMILModel]
+    ivar _isMILModel B
+    ivar _networkTextHash @"NSString"
+    ivar _weightsHash @"NSString"
+    ivar _optionsPlistHash @"NSString"
+    ivar _networkText @"NSData"
+    ivar _weights @"NSDictionary"
+    ivar _optionsPlist @"NSData"
+    methods (+):
+      + modelWithMILText:weights:optionsPlist:
+      + modelWithNetworkDescription:weights:optionsPlist:
+      + new
+    methods (-):
+      - .cxx_destruct
+      - hash
+      - hexStringIdentifier
+      - init
+      - initWithNetworkText:weights:optionsPlist:isMILModel:
+      - isEqual:
+      - isEqualToInMemoryModelDescriptor:
+      - isMILModel
+      - networkText
+      - networkTextHash
+      - optionsPlist
+      - optionsPlistHash
+      - weights
+      - weightsHash
+
+class _ANEInputBuffersReady : NSObject
+    @property procedureIndex  [TI,R,N,V_procedureIndex]
+    @property inputBufferInfoIndex  [T@"NSArray",R,N,V_inputBufferInfoIndex]
+    @property inputFreeValue  [T@"NSArray",R,N,V_inputFreeValue]
+    @property executionDelay  [TQ,R,N,V_executionDelay]
+    ivar _procedureIndex I
+    ivar _inputBufferInfoIndex @"NSArray"
+    ivar _inputFreeValue @"NSArray"
+    ivar _executionDelay Q
+    methods (+):
+      + inputBuffersWithProcedureIndex:inputBufferInfoIndex:inputFreeValue:executionDelay:
+      + new
+    methods (-):
+      - .cxx_destruct
+      - executionDelay
+      - init
+      - initInputsProcedureIndex:inputBufferInfoIndex:inputFreeValue:executionDelay:
+      - inputBufferInfoIndex
+      - inputFreeValue
+      - procedureIndex
+      - validate
+
+class _ANELog : NSObject
+    methods (+):
+      + common
+      + compiler
+      + daemon
+      + framework
+      + maintenance
+      + tests
+      + tool
+    methods (-):
+
+class _ANEModel : NSObject
+    @property modelAttributes  [T@"NSDictionary",&,N,V_modelAttributes]
+    @property programHandle  [TQ,N,V_programHandle]
+    @property queueDepth  [Tc,N,V_queueDepth]
+    @property intermediateBufferHandle  [TQ,N,V_intermediateBufferHandle]
+    @property cacheURLIdentifier  [T@"NSString",C,N,V_cacheURLIdentifier]
+    @property l  [T{os_unfair_lock_s=I},N,V_l]
+    @property program  [T@"_ANEProgramForEvaluation",&,N,V_program]
+    @property perfStatsMask  [TI,N,V_perfStatsMask]
+    @property state  [TQ,N,V_state]
+    @property mapper  [T@"_ANEProgramIOSurfacesMapper",&,N,V_mapper]
+    @property string_id  [TQ,N,V_string_id]
+    @property sourceURL  [T@"NSURL",R,N,V_sourceURL]
+    @property modelURL  [T@"NSURL",R,N,V_modelURL]
+    @property key  [T@"NSString",R,C,N,V_key]
+    @property UUID  [T@"NSUUID",R,N,V_UUID]
+    @property identifierSource  [Tq,R,N,V_identifierSource]
+    @property mpsConstants  [T@"NSDictionary",R,N,V_mpsConstants]
+    ivar _queueDepth c
+    ivar _perfStatsMask I
+    ivar _l {os_unfair_lock_s="_os_unfair_lock_opaque"I}
+    ivar _cacheURLIdentifier @"NSString"
+    ivar _sourceURL @"NSURL"
+    ivar _modelURL @"NSURL"
+    ivar _key @"NSString"
+    ivar _UUID @"NSUUID"
+    ivar _identifierSource q
+    ivar _string_id Q
+    ivar _programHandle Q
+    ivar _intermediateBufferHandle Q
+    ivar _modelAttributes @"NSDictionary"
+    ivar _mpsConstants @"NSDictionary"
+    ivar _program @"_ANEProgramForEvaluation"
+    ivar _state Q
+    ivar _mapper @"_ANEProgramIOSurfacesMapper"
+    methods (+):
+      + correctFileURLFormat:
+      + modelAtURL:key:
+      + modelAtURL:key:modelAttributes:
+      + modelAtURL:key:mpsConstants:
+      + modelAtURLWithCacheURLIdentifier:key:cacheURLIdentifier:
+      + modelAtURLWithSourceURL:sourceURL:key:cacheURLIdentifier:
+      + modelAtURLWithSourceURL:sourceURL:key:identifierSource:cacheURLIdentifier:
+      + modelAtURLWithSourceURL:sourceURL:key:identifierSource:cacheURLIdentifier:UUID:
+      + modelWithCacheURLIdentifier:
+      + modelWithCacheURLIdentifier:UUID:
+      + new
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - UUID
+      - cacheURLIdentifier
+      - copyWithZone:
+      - dealloc
+      - description
+      - encodeWithCoder:
+      - getCacheURLIdentifier
+      - getUUID
+      - hash
+      - identifierSource
+      - init
+      - initWithCoder:
+      - initWithModelAtURL:key:identifierSource:cacheURLIdentifier:modelAttributes:standardizeURL:
+      - initWithModelAtURL:sourceURL:UUID:key:identifierSource:cacheURLIdentifier:modelAttributes:standardizeURL:string_id:generateNewStringId:
+      - initWithModelAtURL:sourceURL:UUID:key:identifierSource:cacheURLIdentifier:modelAttributes:standardizeURL:string_id:generateNewStringId:mpsConstants:
+      - initWithModelIdentifier:
+      - inputSymbolIndicesForProcedureIndex:
+      - intermediateBufferHandle
+      - isEqual:
+      - isEqualToModel:
+      - key
+      - l
+      - mapper
+      - modelAttributes
+      - modelURL
+      - mpsConstants
+      - outputSymbolIndicesForProcedureIndex:
+      - perfStatsMask
+      - procedureInfoForProcedureIndex:
+      - program
+      - programHandle
+      - queueDepth
+      - resetOnUnload
+      - setCacheURLIdentifier:
+      - setIntermediateBufferHandle:
+      - setL:
+      - setMapper:
+      - setModelAttributes:
+      - setPerfStatsMask:
+      - setProgram:
+      - setProgramHandle:
+      - setQueueDepth:
+      - setState:
+      - setString_id:
+      - shallowCopy
+      - sourceURL
+      - state
+      - string_id
+      - symbolIndicesForProcedureIndex:indexArrayKey:
+      - updateModelAttributes:state:
+      - updateModelAttributes:state:programHandle:intermediateBufferHandle:queueDepth:
+    protocol NSCopying
+    protocol NSSecureCoding
+
+class _ANEModelInstanceParameters : NSObject
+    @property instanceName  [T@"NSString",R,C,N,V_instanceName]
+    @property procedureArray  [T@"NSArray",R,N,V_procedureArray]
+    ivar _instanceName @"NSString"
+    ivar _procedureArray @"NSArray"
+    methods (+):
+      + new
+      + supportsSecureCoding
+      + withProcedureData:procedureArray:
+    methods (-):
+      - .cxx_destruct
+      - copyWithZone:
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithProcedureData:procedureArray:
+      - instanceName
+      - procedureArray
+    protocol NSCopying
+    protocol NSSecureCoding
+
+class _ANEModelToken : NSObject
+    @property modelIdentifier  [T@"NSString",R,N,V_modelIdentifier]
+    @property csIdentity  [T@"NSString",R,N,V_csIdentity]
+    @property teamIdentity  [T@"NSString",R,N,V_teamIdentity]
+    @property processIdentifier  [Ti,R,N,V_processIdentifier]
+    ivar _processIdentifier i
+    ivar _modelIdentifier @"NSString"
+    ivar _csIdentity @"NSString"
+    ivar _teamIdentity @"NSString"
+    methods (+):
+      + codeSigningIDFor:processIdentifier:
+      + processNameFor:identifier:
+      + teamIDFor:processIdentifier:
+      + tokenWithAuditToken:modelIdentifier:processIdentifier:
+      + tokenWithCsIdentity:teamIdentity:modelIdentifier:processIdentifier:
+    methods (-):
+      - .cxx_destruct
+      - csIdentity
+      - description
+      - initWithAuditToken:modelIdentifier:processIdentifier:
+      - initWithCsIdentity:teamIdentity:modelIdentifier:processIdentifier:
+      - modelIdentifier
+      - processIdentifier
+      - teamIdentity
+
+class _ANEOutputSetEnqueue : NSObject
+    @property procedureIndex  [TI,R,N,V_procedureIndex]
+    @property setIndex  [TI,R,N,V_setIndex]
+    @property signalValue  [TQ,R,N,V_signalValue]
+    @property signalNotRequired  [TB,R,N,V_signalNotRequired]
+    @property isOpenLoop  [TB,R,N,V_isOpenLoop]
+    ivar _signalNotRequired B
+    ivar _isOpenLoop B
+    ivar _procedureIndex I
+    ivar _setIndex I
+    ivar _signalValue Q
+    methods (+):
+      + new
+      + outputSetWithProcedureIndex:setIndex:signalValue:signalNotRequired:isOpenLoop:
+    methods (-):
+      - init
+      - initOutputSetWithProcedureIndex:setIndex:signalValue:signalNotRequired:isOpenLoop:
+      - isOpenLoop
+      - procedureIndex
+      - setIndex
+      - signalNotRequired
+      - signalValue
+
+class _ANEPerformanceStats : NSObject
+    @property perfCounterData  [T@"NSData",R,N,V_perfCounterData]
+    @property hwExecutionTime  [TQ,R,N,V_hwExecutionTime]
+    @property pStatsRawData  [T@"NSData",R,N,V_pStatsRawData]
+    ivar _hwExecutionTime Q
+    ivar _pStatsRawData @"NSData"
+    ivar _perfCounterData @"NSData"
+    methods (+):
+      + driverMaskForANEFMask:
+      + new
+      + statsWithHardwareExecutionNS:
+      + statsWithReconstructed:hardwareExecutionNS:aneStatsRawData:
+      + statsWithRequestPerformanceBuffer:statsBufferSize:
+    methods (-):
+      - .cxx_destruct
+      - description
+      - emitPerfcounterSignpostsWithModelStringID:
+      - hwExecutionTime
+      - init
+      - initWithHardwareExecution:perfCounterData:ANEStatsRawData:
+      - initWithReconstructedData:hardwareExecutionNS:
+      - initWithRequestPerformanceBuffer:statsBufferSize:
+      - pStatsRawData
+      - perfCounterData
+      - performanceCounters
+      - stringForPerfCounter:
+
+class _ANEPerformanceStatsIOSurface : NSObject
+    @property statType  [Tq,R,N,V_statType]
+    @property stats  [T@"_ANEIOSurfaceObject",R,N,V_stats]
+    ivar _statType q
+    ivar _stats @"_ANEIOSurfaceObject"
+    methods (+):
+      + new
+      + objectWithIOSurface:statType:
+    methods (-):
+      - .cxx_destruct
+      - description
+      - init
+      - initWithIOSurface:statType:
+      - statType
+      - stats
+
+class _ANEProcedureData : NSObject
+    @property procedureSymbol  [T@"NSString",R,C,N,V_procedureSymbol]
+    @property weightArray  [T@"NSArray",R,N,V_weightArray]
+    ivar _procedureSymbol @"NSString"
+    ivar _weightArray @"NSArray"
+    methods (+):
+      + new
+      + procedureDataWithSymbol:weightArray:
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - copyWithZone:
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithProcedure:weightArray:
+      - procedureSymbol
+      - weightArray
+    protocol NSCopying
+    protocol NSSecureCoding
+
+class _ANEProgramForEvaluation : NSObject
+    @property controller  [T@"_ANEDeviceController",R,N,V_controller]
+    @property programHandle  [TQ,N,V_programHandle]
+    @property intermediateBufferHandle  [TQ,N,V_intermediateBufferHandle]
+    @property queueDepth  [Tc,R,N,V_queueDepth]
+    @property requestsInFlight  [T@"NSObject<OS_dispatch_semaphore>",R,N,V_requestsInFlight]
+    @property currentAsyncRequestsInFlight  [Tq,V_currentAsyncRequestsInFlight]
+    ivar _queueDepth c
+    ivar _controller @"_ANEDeviceController"
+    ivar _programHandle Q
+    ivar _intermediateBufferHandle Q
+    ivar _requestsInFlight @"NSObject<OS_dispatch_semaphore>"
+    ivar _currentAsyncRequestsInFlight q
+    methods (+):
+      + new
+      + programWithController:intermediateBufferHandle:queueDepth:
+      + programWithHandle:intermediateBufferHandle:queueDepth:
+    methods (-):
+      - .cxx_destruct
+      - controller
+      - currentAsyncRequestsInFlight
+      - dealloc
+      - description
+      - init
+      - initWithController:intermediateBufferHandle:queueDepth:
+      - intermediateBufferHandle
+      - processInputBuffers:model:options:error:
+      - processOutputSet:model:options:error:
+      - processRequest:model:qos:qIndex:modelStringID:options:returnValue:error:
+      - processSessionHint:options:report:error:
+      - programHandle
+      - programInferenceOtherErrorForMessage:model:methodName:
+      - queueDepth
+      - requestsInFlight
+      - setCurrentAsyncRequestsInFlight:
+      - setIntermediateBufferHandle:
+      - setProgramHandle:
+
+class _ANEProgramIOSurfacesMapper : NSObject
+    @property controller  [T@"_ANEDeviceController",R,N,V_controller]
+    @property programHandle  [TQ,R,N,V_programHandle]
+    @property deviceController  [T@"_ANEDeviceController",R,N,V_deviceController]
+    ivar _deviceController @"_ANEDeviceController"
+    ivar _controller @"_ANEDeviceController"
+    ivar _programHandle Q
+    methods (+):
+      + initialize
+      + mapperWithController:
+      + mapperWithProgramHandle:
+      + new
+    methods (-):
+      - .cxx_destruct
+      - controller
+      - dealloc
+      - deviceController
+      - init
+      - initWithController:
+      - mapIOSurfacesWithModel:request:cacheInference:error:
+      - prepareANEMemoryMappingParams:request:
+      - programHandle
+      - unmapIOSurfacesWithModel:request:error:
+      - validateRequest:model:
+
+class _ANEQoSMapper : NSObject
+    methods (+):
+      + aneBackgroundTaskQoS
+      + aneDefaultTaskQoS
+      + aneRealTimeTaskQoS
+      + aneUserInitiatedTaskQoS
+      + aneUserInteractiveTaskQoS
+      + aneUtilityTaskQoS
+      + dispatchQueueArrayByMappingPrioritiesWithTag:
+      + programPriorityForQoS:
+      + qosForProgramPriority:
+      + queueIndexForQoS:
+      + realTimeProgramPriority
+      + realTimeQueueIndex
+    methods (-):
+
+class _ANERequest : NSObject
+    @property perfStats  [T@"_ANEPerformanceStats",&,N,V_perfStats]
+    @property transactionHandle  [T@"NSNumber",C,N,V_transactionHandle]
+    @property inputArray  [T@"NSArray",R,N,V_inputArray]
+    @property inputIndexArray  [T@"NSArray",R,N,V_inputIndexArray]
+    @property outputArray  [T@"NSArray",R,N,V_outputArray]
+    @property outputIndexArray  [T@"NSArray",R,N,V_outputIndexArray]
+    @property weightsBuffer  [T@"_ANEIOSurfaceObject",R,N,V_weightsBuffer]
+    @property sharedEvents  [T@"_ANESharedEvents",&,N,V_sharedEvents]
+    @property procedureIndex  [T@"NSNumber",R,C,N,V_procedureIndex]
+    @property perfStatsArray  [T@"NSArray",R,N,V_perfStatsArray]
+    @property completionHandler  [T@?,C,V_completionHandler]
+    ivar _inputArray @"NSArray"
+    ivar _inputIndexArray @"NSArray"
+    ivar _outputArray @"NSArray"
+    ivar _outputIndexArray @"NSArray"
+    ivar _weightsBuffer @"_ANEIOSurfaceObject"
+    ivar _sharedEvents @"_ANESharedEvents"
+    ivar _transactionHandle @"NSNumber"
+    ivar _procedureIndex @"NSNumber"
+    ivar _perfStats @"_ANEPerformanceStats"
+    ivar _perfStatsArray @"NSArray"
+    ivar _completionHandler @?
+    methods (+):
+      + requestWithInputs:inputIndices:outputs:outputIndices:perfStats:procedureIndex:
+      + requestWithInputs:inputIndices:outputs:outputIndices:procedureIndex:
+      + requestWithInputs:inputIndices:outputs:outputIndices:weightsBuffer:perfStats:procedureIndex:
+      + requestWithInputs:inputIndices:outputs:outputIndices:weightsBuffer:perfStats:procedureIndex:sharedEvents:
+      + requestWithInputs:inputIndices:outputs:outputIndices:weightsBuffer:perfStats:procedureIndex:sharedEvents:transactionHandle:
+      + requestWithInputs:inputIndices:outputs:outputIndices:weightsBuffer:procedureIndex:
+    methods (-):
+      - .cxx_destruct
+      - completionHandler
+      - description
+      - initWithInputs:inputIndices:outputs:outputIndices:weightsBuffer:perfStats:procedureIndex:sharedEvents:transactionHandle:
+      - initWithVirtualModel:
+      - inputArray
+      - inputIndexArray
+      - ioSurfacesCount
+      - outputArray
+      - outputIndexArray
+      - perfStats
+      - perfStatsArray
+      - procedureIndex
+      - setCompletionHandler:
+      - setPerfStats:
+      - setSharedEvents:
+      - setTransactionHandle:
+      - sharedEvents
+      - transactionHandle
+      - validate
+      - weightsBuffer
+
+class _ANESandboxingHelper : NSObject
+    methods (+):
+      + canAccessPathAt:methodName:error:
+      + consumeSandboxExtension:forModel:error:
+      + consumeSandboxExtension:forPath:error:
+      + initialize
+      + issueSandboxExtensionForModel:error:
+      + issueSandboxExtensionForPath:error:
+      + releaseSandboxExtension:handle:
+      + sandboxExtensionPathForModelURL:
+    methods (-):
+
+class _ANESharedEvents : NSObject
+    @property signalEvents  [T@"NSArray",&,N,V_signalEvents]
+    @property waitEvents  [T@"NSArray",&,N,V_waitEvents]
+    ivar _signalEvents @"NSArray"
+    ivar _waitEvents @"NSArray"
+    methods (+):
+      + new
+      + sharedEventsWithSignalEvents:waitEvents:
+    methods (-):
+      - .cxx_destruct
+      - description
+      - init
+      - initWithSignalEvents:waitEvents:
+      - setSignalEvents:
+      - setWaitEvents:
+      - signalEvents
+      - waitEvents
+
+class _ANESharedSignalEvent : NSObject
+    @property sharedEvent  [T@"IOSurfaceSharedEvent",R,N,V_sharedEvent]
+    @property value  [TQ,N,V_value]
+    @property symbolIndex  [TI,R,N,V_symbolIndex]
+    @property agentMask  [TQ,N,V_agentMask]
+    @property eventType  [Tq,R,N,V_eventType]
+    ivar _symbolIndex I
+    ivar _value Q
+    ivar _agentMask Q
+    ivar _eventType q
+    ivar _sharedEvent @"IOSurfaceSharedEvent"
+    methods (+):
+      + new
+      + signalEventWithValue:symbolIndex:eventType:sharedEvent:
+      + supportsSecureCoding
+    methods (-):
+      - .cxx_destruct
+      - agentMask
+      - description
+      - encodeWithCoder:
+      - eventType
+      - init
+      - initWithCoder:
+      - initWithValue:symbolIndex:eventType:sharedEvent:agentMask:
+      - setAgentMask:
+      - setValue:
+      - sharedEvent
+      - symbolIndex
+      - value
+      - waitEvent
+    protocol NSSecureCoding
+
+class _ANESharedWaitEvent : NSObject
+    @property sharedEvent  [T@"IOSurfaceSharedEvent",R,N,V_sharedEvent]
+    @property value  [TQ,N,V_value]
+    @property eventType  [TQ,R,N,V_eventType]
+    ivar _value Q
+    ivar _eventType Q
+    ivar _sharedEvent @"IOSurfaceSharedEvent"
+    methods (+):
+      + new
+      + waitEventWithValue:sharedEvent:
+      + waitEventWithValue:sharedEvent:eventType:
+    methods (-):
+      - .cxx_destruct
+      - description
+      - eventType
+      - init
+      - initWithValue:sharedEvent:eventType:
+      - setValue:
+      - sharedEvent
+      - value
+
+class _ANEStrings : NSObject
+    methods (+):
+      + adapterWeightsAccessEntitlement
+      + adapterWeightsAccessEntitlementBypassBootArg
+      + aggressivePowerSavingEntitlement
+      + binExtension
+      + buildSpecificModelDataVaultDirectory
+      + buildSpecificUserModelDataVaultDirectory
+      + cloneDirectory
+      + compilerServiceAccessEntitlement
+      + coreAnalyticsANEUsageDefaultReportedClient
+      + coreAnalyticsANEUsageKeyGroup
+      + dataVaultStorageClass
+      + defaultANECIRFileName
+      + defaultANECIROptionsFileName
+      + defaultCompilerOptionsFilename
+      + defaultLLIRBundleName
+      + defaultMILFileName
+      + defaultMLIRFileName
+      + defaultWeightFileName
+      + errorDomainCompiler
+      + errorDomainEspresso
+      + errorDomainGeneric
+      + errorDomainVirtIO
+      + hwxExtension
+      + inMemoryModelCacheName
+      + internalLibraryPath
+      + launchIOKitEvent
+      + launchUserIOKitEvent
+      + llirBundleExtension
+      + machServiceName
+      + machServiceNamePrivate
+      + memoryUnwireAccessEntitlement
+      + mlirExtension
+      + modelAssetsCacheName
+      + modelBinaryName
+      + modelCacheRetainName
+      + modelDataVaultDirectory
+      + modelPurgeInAllPartitionsEntitlement
+      + modelSourceStoreName
+      + noSandboxExtension
+      + ppsCategoryForANE
+      + ppsSubsystemForANE
+      + pps_applicationDir
+      + pps_catalogDir
+      + pps_defaultSystemPathDir
+      + pps_defaultUserPathPrefix
+      + pps_frameworkDir
+      + pps_internalDir
+      + pps_privateFrameworkDir
+      + pps_tmpDir
+      + pps_varDir
+      + processModelShareAccessEntitlement
+      + restrictedAccessEntitlement
+      + secondaryANECompilerServiceAccessEntitlement
+      + storageMaintainerAccessEntitlement
+      + systemLibraryPath
+      + systemModelsCacheDirectory
+      + tempDirectory
+      + testing_ThreeSixtyModelName
+      + testing_cacheDirectory
+      + testing_cacheDirectoryWithSuffix:
+      + testing_cacheDirectoryWithSuffix:buildVersion:
+      + testing_cloneDirectory:
+      + testing_dataVaultStorageClass
+      + testing_defaultMLIRModelName
+      + testing_encryptedModelNames
+      + testing_external_modelPath
+      + testing_external_precompiledModelPath
+      + testing_inputDirectory
+      + testing_modelDirectory
+      + testing_modelDirectory:
+      + testing_modelNames
+      + testing_tempDirectory:
+      + testing_userCacheDirectory
+      + testing_userCacheDirectoryWithSuffix:
+      + testing_userCacheDirectoryWithSuffix:buildVersion:
+      + testing_userCloneDirectory:
+      + testing_userTempDirectory:
+      + testing_zeroModelName
+      + trimmedModelPath:trimmedPath:
+      + userCloneDirectory
+      + userMachServiceName
+      + userModelDataVaultDirectory
+      + userTempDirectory
+      + vm_allowPrecompiledBinaryBootArg
+      + vm_debugDumpBootArg
+      + vm_forceValidationOnGuestBootArg
+      + vm_tmpBaseDirectory
+    methods (-):
+
+class _ANEVirtualClient : NSObject
+    @property connect  [TI,R,N,V_connect]
+    @property queue  [T@"NSObject<OS_dispatch_queue>",R,N,V_queue]
+    ivar _connect I
+    ivar _queue @"NSObject<OS_dispatch_queue>"
+    methods (+):
+      + copyData:toExistingIOSurfaceRef:
+      + copyDictionaryDataToStruct:dictionary:
+      + copyLLIRBundleToIOSurface:writtenDataSize:
+      + createIOSurface:ioSID:
+      + dictionaryGetInt64ForKey:key:
+      + dictionaryGetInt8ForKey:key:
+      + dictionaryGetNSStringForKey:key:
+      + dictionaryGetUInt32ForKey:key:
+      + dictionaryGetUInt64ForKey:key:
+      + freeModelFileIOSurfaces:
+      + getCFDictionaryFromIOSurface:dataLength:
+      + getCodeSigningIdentity
+      + getDictionaryWithJSONEncodingFromIOSurface:withArchivedDataSize:
+      + getObjectFromIOSurface:classType:length:
+      + new
+      + printIOSurfaceDataInBytes:
+      + printStruct:
+      + setCodeSigningIdentity:
+      + sharedConnection
+      + shouldUsePrecompiledPath:options:shouldUseChunking:chunkingThreshold:
+      + updateError:errorLength:error:
+      + updateError:errorLength:errorCode:error:
+      + updatePerformanceStats:performanceStatsLength:perfStatsRawIOSurfaceRef:performanceStatsRawLength:hwExecutionTime:
+    methods (-):
+      - .cxx_destruct
+      - aneArchitectureTypeStr
+      - aneBoardtype
+      - aneSubTypeAndVariant
+      - beginRealTimeTask
+      - callIOUserClient:inParams:outParams:
+      - callIOUserClientWithDictionary:inDictionary:error:
+      - checkKernReturnValue:selector:outParams:
+      - compileModel:options:qos:error:
+      - compiledModelExistsFor:
+      - compiledModelExistsMatchingHash:
+      - connect
+      - copyAllModelFiles:dictionary:ioSurfaceRefs:
+      - copyDictionaryToIOSurface:copiedDataSize:createdIOSID:
+      - copyErrorValue:
+      - copyErrorValue:vmData:
+      - copyFilesInDirectoryToIOSurfaces:ioSurfaceRefs:ioSurfaceSizes:fileNames:
+      - copyModel:options:vmData:
+      - copyModelMetaData:options:dictionary:vmData:
+      - copyModelOptionFiles:options:dictionary:vmData:
+      - copyModelOptionFiles:options:vmData:
+      - copyOptions:dictionary:vmData:
+      - copyOptions:vmData:
+      - copyToIOSurface:length:ioSID:
+      - copyToIOSurface:size:ioSID:
+      - dealloc
+      - doEvaluateWithModel:options:request:qos:completionEvent:error:
+      - doEvaluateWithModelLegacy:options:request:qos:completionEvent:error:
+      - doJsonParsingMatchWeightName:
+      - doMapIOSurfacesWithModel:request:cacheInference:error:
+      - echo:
+      - endRealTimeTask
+      - evaluateWithModel:options:request:qos:error:
+      - exchangeBuildVersionInfo
+      - getDeviceInfo
+      - getModelAttribute:
+      - getValidateNetworkVersion
+      - hasANE
+      - hostBuildVersionStr
+      - init
+      - initWithSingletonAccess
+      - isInternalBuild
+      - loadModel:options:qos:error:
+      - loadModelNewInstance:options:modelInstParams:qos:error:
+      - loadModelNewInstanceLegacy:options:modelInstParams:qos:error:
+      - mapIOSurfacesWithModel:request:cacheInference:error:
+      - negotiatedCapabilityMask
+      - negotiatedDataInterfaceVersion
+      - numANECores
+      - numANEs
+      - outputDictIOSurfaceSize
+      - parallelDecompressedData:
+      - printDictionary:
+      - purgeCompiledModel:
+      - purgeCompiledModelMatchingHash:
+      - queue
+      - readWeightFilename:
+      - releaseIOSurfaces:
+      - sendGuestBuildVersion
+      - sessionHintWithModel:hint:options:report:error:
+      - transferFileToHostWithPath:withChunkSize:withUUID:withModelInputPath:overWriteFileNameWith:
+      - unloadModel:options:qos:error:
+      - updateError:error:
+      - updatePerformanceStats:
+      - validateEnvironmentForPrecompiledBinarySupport
+      - validateNetworkCreate:uuid:function:directoryPath:scratchPadPath:milTextData:
+      - validateNetworkCreateMLIR:validation_params:
+
+class _ANEWeight : NSObject
+    @property weightURL  [T@"NSURL",C,N,V_weightURL]
+    @property weightSymbol  [T@"NSString",R,C,N,V_weightSymbol]
+    @property SHACode  [T@"NSData",R,C,N,V_SHACode]
+    @property sandboxExtension  [T@"NSString",C,N,V_sandboxExtension]
+    ivar _weightSymbol @"NSString"
+    ivar _weightURL @"NSURL"
+    ivar _SHACode @"NSData"
+    ivar _sandboxExtension @"NSString"
+    methods (+):
+      + new
+      + supportsSecureCoding
+      + weightWithSymbolAndURL:weightURL:
+      + weightWithSymbolAndURLSHA:weightURL:SHACode:
+    methods (-):
+      - .cxx_destruct
+      - SHACode
+      - copyWithZone:
+      - description
+      - encodeWithCoder:
+      - init
+      - initWithCoder:
+      - initWithWeightSymbolAndURL:weightURL:
+      - initWithWeightSymbolAndURLSHA:weightURL:SHACode:sandboxExtension:
+      - sandboxExtension
+      - setSandboxExtension:
+      - setWeightURL:
+      - updateWeightURL:
+      - weightSymbol
+      - weightURL
+    protocol NSCopying
+    protocol NSSecureCoding
+
+## Exported symbols (133)
+/System/Library/PrivateFrameworks/AppleNeuralEngine.framework/AppleNeuralEngine [arm64e]:
+    -exports:
+        offset      symbol
+        0x00003E48  _ANEGetValidateNetworkSupportedVersion
+        0x00004078  _ANEValidateMILNetworkOnHost
+        0x00004828  _ANEValidateMLIRNetworkOnHost
+        0x0000489C  _ANEValidateNetworkCreate
+        0x00003F5C  _ANEValidateNetworkCreateGenerateFailedGlobalIdentifier
+        0x00004E7C  _ANEValidateNetworkCreateVMHost
+        0x0004FAA0  _AppleNeuralEngineVersionNumber
+        0x0004FA60  _AppleNeuralEngineVersionString
+        0x4D026928  _OBJC_CLASS_$__ANEBuffer
+        0x4D026900  _OBJC_CLASS_$__ANEChainingRequest
+        0x4D026748  _OBJC_CLASS_$__ANEClient
+        0x4D026CE8  _OBJC_CLASS_$__ANECloneHelper
+        0x4D0266A8  _OBJC_CLASS_$__ANEDaemonConnection
+        0x4D026400  _OBJC_CLASS_$__ANEDataReporter
+        0x4D0268D8  _OBJC_CLASS_$__ANEDeviceController
+        0x4D026AE0  _OBJC_CLASS_$__ANEDeviceInfo
+        0x4D026388  _OBJC_CLASS_$__ANEErrors
+        0x4D026360  _OBJC_CLASS_$__ANEHashEncoding
+        0x4D0269C8  _OBJC_CLASS_$__ANEIOSurfaceObject
+        0x4D0268B0  _OBJC_CLASS_$__ANEIOSurfaceOutputSets
+        0x4D026BD0  _OBJC_CLASS_$__ANEInMemoryModel
+        0x4D026D10  _OBJC_CLASS_$__ANEInMemoryModelDescriptor
+        0x4D026C70  _OBJC_CLASS_$__ANEInputBuffersReady
+        0x4D026AB8  _OBJC_CLASS_$__ANELog
+        0x4D0269A0  _OBJC_CLASS_$__ANEModel
+        0x4D026888  _OBJC_CLASS_$__ANEModelInstanceParameters
+        0x4DCA3D70  _OBJC_CLASS_$__ANEModelToken
+        0x4D026B80  _OBJC_CLASS_$__ANEOutputSetEnqueue
+        0x4D026C20  _OBJC_CLASS_$__ANEPerformanceStats
+        0x4D026B30  _OBJC_CLASS_$__ANEPerformanceStatsIOSurface
+        0x4D0264C8  _OBJC_CLASS_$__ANEProcedureData
+        0x4D026720  _OBJC_CLASS_$__ANEProgramForEvaluation
+        0x4D026680  _OBJC_CLASS_$__ANEProgramIOSurfacesMapper
+        0x4D0266F8  _OBJC_CLASS_$__ANEQoSMapper
+        0x4D026568  _OBJC_CLASS_$__ANERequest
+        0x4D026658  _OBJC_CLASS_$__ANESandboxingHelper
+        0x4D026518  _OBJC_CLASS_$__ANESharedEvents
+        0x4D0269F0  _OBJC_CLASS_$__ANESharedSignalEvent
+        0x4D0264A0  _OBJC_CLASS_$__ANESharedWaitEvent
+        0x4D026860  _OBJC_CLASS_$__ANEStrings
+        0x4D026A90  _OBJC_CLASS_$__ANEVirtualClient
+        0x4D026478  _OBJC_CLASS_$__ANEWeight
+        0x4D026838  _OBJC_METACLASS_$__ANEBuffer
+        0x4D026810  _OBJC_METACLASS_$__ANEChainingRequest
+        0x4D026630  _OBJC_METACLASS_$__ANEClient
+        0x4D026CC0  _OBJC_METACLASS_$__ANECloneHelper
+        0x4D026608  _OBJC_METACLASS_$__ANEDaemonConnection
+        0x4D0263D8  _OBJC_METACLASS_$__ANEDataReporter
+        0x4D0266D0  _OBJC_METACLASS_$__ANEDeviceController
+        0x4D026B08  _OBJC_METACLASS_$__ANEDeviceInfo
+        0x4D026338  _OBJC_METACLASS_$__ANEErrors
+        0x4D026310  _OBJC_METACLASS_$__ANEHashEncoding
+        0x4D0267E8  _OBJC_METACLASS_$__ANEIOSurfaceObject
+        0x4D0267C0  _OBJC_METACLASS_$__ANEIOSurfaceOutputSets
+        0x4D026BF8  _OBJC_METACLASS_$__ANEInMemoryModel
+        0x4D026D38  _OBJC_METACLASS_$__ANEInMemoryModelDescriptor
+        0x4D026C98  _OBJC_METACLASS_$__ANEInputBuffersReady
+        0x4D026A68  _OBJC_METACLASS_$__ANELog
+        0x4D026A18  _OBJC_METACLASS_$__ANEModel
+        0x4D026798  _OBJC_METACLASS_$__ANEModelInstanceParameters
+        0x4DCA3D48  _OBJC_METACLASS_$__ANEModelToken
+        0x4D026BA8  _OBJC_METACLASS_$__ANEOutputSetEnqueue
+        0x4D026C48  _OBJC_METACLASS_$__ANEPerformanceStats
+        0x4D026B58  _OBJC_METACLASS_$__ANEPerformanceStatsIOSurface
+        0x4D0263B0  _OBJC_METACLASS_$__ANEProcedureData
+        0x4D0265E0  _OBJC_METACLASS_$__ANEProgramForEvaluation
+        0x4D0265B8  _OBJC_METACLASS_$__ANEProgramIOSurfacesMapper
+        0x4D026770  _OBJC_METACLASS_$__ANEQoSMapper
+        0x4D026540  _OBJC_METACLASS_$__ANERequest
+        0x4D026590  _OBJC_METACLASS_$__ANESandboxingHelper
+        0x4D026450  _OBJC_METACLASS_$__ANESharedEvents
+        0x4D026978  _OBJC_METACLASS_$__ANESharedSignalEvent
+        0x4D0264F0  _OBJC_METACLASS_$__ANESharedWaitEvent
+        0x4D026950  _OBJC_METACLASS_$__ANEStrings
+        0x4D026A40  _OBJC_METACLASS_$__ANEVirtualClient
+        0x4D026428  _OBJC_METACLASS_$__ANEWeight
+        0x00034478  __ANEDaemonInterface
+        0x000349D8  __ANEDaemonInterfacePrivate
+        0x4A96E880  _kANEFAOTCacheUrlIdentifierKey
+        0x4A96E938  _kANEFBaseModelIdentifierKey
+        0x4A96E930  _kANEFCompilationInitiatedByE5MLKey
+        0x4A96E820  _kANEFCompilerOptionsFilenameKey
+        0x4A96E858  _kANEFConstantSurfaceAlignmentKey
+        0x4A96E850  _kANEFConstantSurfaceIDKey
+        0x4A96E8F0  _kANEFDisableIOFencesUseSharedEventsKey
+        0x4A96E8F8  _kANEFEnableFWToFWSignal
+        0x4A96E838  _kANEFEnableLateLatchKey
+        0x4A96E830  _kANEFEnablePowerSavingKey
+        0x4A96E840  _kANEFEspressoFileResourcesKey
+        0x4A96E9F8  _kANEFHintEnergyEfficientWorkloadKey
+        0x4A96EA08  _kANEFHintReportResidentPagesKey
+        0x4A96EA10  _kANEFHintReportSessionStatusKey
+        0x4A96EA00  _kANEFHintReportTotalPagesKey
+        0x4A96E9E8  _kANEFHintSessionAbort
+        0x4A96E9F0  _kANEFHintSessionInfo
+        0x4A96E9D8  _kANEFHintSessionStart
+        0x4A96E9E0  _kANEFHintSessionStop
+        0x4A96E968  _kANEFInMemoryModelIdentifierKey
+        0x4A96E970  _kANEFInMemoryModelIsCachedKey
+        0x4A96E860  _kANEFIntermediateBufferHandleKey
+        0x4A96E888  _kANEFKeepModelMemoryWiredKey
+        0x4A96E870  _kANEFMemoryPoolIDKey
+        0x4A96E7F0  _kANEFModelANECIRValue
+        0x4A96E920  _kANEFModelCacheIdentifierUsingSourceURLKey
+        0x4A96E7E8  _kANEFModelCoreMLValue
+        0x4A96E890  _kANEFModelDescriptionKey
+        0x4A96E918  _kANEFModelHasCacheURLIdentifierKey
+        0x4A96E878  _kANEFModelIdentityStrKey
+        0x4A96E8D8  _kANEFModelInput16KAlignmentArrayKey
+        0x4A96E8A8  _kANEFModelInputSymbolIndexArrayKey
+        0x4A96E8B8  _kANEFModelInputSymbolsArrayKey
+        0x4A96E940  _kANEFModelInstanceParameters
+        0x4A96E868  _kANEFModelIsEncryptedKey
+        0x4A96E810  _kANEFModelLLIRBundleValue
+        0x4A96E828  _kANEFModelLoadPerformanceStatsKey
+        0x4A96E800  _kANEFModelMILValue
+        0x4A96E808  _kANEFModelMLIRValue
+        0x4A96E8E0  _kANEFModelOutput16KAlignmentArrayKey
+        0x4A96E8B0  _kANEFModelOutputSymbolIndexArrayKey
+        0x4A96E8C0  _kANEFModelOutputSymbolsArrayKey
+        0x4A96E7F8  _kANEFModelPreCompiledValue
+        0x4A96E8A0  _kANEFModelProcedureIDKey
+        0x4A96E8C8  _kANEFModelProcedureNameToIDMapKey
+        0x4A96E8D0  _kANEFModelProcedureNameToStatsSizeMapKey
+        0x4A96E898  _kANEFModelProceduresArrayKey
+        0x4A96E7E0  _kANEFModelTypeKey
+        0x4A96E818  _kANEFNetPlistFilenameKey
+        0x4A96E8E8  _kANEFPerformanceStatsMaskKey
+        0x4A96E928  _kANEFRetainModelsWithoutSourceURLKey
+        0x4A96E848  _kANEFSkipPreparePhaseKey
+        0x4A96E900  _kANEModelKeyAllSegmentsValue
+        0x4A96E910  _kANEModelKeyEspressoTranslationOptions
+        0x4A96E908  _kANEModelKeyNoSegmentsValue
+

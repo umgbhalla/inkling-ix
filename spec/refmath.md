@@ -75,7 +75,7 @@ All tensor names are under `model.llm.layers.{ℓ}.`
   - h = bf(down·n) ∈ bf16^{64}, f32 accumulation. The K dimension is split into 1024-wide groups, and group partials are summed in group order (LOOPK:_controller_down).
   - γ = tanh(gain·h), φ = tanh(forget·h), f32. The dot products are in f32. Triton tl.dot on bf16 inputs gives f32 accumulation.
   - out = (1−φ)⊙d + γ⊙m, f32.
-  - Reading against Goodfire's terms (my inference, not stated in the code): **keep = 1−tanh(forget·h)** and **gain = tanh(gain·h)**.
+  - Reading against Goodfire's terms: **keep = 1−tanh(forget·h)** and **gain = tanh(gain·h)**. Now [S]: the Goodfire appendix states z = P[RMSNorm(x); RMSNorm(m)], κ = 1−tanh(Fz), γ = tanh(Gz), P ∈ R^{64×2d}, F,G ∈ R^{d×64} [S https://www.goodfire.com/research/interpreting-inkling-2-mini#architecture-details]; HF names forget_weight→forget_gate_proj, gain_weight→message_gate_proj with op (1 − forget_gate)·h + message_gate·m [S https://github.com/huggingface/transformers/blob/8baeebb3a58b8f6798141dbc0cfd1eca3352c7d6/src/transformers/models/inkling2_loop/modular_inkling2_loop.py#L173-L190].
   - Reference chain: LT:_reference.
 - (L5) s_λ ← CTRL_λ(s_λ, m_λ).
 
@@ -171,7 +171,7 @@ Tensors:
 
 Steps:
 - (Q1) Weight dequant: W[e,n,k] = e2m1(nib(e,n,k))·e4m3(scale[e,n,⌊k/16⌋])·amax[e]/denom.
-  - The nibble order (low nibble = even k) is **inferred** from activation packing (RQ:29-37). It is not verified for weights.
+  - The nibble order (low nibble = even k) was inferred from activation packing (RQ:29-37). Now second-source [S], not yet [M]: llama.cpp converter (low nibble = even column, E4M3 scale per 16 cols × amax[e]/denominator) [S conversion/inkling2.py L33-85 @7eac9b583139229f67dffd2c5d50f007d6ced695], HF transformers (even element in low nibble) [S https://github.com/huggingface/transformers/blob/8baeebb3a58b8f6798141dbc0cfd1eca3352c7d6/src/transformers/core_model_loading.py#L836-L873], community byte study on Inkling-2-Small [unverified, https://huggingface.co/thinkingmachines/Inkling-2-Small/discussions/9].
   - The e2m1 code set is {0,0.5,1,1.5,2,3,4,6} with a sign bit.
 - (Q2) Activation quant Q4(x) per row (RQ:40-82):
   - A = max|x| over the whole row.
@@ -198,7 +198,7 @@ Tensors:
 
 Steps:
 - (X1) W[e,n,k] = e4m3(w)·2^(scale[e,n,⌊k/32⌋]−127).
-  - The stored scale has one entry per (row, 32-col block), even though the block shape is declared [32,32]. Presumably the scale is replicated across 32 rows; this is not verified.
+  - The stored scale has one entry per (row, 32-col block), even though the block shape is declared [32,32]. Two engines decode it per row with no replication: HF values.view(*scale.shape,32)·2^(scale−127) [S https://github.com/huggingface/transformers/blob/8baeebb3a58b8f6798141dbc0cfd1eca3352c7d6/src/transformers/core_model_loading.py#L866-L869]; llama.cpp asserts stored block (1,32) and warns on the [32,32] declaration [S conversion/inkling2.py L55-62, L175-182 @7eac9b58]. Still [S], not [M].
 - (X2) Activation quant per 32-block (KM:59-74; RQ:330-354):
   - raw = amax/448.
   - e = ceil-exponent(raw) = ((bits(raw)+0x7FFFFF) & 0x7F800000)>>23, clamped to ≤254. e=0 if raw ≤ 2^-127, and e=255 if raw is NaN.
@@ -267,17 +267,17 @@ Steps:
 
 ## 9. Ambiguities / unknowns (flagged)
 
-- Weight nibble order for NVFP4 (Q1): inferred, unverified.
-- MXFP8 [32,32] blocks vs per-row stored scales (X1): unknown whether the scales are row-replicated.
+- Weight nibble order for NVFP4 (Q1): two independent engines agree on low nibble = even element [S llama.cpp conversion/inkling2.py L42-44 @7eac9b58; HF core_model_loading.py#L836-L873 @8baeebb3]; byte-level [M] pending.
+- MXFP8 [32,32] blocks vs per-row stored scales (X1): HF and llama.cpp both decode one ue8m0 scale per (row, 32 cols), no replication [S, see §X1 above]; [M] pending.
 - Conv-state and KV dtypes: bf16 assumed (the defaults). MXFP8 KV is optional and non-default.
 - FA4 internal exp2/log2e scaling and accumulation precision: unknown. The Lean spec should use exact real softmax plus a tolerance.
 - Transcendentals use hardware approximations (ex2/rcp/tanh/rsqrt .approx). The Lean "ideal" semantics should use ℝ functions; a "bit model" needs PTX-level specs. This is not provided here.
-- The activation fake-quantization (Q2/X2) is **mandated by the checkpoint** (HQ required_activation_quantization). A Lean spec needs two levels: ideal ℝ math, and the quantized W4A4/W8A8 semantics. Which one matches training is unknown; HQ suggests the quantized one.
+- The activation fake-quantization (Q2/X2) is **mandated by the checkpoint** (HQ required_activation_quantization). A Lean spec needs two levels: ideal ℝ math, and the quantized W4A4/W8A8 semantics. The quantized one matches training: TML states expert activations were NVFP4-quantized with Four Over Six and per-token outer scales (weights per-expert outer scales, no 4/6) on all forward passes from pretraining through RL, the last 1/6 of layers (final 4) in MXFP8, and weights are deployed in the trained precision [S https://thinkingmachines.ai/blog/end-to-end-4-bit-training/ ; https://thinkingmachines.ai/news/inkling-2-mini/]. So the quantized semantics is the primary "as trained" spec and ideal ℝ is secondary. Exact constant equivalence with SGLang (1536, 4/6 tie rule) still to verify.
 - The fouroversix tie rule: s6 is kept when err4 == err6.
 - AR on an all-zero source gives r = 1000 (eps-dominated). This is well-defined but worth a Lean lemma.
 - Positions: τ uses the absolute positions tensor, and rel bias uses index distance. These agree for plain text with contiguous positions.
 - How the vision path interacts is out of scope.
-- Base vs Instruct differences beyond the missing MTP head: unknown.
+- Base vs Instruct: training stages documented. Base = checkpoint at the end of healing (experts pruned 384→128 in midtraining, then distillation from a larger internal base); Instruct adds SFT, 2.2T tokens of RL over 2,000 steps and on-policy distillation; Base trained to 512K context [S https://thinkingmachines.ai/news/inkling-2-mini-base/ ; https://thinkingmachines.ai/news/inkling-2-mini/ ; https://thinkingmachines.ai/model-card/inkling-2-mini-base/]. Config differences: eos (199999 vs 200006), model_max_length, mtp_config only [S config.json diff]. Weight-level diff unmeasured.
 
 ## 10. Numerics summary
 

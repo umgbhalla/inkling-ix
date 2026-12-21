@@ -42,7 +42,7 @@ lean/    Spec  Numerics  Proofs  Emit (emits model structure as data)
 **Purpose.** Load the single 19.5 GB safetensors by mmap; validate header; repack once into the layout kernels read (16 KB aligned, expert-major); hash every tensor.
 **Surface.** `Checkpoint::open(path)`, `Packed::build/open`, typed accessors per tensor name.
 **Invariants.** Packed bytes decode to exactly the original values (proved for the decode, tested for the repack by full hash compare).
-**Anneal target.** Header parsing and offset arithmetic (no overflow, in-bounds).
+**Anneal target.** Integer offset/bounds arithmetic on already-parsed header numbers (no overflow, in-bounds). JSON header parsing itself is not an Anneal target: capture refuses str iterators, external crates and floats [S https://github.com/google/anneal/issues/1023 ; https://github.com/google/anneal/blob/main/docs/alpha.md L212 ; https://github.com/google/anneal/issues/969].
 
 ## ix-tokenizer
 **Purpose.** tiktoken-compatible BPE from tokenizer.json / tiktoken model.
@@ -58,14 +58,14 @@ One file per refmath equation group: `embed.rs, attnres.rs, controllers.rs, scon
 **Tests.** X64 vs SGLang dumps (if rented) and vs llama.cpp/MLX ports; C vs X64 band.
 
 ## ix-metal
-**Purpose.** Thin, safe wrapper over Metal (objc2-metal): device, residency set, zero-copy buffers from mmap (`newBufferWithBytesNoCopy`), pipelines, binary archives, command buffers, GPU timestamps.
+**Purpose.** Thin, safe wrapper over Metal (objc2-metal): device, residency set, zero-copy buffers from mmap (`newBufferWithBytesNoCopy`), pipelines, binary archives, command buffers, GPU timestamps. On M4 Max public counter sampling is stage-boundary only (atDispatchBoundary=false, timestamp counter set only) [M /private/tmp/claude-501/s/418748911588/scratchpad/prv/probe_out.txt]; per-kernel timestamps need one encoder per kernel, which changes the schedule, so ix-trace must label such timings as profiling-schedule timings.
 **Invariants.** Typestate buffer lifetimes; every command buffer under the measured watchdog limit.
 
 ## ix-kernels
 **Purpose.** Metal kernels, one op per `.metal` file, each including `cspec.h`, each with an ix-ref twin of the same name.
 Kernel list: rmsnorm, attnres_mix, controller_keep_gain, qkvr_proj (bf16 GEMV, three input streams), sconv, l2clip, relbias, attention_local (SWA ring), attention_global (paged), gate_sink_combine, router_topk, experts_nvfp4, experts_mxfp8, softcap_unembed, sampler.
 Variants per token count: decode (M=1), verify/batch (M=2..8), prefill (chunked GEMM).
-**Invariants.** C-mode variants are bit-identical to ix-ref C; schedule variants share the same reduction tree (theorem R2).
+**Invariants.** C-mode variants are bit-identical to ix-ref C; schedule variants share the same reduction tree (theorem R2). Preconditions: Apple9 flushes fp32 denormals (sign of flushed zero undefined), MSL permits RTZ or RTE, and Metal defaults to fast math; so ix-ref C-mode models FTZ explicitly and every pipeline is built with `-fmetal-math-mode=safe -fmetal-math-fp32-functions=precise -ffp-contract=off` [S https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf p5; MSL v4.1 §1.6.3, §8.1, §8.2, §8.5]. RNE on this GPU is still to be measured.
 
 ## ix-kv
 **Purpose.** KV and conv state: 40 local rings (1024 + chunk + spec depth), 8 global paged caches, conv states, prefix snapshots; tiers RAM → SSD.

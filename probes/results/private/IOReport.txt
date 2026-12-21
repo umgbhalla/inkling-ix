@@ -1,0 +1,1310 @@
+# Private framework inventory: IOReport
+# Machine: Apple M4 Max, macOS 26.5.2 (25F84), arm64e
+# Image: /usr/lib/libIOReport.dylib (dyld shared cache; no on-disk file)
+# Kind: C
+# Purpose: IOReport channel enumeration and sampling (no sudo for Energy Model/CPU/GPU Stats; AMC Stats subscription returned NULL).
+# ObjC classes: 0   Exported symbols: 62
+# Method: dyld_info -exports/-section on dyld shared cache; dlopen+objc_copyClassNamesForImage/class_copyMethodList (read-only metadata).
+
+## ObjC classes: none found (C/C++ only framework)
+
+## IOReport exports (all)
+/usr/lib/libIOReport.dylib [arm64e]:
+    -exports:
+        offset      symbol
+        0x00001D3C  _IOReportAddChannelDescription
+        0x00005198  _IOReportArrayGetValueAtIndex
+        0x00004ABC  _IOReportChannelCopyDescription
+        0x00003DFC  _IOReportChannelGetCategories
+        0x000047D4  _IOReportChannelGetChannelID
+        0x00004A04  _IOReportChannelGetChannelName
+        0x000047A4  _IOReportChannelGetDriverID
+        0x00004BE8  _IOReportChannelGetDriverName
+        0x00003F04  _IOReportChannelGetFormat
+        0x00003FD4  _IOReportChannelGetGroup
+        0x00004004  _IOReportChannelGetSubGroup
+        0x000040E4  _IOReportChannelGetUnit
+        0x00004BFC  _IOReportChannelGetUnitLabel
+        0x000008AC  _IOReportCopyAllChannels
+        0x00000A20  _IOReportCopyChannelsForDriver
+        0x00003A10  _IOReportCopyChannelsForDrivers
+        0x00003B84  _IOReportCopyChannelsInCategories
+        0x000007F0  _IOReportCopyChannelsInGroup
+        0x00003E34  _IOReportCopyChannelsOfFormat
+        0x00004204  _IOReportCopyChannelsWithID
+        0x00004034  _IOReportCopyChannelsWithUnit
+        0x000041BC  _IOReportCopyCurrentProcessName
+        0x00000B48  _IOReportCopyDriverName
+        0x00003BFC  _IOReportCopyFilteredChannels
+        0x000008B4  _IOReportCreateAggregate
+        0x00003074  _IOReportCreateNewRawSamplesBuffer
+        0x00002F10  _IOReportCreateSamples
+        0x000062B4  _IOReportCreateSamplesDelta
+        0x00006BC4  _IOReportCreateSamplesProcessed
+        0x00002D70  _IOReportCreateSamplesRaw
+        0x000024C0  _IOReportCreateSubscription
+        0x0000412C  _IOReportCreateUnitInfo
+        0x00001B8C  _IOReportGetChannelCount
+        0x00005544  _IOReportHistogramGetBucketBounds
+        0x00005218  _IOReportHistogramGetBucketCount
+        0x0000526C  _IOReportHistogramGetBucketHits
+        0x0000539C  _IOReportHistogramGetBucketMaxValue
+        0x00005360  _IOReportHistogramGetBucketMinValue
+        0x000053D8  _IOReportHistogramGetBucketSum
+        0x000054B8  _IOReportHistogramGetMaxValue
+        0x00005414  _IOReportHistogramGetMinValue
+        0x00001160  _IOReportIterate
+        0x000030EC  _IOReportIterateNewSamples
+        0x00002898  _IOReportIterateSamplesRaw
+        0x00001008  _IOReportMergeChannels
+        0x00001ABC  _IOReportPrune
+        0x00006354  _IOReportSampleCopyDescription
+        0x00005D64  _IOReportSampleCreateDelta
+        0x00006968  _IOReportScaleValue
+        0x00001954  _IOReportSelectChannelsInGroup
+        0x00005110  _IOReportSimpleGetIntegerValue
+        0x0000581C  _IOReportStateGetCount
+        0x00005CAC  _IOReportStateGetCurrent
+        0x00005BCC  _IOReportStateGetDutyCycle
+        0x00005870  _IOReportStateGetIDForIndex
+        0x00005B54  _IOReportStateGetInTransitions
+        0x00005968  _IOReportStateGetIndexForID
+        0x000059EC  _IOReportStateGetNameForIndex
+        0x00005B90  _IOReportStateGetResidency
+        0x0000358C  _IOReportUpdateSamples
+        0x00003198  _IOReportUpdateSamplesRaw
+        0x00006A20  _IOReportWriteStringUTF8
+
+## Channel enumeration (IOReportCopyAllChannels(0,0))
+  total channels: 10674; unique groups: 143
+  group counts (CopyChannelsInGroup):
+    Interrupt Statistics (by index): 1315
+    CoreCapture: 81
+    nub-spmi-a0: 19
+    nub-spmi1: 19
+    nub-spmi2: 19
+    nub-spmi0: 19
+    nub-spmi3: 19
+    nub-spmi4: 19
+    nub-spmi-a1: 19
+    aop-spmi0: 19
+    AMC Stats: 191
+    Hub Stats: 50
+    ACIO1: 1
+    GFX: 2
+    ACIO0: 1
+    ACIO2: 1
+    ACIOPHY1: 1
+    DCPEXT0: 143
+    SMC: 77
+    ACIOPHY3: 1
+    ACIOPHY0: 1
+    ANS2: 421
+    ACIOPHY2: 1
+    PMP: 539
+    DCP: 143
+    DCPEXT2: 143
+    DCPEXT3: 143
+    MTP: 331
+    SIO: 91
+    DCPEXT1: 143
+    AOP: 268
+    CPU Stats: 122
+    Core Performance Level: 3
+    SoC Stats: 1004
+    Energy Model: 328
+    PPM Stats: 16
+    Tx: 48
+    Rx: 60
+    backlight report: 7
+    AppleHIDTransport: 2
+    Trackpad Power Stats: 16
+    SDXC Controller: 3
+    AppleEmbeddedPCIE: 5
+    Link Events: 310
+    Bandwidth: 10
+    Cursor: 2
+    AOP endpoint 35: 50
+    AOP endpoint 42: 50
+    AOP endpoint 40: 50
+    AOP endpoint 39: 50
+    AOP endpoint 32: 50
+    AOP endpoint 41: 50
+    AOP endpoint 34: 50
+    AOP endpoint 33: 50
+    AOP endpoint 43: 50
+    AOP endpoint 37: 50
+    AOP endpoint 38: 50
+    AOP endpoint 36: 50
+    Internal Statistics: 5
+    GPU Stats: 242
+    GPU Off Abort Counter: 1
+    GPU Discrete Power Zone Engaged: 1
+    GPU UT Engagement: 16
+    AVMR Offset: 16
+    GPU UT AggD Stats: 80
+    IOHIDDevice Input Report Errors: 32
+    LEAP Internal Loopback: 23
+    Digital Mic: 21
+    Codec Input: 27
+    Loopback: 23
+    Codec Output: 31
+    Speaker: 25
+    4CA30BA7-0000-0000-081A-010380000078: 6
+    Battery: 1
+    Logging Global: 4
+    RealTime Logs: 2
+    Trace Logs: 2
+    IPC Logs: 2
+    Core Dump: 3
+    Mesa: 8
+    ISP: 56
+    NVMe: 10
+    Multitouch: 1
+    User TX Completion Queue: 25
+    User TX Submission Queue: 195
+    User RX Completion Queue: 20
+    Packet Buffer Pool: 48
+    User RX Submission Queue: 13
+    AppleBCMWLANBusInterfacePCIe: 68
+    Backplane Accesses: 22
+    Chip: 146
+    Controller: 180
+    Commander Response Time: 4
+    Commander: 11
+    Scans: 28
+    Slice Frames: slice  0: 57
+    Slice 0: 155
+    TVPM Slice 0: 15
+    TDM Slice 0: 14
+    BT Coex: 56
+    Slice Frames: slice  1: 57
+    Slice 1: 155
+    Chip Frames: 64
+    TVPM Slice 1: 15
+    TDM Slice 1: 14
+    RC2 Coex: 19
+    Slice 2: 32
+    AWDL Metrics: 4
+    Interface: 3
+    Interface en0: 110
+    Interface awdl0: 104
+    Interface en0 Chip: 68
+    SCAN-ROAM: 25
+    INACTIVITY-SLEEP: 3
+    Interface en0 Peer 00:00:00:00:00:00: 203
+    Interface en0 Peer FF:FF:FF:FF:FF:FF: 197
+    Channel Switch: Slice 1: 21
+    Channel Switch: Slice 0: 42
+    Interface awdl0 Peer FF:FF:FF:FF:FF:FF: 146
+    Rate: 108
+    Rx MPDU Lost Slice 0: 16
+    Tx MPDU WME Slice 0: 8
+    Rx MPDU WME Slice 0: 8
+    Channel: 88
+    DSA Slice 0: 28
+    DSA Slice 1: 28
+    TxDC: 8
+    MPDUs per RU: 36
+    Channel Switch: Slice 2: 43
+    AMPDU: 166
+    Event Log: 175
+    WIO: 8
+    WLAN Power: 112
+    LPRX: 6
+    RxET: 2
+    Rx MPDU Lost Slice 1: 16
+    Tx MPDU WME Slice 1: 8
+    Rx MPDU WME Slice 1: 8
+    BCN OFFLOAD: 6
+    IOReporter API: 6
+    LPSC Tx Blanking: 17
+    TxDC Slice0 Ant0: 10
+    TxDC Slice1 Ant0: 10
+
+## Subscription / sampling without sudo
+  CreateSubscription(all) + CreateSamples + CreateSamplesDelta: OK (no sudo)
+  Per-group subscription: 142 OK, 1 NULL -> "AMC Stats" (requires root/privileged)
+  Energy Model group: 328 channels, unit codes 0x300007c00000000 (mJ), 0x300007900000000 (uJ), 0x300007600000000 (nJ); sampling works without sudo.
+  Sample delta: CPU burn 250 ms -> CPU Energy 1466 mJ; ANE matmul load 1000 ms -> ANE 4171 mJ, CPU Energy 2282 mJ, GPU 156 mJ, DRAM 1408 mJ (see IOReport.energy_*.txt).
+
+## Notable channel families (from raw channel list)
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANE AF RD | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANE AF WR | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANE DCS RD | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANE DCS WR | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANEXL AF RD | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANEXL AF WR | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANEXL DCS RD | unit=0x900820000000000 (B) | fmt=1
+  AMC Stats | Perf Counters | AppleT6041MemCacheController <id 0x100000390> | ANEXL DCS WR | unit=0x900820000000000 (B) | fmt=1
+  SMC | IOP State | RTBuddy(SMC) <id 0x1000005fb> | status | unit=0x100007980000018 (24Mticks) | fmt=2
+  PMP | IOP State | RTBuddy(PMP) <id 0x10000068d> | status | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage States | AppleT6041PMGR <id 0x1000004a3> | ECPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPU000 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPU010 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPU020 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPU030 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v1 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v1 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v2 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v2 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v3 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v3 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v4 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v4 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v5 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v5 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v6 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v6 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v7 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | ECPM v7 idle | unit=0x100007900000000 (us) | fmt=1
+  Core Performance Level |  | AppleT6041PMGR <id 0x1000004a3> | ECPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage States | AppleT6041PMGR <id 0x1000004a3> | PCPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU000 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU010 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU020 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU030 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU040 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU050 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v1 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v1 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v2 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v2 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v3 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v3 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v4 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v4 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v5 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v5 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v6 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v6 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v7 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v7 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v8 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v8 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v9 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v9 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v10 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v10 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v11 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v11 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v12 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v12 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v13 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v13 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v14 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v14 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v15 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v15 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v16 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v16 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v17 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v17 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v18 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v18 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v19 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v19 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v20 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM v20 idle | unit=0x100007900000000 (us) | fmt=1
+  Core Performance Level |  | AppleT6041PMGR <id 0x1000004a3> | PCPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage States | AppleT6041PMGR <id 0x1000004a3> | PCPU1 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU100 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU110 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU120 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU130 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU140 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Core Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU150 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v1 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v1 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v2 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v2 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v3 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v3 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v4 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v4 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v5 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v5 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v6 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v6 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v7 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v7 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v8 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v8 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v9 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v9 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v10 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v10 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v11 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v11 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v12 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v12 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v13 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v13 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v14 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v14 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v15 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v15 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v16 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v16 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v17 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v17 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v18 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v18 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v19 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v19 idle | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v20 | unit=0x100007900000000 (us) | fmt=1
+  CPU Stats | CPU Complex Voltage State Time | AppleT6041PMGR <id 0x1000004a3> | PCPM1 v20 idle | unit=0x100007900000000 (us) | fmt=1
+  Core Performance Level |  | AppleT6041PMGR <id 0x1000004a3> | PCPU1 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPM | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | ECPM_IDLE | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPM | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPM_IDLE | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPU1 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPM1 | unit=0x100007980000018 (24Mticks) | fmt=2
+  CPU Stats | CPU Complex Performance States | AppleT6041PMGR <id 0x1000004a3> | PCPM1_IDLE | unit=0x100007980000018 (24Mticks) | fmt=2
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | CPU Energy | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | GPU | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | GPU SRAM | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | ANE | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | AMCC | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | DCS | unit=0x300007c00000000 (mJ) | fmt=1
+  Energy Model |  | AppleT6041PMGR <id 0x1000004a3> | DRAM | unit=0x300007c00000000 (mJ) | fmt=1
+  SMC | IO Reporting statistics | RTBuddyIOReportingEndpoint <id 0x10000060d> | update count | unit=0x0 () | fmt=1
+  SMC | IO Reporting statistics | RTBuddyIOReportingEndpoint <id 0x10000060d> | last update | unit=0x0 () | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Duty cycle | unit=0x0 () | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Sleep count | unit=0x6400000000000000 (events) | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Wake count | unit=0x6400000000000000 (events) | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Power state | unit=0x100007900000000 (us) | fmt=2
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Free heap | unit=0x900820000000000 (B) | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total heap | unit=0x900820000000000 (B) | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | Peak heap alloc | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(0) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(1) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(2) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(3) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(4) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(5) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(6) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(7) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(8) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(9) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(10) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(11) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(12) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(13) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(14) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(15) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(16) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(17) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(18) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(19) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(20) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(21) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(22) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(23) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(24) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(25) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(26) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(27) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(28) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(29) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(30) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Used stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Used stack(31) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(0) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(1) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(2) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(3) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(4) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(5) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(6) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(7) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(8) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(9) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(10) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(11) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(12) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(13) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(14) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(15) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(16) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(17) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(18) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(19) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(20) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(21) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(22) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(23) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(24) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(25) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(26) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(27) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(28) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(29) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(30) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Total stack | RTBuddyIOReportingEndpoint <id 0x10000060d> | Total stack(31) | unit=0x900820000000000 (B) | fmt=1
+  SMC | Power | RTBuddyIOReportingEndpoint <id 0x10000060d> | CPU count | unit=0x6400000000000000 (events) | fmt=1
+  SMC | Performance | RTBuddyIOReportingEndpoint <id 0x10000060d> | Thread time | unit=0x100007900000000 (us) | fmt=2
+  SMC | Performance | RTBuddyIOReportingEndpoint <id 0x10000060d> | IRQ disabled ti | unit=0x100007900000000 (us) | fmt=2
+  PMP | IO Reporting statistics | RTBuddyIOReportingEndpoint <id 0x100000940> | update count | unit=0x0 () | fmt=1
+  PMP | IO Reporting statistics | RTBuddyIOReportingEndpoint <id 0x100000940> | last update | unit=0x0 () | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Duty cycle | unit=0x0 () | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Sleep count | unit=0x6400000000000000 (events) | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Wake count | unit=0x6400000000000000 (events) | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Power state | unit=0x100007900000000 (us) | fmt=2
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Free heap | unit=0x900820000000000 (B) | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Total heap | unit=0x900820000000000 (B) | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | Peak heap alloc | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(0) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(1) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(2) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(3) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(4) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(5) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(6) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(7) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(8) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(9) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(10) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(11) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(12) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(13) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(14) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(15) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(16) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(17) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(18) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(19) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(20) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(21) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(22) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(23) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(24) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(25) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(26) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(27) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(28) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(29) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(30) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Used stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Used stack(31) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(0) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(1) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(2) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(3) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(4) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(5) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(6) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(7) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(8) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(9) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(10) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(11) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(12) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(13) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(14) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(15) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(16) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(17) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(18) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(19) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(20) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(21) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(22) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(23) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(24) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(25) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(26) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(27) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(28) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(29) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(30) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Total stack | RTBuddyIOReportingEndpoint <id 0x100000940> | Total stack(31) | unit=0x900820000000000 (B) | fmt=1
+  PMP | Power | RTBuddyIOReportingEndpoint <id 0x100000940> | CPU count | unit=0x6400000000000000 (events) | fmt=1
+  PMP | DCS Ceiling | RTBuddyIOReportingEndpoint <id 0x100000940> | CTRL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFI BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFI BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFI BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFR BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFR BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFR BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AMCC RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI0 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI1 RT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI1 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 RT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC0 UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC0 DN | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC1 UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC1 DN | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC2 UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC2 DN | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC3 UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2 ATC3 DN | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3 RT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3 ANS UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3 APCIE_G | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3 APCIE_G | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI4 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI4 ANE UP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI5 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI5 ANEXL U | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI6 RT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI6 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI7 RT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC-NI Util BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI7 ALL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 SRAM | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Volt-Temp HM | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC0_V_T | unit=0x6400000000000000 (events) | fmt=2
+  PMP | EACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | Core Block Slot | unit=0x6400000000000000 (events) | fmt=2
+  PMP | EACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | M$ Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | EACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | DRAM Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 SRAM | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Volt-Temp HM | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0_V_T | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | Core Block Slot | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | M$ Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC0 | RTBuddyIOReportingEndpoint <id 0x100000940> | DRAM Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 SRAM | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Volt-Temp HM | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1_V_T | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC1 | RTBuddyIOReportingEndpoint <id 0x100000940> | Core Block Slot | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC1 | RTBuddyIOReportingEndpoint <id 0x100000940> | M$ Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PACC1 | RTBuddyIOReportingEndpoint <id 0x100000940> | DRAM Stall | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Energy | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX AFR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFR Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Volt-Temp HM | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX_V_T | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AGX | RTBuddyIOReportingEndpoint <id 0x100000940> | Mem Latency | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AGX | RTBuddyIOReportingEndpoint <id 0x100000940> | #Mem Trans | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 L1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RT RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ISP0 RT RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DISP_INT Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISP RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISP RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISP RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT RD+W | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPINT RT RD+W | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DISP_EXT Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DISP_EXT Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DISP_EXT Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DISP_EXT Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 RT RD+ | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVE1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AVD0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MSR1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | JPEG0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT RD+W | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | SCODEC0 RT RD+W | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PRORES1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC0 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC1 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC2 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ATC3 RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AF BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS BW | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS RD+WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Fast-Die CE | RTBuddyIOReportingEndpoint <id 0x100000940> | EACC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Fast-Die CE | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Fast-Die CE | RTBuddyIOReportingEndpoint <id 0x100000940> | PACC1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Fast-Die CE | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | Fast-Die Delay | RTBuddyIOReportingEndpoint <id 0x100000940> | DELAY | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AFI-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AFI-SLD-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI0-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI1-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI2-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI3-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI4-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI5-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI6-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC-NI7-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX-AF-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX-DCS-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | AFR Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AGX-AFR-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-LNK0-SLOW-A | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-LNK1-SLOW-A | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-SLOW-AF-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-LNK0-FAST-A | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-LNK1-FAST-A | unit=0x6400000000000000 (events) | fmt=2
+  PMP | SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANE-FAST-AF-BW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PWC Window 0 | RTBuddyIOReportingEndpoint <id 0x100000940> | DELAY | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PWC Window 0 | RTBuddyIOReportingEndpoint <id 0x100000940> | BUSY | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PWC Window 0 | RTBuddyIOReportingEndpoint <id 0x100000940> | IDLE | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PWC Window 0 | RTBuddyIOReportingEndpoint <id 0x100000940> | SPILL | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | TICKS | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | STRESS-0 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | STRESS-1 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | STRESS-2 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | STRESS-3 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | THROT-ALL-SUM | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | Q-TICKS-0 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | Q-TICKS-1 | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | THROT-ACC-SUM | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | THROT-GPU-SUM | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | THROT-ANE-SUM | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | THROT-SOC-SUM | unit=0x6400000000000000 (events) | fmt=1
+  PMP | PWRS0 | RTBuddyIOReportingEndpoint <id 0x100000940> | STRESS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | RT RD | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | RT WR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | BWR | RTBuddyIOReportingEndpoint <id 0x100000940> | RT RW | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | AP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | AP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | AP | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DCS Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_INT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | DISP0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT0 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT1 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT2 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC DISP_EXT Fl | RTBuddyIOReportingEndpoint <id 0x100000940> | DISPEXT3 | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC SOC Floor | RTBuddyIOReportingEndpoint <id 0x100000940> | ANS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC Keep Alive | RTBuddyIOReportingEndpoint <id 0x100000940> | Level | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | AP DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | AP SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | AP DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC DISP_INT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | PMP DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | CLPC DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | GFX DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | AP DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BWR DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | RMBS DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | BOOST DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | MISC DISP_EXT | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC 2D State | RTBuddyIOReportingEndpoint <id 0x100000940> | SOCxDCS | unit=0x6400000000000000 (events) | fmt=2
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | COP SOC | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC Driver | RTBuddyIOReportingEndpoint <id 0x100000940> | COP DCS | unit=0x100007980000018 (24Mticks) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS F2 | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS F3 | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS F4 | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS F5 | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | DCS F6 | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC VNOM | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC VMAX | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | SOC VOVD | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC BWR latency | RTBuddyIOReportingEndpoint <id 0x100000940> | RESOLVING | unit=0x100007900000000 (us) | fmt=1
+  PMP | PMC RMBS | RTBuddyIOReportingEndpoint <id 0x100000940> | LTR | unit=0x6400000000000000 (events) | fmt=2
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp1 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp1 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp2 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp2 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp3 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp3 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp4 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp4 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp5 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp5 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp6 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp6 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp8 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp8 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp9 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp9 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp10 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp10 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp11 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp11 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp15 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp15 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp16 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp16 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp17 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp17 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp18 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp18 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp24 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp24 Misses | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp25 Hits | unit=0x900820000000000 (B) | fmt=1
+  PMP | DSID Stats | RTBuddyIOReportingEndpoint <id 0x100000940> | Grp25 Misses | unit=0x900820000000000 (B) | fmt=1
+  Bandwidth |  | AppleT6040PCIe <id 0x1000003a7> | PCIe Port 0 Read BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIe <id 0x1000003a7> | PCIe Port 0 Write BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIe <id 0x1000003a7> | PCIe Port 1 Read BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIe <id 0x1000003a7> | PCIe Port 1 Write BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003bb> | apciec2 Read BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003bb> | apciec2 Write BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003b5> | apciec1 Read BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003b5> | apciec1 Write BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003af> | apciec0 Read BW | unit=0x900960000000000 (MiB) | fmt=1
+  Bandwidth |  | AppleT6040PCIeC <id 0x1000003af> | apciec0 Write BW | unit=0x900960000000000 (MiB) | fmt=1
+  Energy Model |  | AGXAcceleratorG16X <id 0x10000046a> | GPU Energy | unit=0x300007600000000 (nJ) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Zone Filter 0 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Zone Filter 1 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Zone Filter 2 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Zone Filter 3 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Zone Filter 4 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Power Zone Filters | AGXAcceleratorG16X <id 0x10000046a> | GPU Power Filter | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Average Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Average Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg1a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg1a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg1a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg1a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg1a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg5a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg5a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg5a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg5a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg5a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg7a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg7a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg7a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg7a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg7a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg9a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg9a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg9a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg9a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg9a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg11a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg11a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg11a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg11a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg11a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg13a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg13a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg13a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg13a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg13a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg17a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg17a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg17a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg17a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg17a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg21a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg21a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg21a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg21a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg21a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg25a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg25a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg25a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg25a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg25a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg27a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg27a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg27a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg27a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg27a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg29a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg29a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg29a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg29a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg29a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg33a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg33a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg33a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg33a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg33a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg37a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg37a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg37a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg37a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg37a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg39a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg39a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg39a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg39a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg39a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg41a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg41a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg41a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg41a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg41a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg43a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg43a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg43a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg43a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg43a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg45a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg45a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg45a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg45a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg45a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg49a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg49a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg49a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg49a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg49a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg53a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg53a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg53a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg53a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg53a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg57a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg57a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg57a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg57a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg57a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg59a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg59a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg59a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg59a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg59a Max | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg61a Latest | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg61a Sum | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg61a Sum Count | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg61a Min | unit=0xa () | fmt=1
+  GPU Stats | Temperature | AGXAcceleratorG16X <id 0x10000046a> | Tg61a Max | unit=0xa () | fmt=1
+  GPU Stats | GPU Performance States | AGXAcceleratorG16X <id 0x10000046a> | GPUPH | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | AFR Performance States | AGXAcceleratorG16X <id 0x10000046a> | AFRSTATE | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | GPU Boost Controller Performance States | AGXAcceleratorG16X <id 0x10000046a> | BSTGPUPH | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | GPU Software Performance States | AGXAcceleratorG16X <id 0x10000046a> | GPU_SW | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | Fender State | AGXAcceleratorG16X <id 0x10000046a> | FENDER | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | DVD Request States | AGXAcceleratorG16X <id 0x10000046a> | GPUDVDH | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | CLTM-induced GPU Performance States | AGXAcceleratorG16X <id 0x10000046a> | GPU_CLTM | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | Active Time Histogram | AGXAcceleratorG16X <id 0x10000046a> | GPU Active Time | unit=0x100007980000018 (24Mticks) | fmt=3
+  GPU Stats | Idle Time Histogram | AGXAcceleratorG16X <id 0x10000046a> | GPU Idle Time | unit=0x100007980000018 (24Mticks) | fmt=3
+  GPU Stats | Fender Active Time Histogram | AGXAcceleratorG16X <id 0x10000046a> | Fender Active Time | unit=0x100007980000018 (24Mticks) | fmt=3
+  GPU Stats | Fender Idle Time Histogram | AGXAcceleratorG16X <id 0x10000046a> | Fender Idle Time | unit=0x100007980000018 (24Mticks) | fmt=3
+  GPU Stats | UV Warn State | AGXAcceleratorG16X <id 0x10000046a> | UVWarn Instances | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | UV Warn State | AGXAcceleratorG16X <id 0x10000046a> | UVWarn Active | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 0 (<100us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 1 (<200us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 2 (<300us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 3 (<400us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 4 (<500us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 5 (<1000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 6 (<2000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 7 (<4000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 8 (<10000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 9 (<20000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket 10 (<40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | TA CtxSwitch Latency Histogram Bucket Max (>=40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 0 (<100us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 1 (<200us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 2 (<300us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 3 (<400us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 4 (<500us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 5 (<1000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 6 (<2000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 7 (<4000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 8 (<10000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 9 (<20000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket 10 (<40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | 3D CtxSwitch Latency Histogram Bucket Max (>=40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 0 (<100us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 1 (<200us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 2 (<300us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 3 (<400us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 4 (<500us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 5 (<1000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 6 (<2000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 7 (<4000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 8 (<10000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 9 (<20000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket 10 (<40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Context Switch Latencies | AGXAcceleratorG16X <id 0x10000046a> | CL CtxSwitch Latency Histogram Bucket Max (>=40000us) | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | Total Restarts | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | Unknown Restarts | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | mediaserverd Restarts | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | 36223 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | 41819 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | 42822 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | DM Kill Count | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | GTP Kill Count | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | FRG Kill Count | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | CDM Kill Count | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | Issue Counts | AGXAcceleratorG16X <id 0x10000046a> | Memless Render Failed | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | GTP Single | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | GTP Dependent | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | GTP Idle | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | GTP Alloc New | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | GTP Round robin | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | FRG Single | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | FRG Dependent | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | FRG Idle | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | FRG Alloc New | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | FRG Round robin | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | CDM Single | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | CDM Dependent | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | CDM Idle | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | CDM Alloc New | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | vChannel Selection | AGXAcceleratorG16X <id 0x10000046a> | CDM Round robin | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | GTP vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 0 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | GTP vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 1 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | GTP vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 2 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | GTP vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 3 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | GTP vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Invalid | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | FRG vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 0 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | FRG vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 1 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | FRG vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 2 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | FRG vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 3 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | FRG vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Invalid | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | CDM vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 0 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | CDM vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 1 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | CDM vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 2 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | CDM vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Channel 3 | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | CDM vChannel Usage | AGXAcceleratorG16X <id 0x10000046a> | Invalid | unit=0x6400000000000000 (events) | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Total Number of UMA Pages | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Total Number of UMA Pools | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Total memory of UMA HW Pools | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Total memory of Backup Lists | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Shaders with only Ideal exceeding HW Max | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Shaders with only Min exceeding HW Max | unit=0x0 () | fmt=1
+  GPU Stats | UMA Pool Memory Usage | AGXAcceleratorG16X <id 0x10000046a> | Shaders with both Min and Ideal exceeding HW Max | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Min of Minimum UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Max of Minimum UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Avg of Minimum UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Min of Ideal UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Max of Ideal UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Avg of Ideal UMA Allocation Size | unit=0x0 () | fmt=1
+  GPU Stats | UMA Allocation Size Stats | AGXAcceleratorG16X <id 0x10000046a> | Total submissions | unit=0x0 () | fmt=1
+  GPU Stats | UMA Metric Reserved Pages Histogram | AGXAcceleratorG16X <id 0x10000046a> | UMA HW Reserved Pages Distribution | unit=0x0 () | fmt=3
+  GPU Stats | UMA Metric Mapped Pages Histogram | AGXAcceleratorG16X <id 0x10000046a> | UMA HW Mapped Pages Distribution | unit=0x0 () | fmt=3
+  GPU Stats | GPU Discrete Power Zone Residency | AGXAcceleratorG16X <id 0x10000046a> | PZRSDNCY | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | GPU Power Controller States | AGXAcceleratorG16X <id 0x10000046a> | PWRCTRL | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | AFR Power Controller States | AGXAcceleratorG16X <id 0x10000046a> | AFRCTRL | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | PMU Loop Lost Performance Reason Code States | AGXAcceleratorG16X <id 0x10000046a> | PMU_RC | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | PPM Target as % of Max GPU Power | AGXAcceleratorG16X <id 0x10000046a> | GPU_PPM | unit=0x100007980000018 (24Mticks) | fmt=2
+  GPU Stats | UT Engagement centi-% Histogram | AGXAcceleratorG16X <id 0x10000046a> | GPU UT Engagement centi-% | unit=0x0 () | fmt=3
+  GPU Stats | Spill Buffer Usage Histogram | AGXAcceleratorG16X <id 0x10000046a> | Spill Buffer Usage | unit=0x9008c0000000000 (KiB) | fmt=3
+  GPU Stats | Spill Buffer Metadata Usage Histogram | AGXAcceleratorG16X <id 0x10000046a> | Spill Buffer Metadata Usage | unit=0x9008c0000000000 (KiB) | fmt=3
+  GPU Stats | Spill Buffer Metadata Unused Blocks Per Task Histogram | AGXAcceleratorG16X <id 0x10000046a> | Spill Buffer Unused Blocks per Task | unit=0x0 () | fmt=3
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | Throttle Counter HWPI  | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | Throttle Counter DPE   | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | Throttle Counter Misc  | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | Throttle Counter IVDM  | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | Throttle Counter Total | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | IVDM: Min Active Throttle Percent | unit=0x0 () | fmt=1
+  GPU Stats | GPU Throttler Counters | AGXAcceleratorG16X <id 0x10000046a> | IVDM: Max Throttle Percent        | unit=0x0 () | fmt=1
+
+## Full raw channel list: probes/results/private/IOReport.raw.txt (10674 channel lines + subscription test)
+
+## Exported symbols (62)
+/usr/lib/libIOReport.dylib [arm64e]:
+    -exports:
+        offset      symbol
+        0x00001D3C  _IOReportAddChannelDescription
+        0x00005198  _IOReportArrayGetValueAtIndex
+        0x00004ABC  _IOReportChannelCopyDescription
+        0x00003DFC  _IOReportChannelGetCategories
+        0x000047D4  _IOReportChannelGetChannelID
+        0x00004A04  _IOReportChannelGetChannelName
+        0x000047A4  _IOReportChannelGetDriverID
+        0x00004BE8  _IOReportChannelGetDriverName
+        0x00003F04  _IOReportChannelGetFormat
+        0x00003FD4  _IOReportChannelGetGroup
+        0x00004004  _IOReportChannelGetSubGroup
+        0x000040E4  _IOReportChannelGetUnit
+        0x00004BFC  _IOReportChannelGetUnitLabel
+        0x000008AC  _IOReportCopyAllChannels
+        0x00000A20  _IOReportCopyChannelsForDriver
+        0x00003A10  _IOReportCopyChannelsForDrivers
+        0x00003B84  _IOReportCopyChannelsInCategories
+        0x000007F0  _IOReportCopyChannelsInGroup
+        0x00003E34  _IOReportCopyChannelsOfFormat
+        0x00004204  _IOReportCopyChannelsWithID
+        0x00004034  _IOReportCopyChannelsWithUnit
+        0x000041BC  _IOReportCopyCurrentProcessName
+        0x00000B48  _IOReportCopyDriverName
+        0x00003BFC  _IOReportCopyFilteredChannels
+        0x000008B4  _IOReportCreateAggregate
+        0x00003074  _IOReportCreateNewRawSamplesBuffer
+        0x00002F10  _IOReportCreateSamples
+        0x000062B4  _IOReportCreateSamplesDelta
+        0x00006BC4  _IOReportCreateSamplesProcessed
+        0x00002D70  _IOReportCreateSamplesRaw
+        0x000024C0  _IOReportCreateSubscription
+        0x0000412C  _IOReportCreateUnitInfo
+        0x00001B8C  _IOReportGetChannelCount
+        0x00005544  _IOReportHistogramGetBucketBounds
+        0x00005218  _IOReportHistogramGetBucketCount
+        0x0000526C  _IOReportHistogramGetBucketHits
+        0x0000539C  _IOReportHistogramGetBucketMaxValue
+        0x00005360  _IOReportHistogramGetBucketMinValue
+        0x000053D8  _IOReportHistogramGetBucketSum
+        0x000054B8  _IOReportHistogramGetMaxValue
+        0x00005414  _IOReportHistogramGetMinValue
+        0x00001160  _IOReportIterate
+        0x000030EC  _IOReportIterateNewSamples
+        0x00002898  _IOReportIterateSamplesRaw
+        0x00001008  _IOReportMergeChannels
+        0x00001ABC  _IOReportPrune
+        0x00006354  _IOReportSampleCopyDescription
+        0x00005D64  _IOReportSampleCreateDelta
+        0x00006968  _IOReportScaleValue
+        0x00001954  _IOReportSelectChannelsInGroup
+        0x00005110  _IOReportSimpleGetIntegerValue
+        0x0000581C  _IOReportStateGetCount
+        0x00005CAC  _IOReportStateGetCurrent
+        0x00005BCC  _IOReportStateGetDutyCycle
+        0x00005870  _IOReportStateGetIDForIndex
+        0x00005B54  _IOReportStateGetInTransitions
+        0x00005968  _IOReportStateGetIndexForID
+        0x000059EC  _IOReportStateGetNameForIndex
+        0x00005B90  _IOReportStateGetResidency
+        0x0000358C  _IOReportUpdateSamples
+        0x00003198  _IOReportUpdateSamplesRaw
+        0x00006A20  _IOReportWriteStringUTF8
+

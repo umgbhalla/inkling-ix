@@ -1,0 +1,19 @@
+# Private framework inventory: ANEClientSignals
+# Machine: Apple M4 Max, macOS 26.5.2 (25F84), arm64e
+# Image: /System/Library/PrivateFrameworks/ANEClientSignals.framework/ANEClientSignals
+# Kind: C
+# Purpose: Version-only exported surface.
+# ObjC classes: 0   Exported symbols: 4
+# Method: dyld_info -exports/-section on dyld shared cache; dlopen+objc_copyClassNamesForImage/class_copyMethodList (read-only metadata).
+
+## ObjC classes: none found (C/C++ only framework)
+
+## Exported symbols (4)
+/System/Library/PrivateFrameworks/ANEClientSignals.framework/ANEClientSignals [arm64e]:
+    -exports:
+        offset      symbol
+        0x00001048  _ANEClientSignalsVersionNumber
+        0x00001008  _ANEClientSignalsVersionString
+        0x00000BD0  _sendAneSessionSignal
+        0x000007D0  _sendAneSignal
+

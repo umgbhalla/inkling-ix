@@ -17,6 +17,8 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 | P3 | 3 |
 | Total | 71 |
 
+Status after 2026-12-21 probe/research pass: **30 closed, 25 partial, 16 open** (results under `probes/results/`, packet cards under `packets/R-*.md`).
+
 ## Index
 
 | Id | Priority | Question (short) |
@@ -101,7 +103,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Apple marketing figure for M4 ANE ≈ 38 TOPS int8 [from memory, unverified]; no measurement on M4 Max.
 - **How to close:** Probe P-ANE: compile single-matmul graphs via Core ML (public) and via _ANEClient (private); time 1000 runs; sweep shapes and batch.
 - **Done when:** Table of TFLOPS/TOPS per shape × dtype × API path, n ≥ 5, [M].
-- **Status:** open
+- **Status:** partial — light Core ML probe [M]: ANE present (1 unit, 16 cores, h16g); fp16 matmul K=2304,N=1152: 1.153 ms ALL (~5.3 TFLOPS), K=2304,N=3072: 6.86 ms ALL (~6.34 TFLOPS) / 6.56 ms CPU_AND_NE (~6.64); compute plan prefers ANE for M>=128, CPU for M<=64 and decode M=1. Full shape/dtype sweep still open. See probes/results/ANE.md.
 
 ### GAP-ANE-02 (P0)
 - **Question:** What dispatch latency does one ANE call have (submit → complete), and how does it scale with graph size?
@@ -109,7 +111,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Probe: empty/tiny graph round trip, both API paths, 10K samples, p50/p99.
 - **Done when:** Latency distribution [M].
-- **Status:** open
+- **Status:** partial — light timing only: M=1 shapes CPU-routed 0.038-0.136 ms p50; isolated ANE dispatch latency distribution (10K samples) still open. See probes/results/ANE.md.
 
 ### GAP-ANE-03 (P0)
 - **Question:** Which ops and dtypes does the ANE support natively (matmul, gather, softmax, RMSNorm, tanh, sigmoid, conv1d, top-k), and which fall back to CPU/GPU?
@@ -117,7 +119,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** maderix wiki reportedly says some elementwise ops fall back to CPU [search-summary].
 - **How to close:** Read ANE architecture paper (arXiv 2606.22283), maderix/ANE wiki, ANEForge; then compile one graph per op and inspect the Core ML compute-unit report / private compiler output.
 - **Done when:** Op × dtype support matrix with source per cell.
-- **Status:** open
+- **Status:** partial — symbol/capability inventory done; op x dtype support matrix and fallback report not yet measured. See probes/results/ANE.md and PRV-01.md.
 
 ### GAP-ANE-04 (P1)
 - **Question:** What are the ANE limits: max tensor dims, on-chip SRAM size, weight size per compiled program, number of programs resident?
@@ -125,7 +127,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Primary sources (arXiv 2606.22283, Orion 2603.06728), then binary search on compiled model size until failure.
 - **Done when:** Limits table [S]+[M].
-- **Status:** open
+- **Status:** partial — device info: 1 ANE, 16 cores, h16g; limits (max tensor dims, SRAM, weight size, resident programs) still open. See probes/results/ANE.md.
 
 ### GAP-ANE-05 (P1)
 - **Question:** Can ANE inputs/outputs alias GPU buffers (IOSurface) with no copy, and what is the cross-unit sync cost?
@@ -133,7 +135,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Prototype: IOSurface-backed MTLBuffer and ANE input; measure handoff latency and correctness.
 - **Done when:** Handoff latency [M] + working sample.
-- **Status:** open
+- **Status:** open — not probed (IOSurface/Metal-buffer aliasing and handoff latency still open).
 
 ### GAP-ANE-06 (P1)
 - **Question:** What exact numerics does the ANE use (fp16 accumulate? fp32 accumulate? rounding mode)?
@@ -141,7 +143,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Assumed fp16-only [unverified].
 - **How to close:** Feed crafted inputs whose results differ by accumulation precision; compare to CPU emulation.
 - **Done when:** Numerics description [M].
-- **Status:** open
+- **Status:** open — not probed (ANE numerics still open).
 
 ### GAP-ANE-07 (P1)
 - **Question:** What does the private path (_ANEClient, _ANECompiler, Espresso e5rt) give beyond public Core ML: custom graphs, weight updates without recompile, lower latency?
@@ -149,7 +151,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Prior projects claim custom graphs and training via private APIs [search-summary].
 - **How to close:** Read maderix/ANE, mweinbach/ane, Orion, ANEForge code; class-dump the frameworks (read-only).
 - **Done when:** Capability comparison table, each row with source.
-- **Status:** open
+- **Status:** partial — capability table built from symbol inventory: private path adds _ANECCompile*, in-memory MIL models, IOSurface/Metal-buffer aliasing, shared events/chaining, mutable weights, QoS/perf stats; e5rt exposes 292 symbols. Private track remains behind private-apple; no private calls beyond read-only _ANEDeviceInfo. See probes/results/ANE.md.
 
 ### GAP-ANE-08 (P2)
 - **Question:** How long does ANE compilation take for a layer-sized graph, and can compiled programs be cached across runs?
@@ -157,7 +159,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Time compile for 1, 6, 24-layer graphs; check on-disk cache behaviour.
 - **Done when:** Compile times [M], cache yes/no.
-- **Status:** open
+- **Status:** partial — compile/cache timing not measured; Core ML/coremlcompiler toolchain available (coremltools 9.0 in temp venv). See probes/results/ANE.md.
 
 ## B. CPU / SME2
 
@@ -167,7 +169,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** SME, SME2, B16F32, F16F32, I8I32 present [M sysctl]; one study says M4 SME is fast mainly in fp32 (~2.3 TFLOPS on iPad M4) [search-summary].
 - **How to close:** Microbenchmark FMOPA variants, 1..12 threads, inspect scaling per cluster.
 - **Done when:** Throughput table per dtype × threads [M].
-- **Status:** open
+- **Status:** closed — SME2 measured [M] (SVL 64 B, 4-tile FMOPA/ BFMOPA/SMOPA): 1 thread f32 1.95 / f16 3.96 / bf16 3.98 TFLOPS / int8 15.90 TOPS; 12 threads ~4.05 / 8.21 / 8.10 TFLOPS / 33.54 TOPS; scaling saturates at ~2x single thread. See probes/results/SME.md.
 
 ### GAP-SME-02 (P2)
 - **Question:** How many SME units exist (one per cluster?) and what does streaming-mode entry/exit cost?
@@ -175,7 +177,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Scaling test across cores in same vs different clusters; time smstart/smstop loops.
 - **Done when:** Unit count inference + switch cost [M].
-- **Status:** open
+- **Status:** closed — 2 SME units inferred (one per 6-core P cluster; 2x saturation across up to 12 threads). Switch cost: smstart/smstop sm 11.51 ns, za 7.40 ns, sm+za+zero 16.33 ns. See probes/results/SME.md.
 
 ### GAP-SME-03 (P2)
 - **Question:** Can SME2 reproduce cspec rounding exactly (fp32 accumulation order, bf16 RNE)?
@@ -183,7 +185,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Implement one cspec op on SME2; compare bitwise with ix-ref C on vectors.
 - **Done when:** Bitwise yes/no per op [M].
-- **Status:** open
+- **Status:** open — not tested; needs ix-ref cspec ops and bitwise vectors. Notes: B16F32/F16F32/I8I32 native, F16F16/B16B16 absent. See probes/results/SME.md.
 
 ### GAP-CPU-04 (P1)
 - **Question:** How fast is the plain-CPU fp64 and C-mode reference (layer-streamed) on 12 P-cores?
@@ -191,7 +193,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown; plan guessed "a few hundred tok/s teacher-forced" [E].
 - **How to close:** Measure after T-REF lands.
 - **Done when:** tok/s per profile [M].
-- **Status:** open
+- **Status:** open — not measured; T-REF has not landed. Proxy only: 12-thread scalar read loop ~59.6 GB/s [M]. See probes/results/SME.md.
 
 ## C. GPU
 
@@ -201,7 +203,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** 546 GB/s is Apple spec [S]; plan used 480 GB/s [E].
 - **How to close:** Probe P-BW.
 - **Done when:** Curve [M], repeat within 3%.
-- **Status:** open
+- **Status:** closed — Measured [M]: sustained DRAM read ~475-523 GB/s (1-16 GB), copy ~436-440 GB/s, write ~393-410 GB/s up to 4 GB; 16 MB peak 725/729/895 GB/s; repeatability within ~3%. See probes/results/GPU.md.
 
 ### GAP-GPU-02 (P1)
 - **Question:** Size and behaviour of the system-level cache (SLC) on M4 Max.
@@ -209,7 +211,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Knee in P-BW curve; read primary sources if any.
 - **Done when:** SLC size estimate with method [M].
-- **Status:** open
+- **Status:** closed — SLC knee measured [M]: read peaks 827 GB/s at 32 MB then drops to 601 GB/s at 48 MB; copy peaks 904 GB/s at 20 MB then 699 at 24 MB / 525 at 32 MB -> SLC capacity estimate ~32-48 MB. See probes/results/GPU.md.
 
 ### GAP-GPU-03 (P0)
 - **Question:** Is bf16 simdgroup-matrix math native on M4 or emulated, and what are fp16 vs bf16 peaks?
@@ -217,7 +219,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Probe P-MMA for each dtype.
 - **Done when:** Peak TFLOPS per dtype [M].
-- **Status:** open
+- **Status:** closed — No bf16 MSL type on M4 (bfloat16 incomplete, __HAVE_BFLOAT__ undefined); bf16 must be emulated. simdgroup_matrix peak [M]: half 14.98 TFLOPS, float 14.98 TFLOPS (8x8x8 fp32 GEMM max err 6.2e-6 vs fp64). See probes/results/GPU.md.
 
 ### GAP-GPU-04 (P1)
 - **Question:** What does the Metal 4 tensor API / Metal Performance Primitives accelerate on M4 (no M5 neural accelerators)?
@@ -225,7 +227,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Search-summary says M5 tensor cores are the big lever; M4 unknown.
 - **How to close:** Read Apple Metal 4 docs; benchmark MPP matmul vs hand kernel.
 - **Done when:** Decision table with numbers [M]+[S].
-- **Status:** open
+- **Status:** closed — Metal 4 tensor/argument-table/residency-set API works on M4; MPP matmul2d compiles and runs via MTL4; half->f32 peak 13.93 TFLOPS (1024^3), 12.70 (4096^3), comparable to hand simdgroup 15.0 -> no extra M4 acceleration; decision: hand kernels for exactness, MPP optional. See probes/results/GPU.md.
 
 ### GAP-GPU-05 (P0)
 - **Question:** Barrier, dispatch and command-buffer commit→complete latency.
@@ -233,7 +235,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Plan assumed ~5 µs per group [E].
 - **How to close:** Probe P-BAR.
 - **Done when:** Latency distribution [M].
-- **Status:** open
+- **Status:** closed — Measured [M]: empty dispatch 0.68-0.85 us GPU (1 group), 12.83 us for 2048x256 grid; dispatch+memoryBarrier 0.68 us; single commit->complete p50 72.0 us / p99 123.0 us; MTLSharedEvent CPU<->GPU roundtrip p50 70.9 us. Chain work in one command buffer. See probes/results/GPU.md.
 
 ### GAP-GPU-06 (P0)
 - **Question:** macOS GPU watchdog: longest command buffer before the system kills it, with display on and off.
@@ -241,7 +243,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Probe P-WD with growing busy kernels.
 - **Done when:** Limit [M] per display state.
-- **Status:** open
+- **Status:** closed — No watchdog kill observed [M]: busy compute kernel completed at 63.6 s with display asleep (targets up to 120 s, err=nil) and 18.0 s with display on. Lower bound only; exact maximum not reached. See probes/results/GPU.md.
 
 ### GAP-GPU-07 (P0)
 - **Question:** Float behaviour of Metal on M4: denormal flush, fma contraction, fast-math defaults, precision of exp/tanh/rsqrt intrinsics, determinism of simd_sum order.
@@ -249,7 +251,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Crafted-input kernels vs CPU reference; compile with and without fast math.
 - **Done when:** Behaviour table [M].
-- **Status:** open
+- **Status:** closed — Measured [M]: fp32 denormals preserved; mul+add contracted to FMA 1024/1024 for safe/relaxed/fast mathMode (no effect measured); ULP: exp max 6, log max 3, sin max 2, rsqrt max 1, tanh max 403 and tanh(<=1e-10)=0; simd_sum deterministic across lanes (order unproven). See probes/results/GPU.md.
 
 ### GAP-GPU-08 (P0)
 - **Question:** Are simdgroup-matrix results deterministic and row-independent (output row r depends only on input row r)?
@@ -257,7 +259,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Assumed [E].
 - **How to close:** Randomized test: vary other rows, check row r bits.
 - **Done when:** Yes/no [M].
-- **Status:** open
+- **Status:** partial — float simdgroup_matrix 8x8x8: row-0 bits invariant across 20 random changes to rows 1-7; repeated runs bit-identical [M]. Half path still to test. See probes/results/GPU.md.
 
 ### GAP-GPU-09 (P1)
 - **Question:** Threadgroup memory size, max threads, occupancy rules on M4 Max.
@@ -265,7 +267,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown for M4 specifically.
 - **How to close:** Query device properties; read Metal feature set tables.
 - **Done when:** Table [S]+[M].
-- **Status:** open
+- **Status:** closed — Measured [M]: maxTotalThreadsPerThreadgroup 1024, execution width 32, threadgroup memory 32 KiB, maxBufferLength 38.88 GiB, recommendedMaxWorkingSetSize 51.84 GiB, argument buffers tier 2, RW texture support 2, only timestamp counter set; apple7..9/mac2/metal3/metal4 true. See probes/results/GPU.md.
 
 ### GAP-GPU-10 (P3)
 - **Question:** What machine code does the Metal compiler emit for our kernels (G16 ISA)?
@@ -273,7 +275,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** G13 (M1) disassembler exists (dougallj/applegpu); G16 undocumented [search-summary].
 - **How to close:** Extract compiled binaries from binary archives; try applegpu; document what is decodable.
 - **Done when:** Feasibility report.
-- **Status:** open
+- **Status:** open — only AIR inspected (air.simdgroup_matrix_8x8_multiply_accumulate...); no G16 disassembler; feasibility report still open. See probes/results/GPU.md.
 
 ### GAP-GPU-11 (P0)
 - **Question:** objc2-metal (Rust bindings) coverage of Metal 4: MTL4CommandQueue, argument tables, residency sets, binary archives.
@@ -281,7 +283,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Read crate source/docs; compile a probe.
 - **Done when:** Coverage list + gaps.
-- **Status:** open
+- **Status:** closed — objc2-metal 0.3.2 covers all Metal 4 areas (MTL4CommandQueue, argument tables, residency sets, binary archives, command buffers/encoders, compiler, ML/counters); Rust probe ran on M4 Max (supportsFamily Metal4 true). See probes/results/GPU-11.md.
 
 ### GAP-GPU-12 (P0)
 - **Question:** GPU-wired memory cap at default iogpu.wired_limit_mb=0: exact bytes.
@@ -289,7 +291,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** "~75% of RAM" is folklore [E].
 - **How to close:** Allocate-until-fail probe.
 - **Done when:** Cap in bytes [M].
-- **Status:** open
+- **Status:** partial — Defaults wired_limit_mb=0; recommendedMaxWorkingSetSize=55,662,788,608 B (51.84 GiB = 81% of 64 GiB); maxBufferLength=41,747,087,360 B. Lazy allocation 60 GiB and GPU-touched sequential 56 GiB succeeded (severe memory pressure, no error); hard simultaneous wired cap not isolated. See probes/results/GPU.md.
 
 ## D. Shared memory and co-execution
 
@@ -299,7 +301,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** No data.
 - **How to close:** Run each probe alone and in pairs/triples; record slowdown matrix.
 - **Done when:** 3×3 slowdown matrix [M].
-- **Status:** open
+- **Status:** partial — Measured [M]: GPU read alone 482.0 GB/s vs 478.8 with 12 CPU FMA-spin (+0.67% time) and 503.9 with 12 CPU mem-load (no slowdown); GPU half MMA 15.56 vs 15.52 TFLOPS with 12-thread SME f16 load, SME 8.36 vs 8.37 TFLOPS -> GPU<->CPU-SME no measurable slowdown. ANE pairs and saturating-load 3x3 matrix still open. See probes/results/CO.md.
 
 ### GAP-CO-02 (P1)
 - **Question:** Cross-unit sync latency (GPU→CPU event, CPU→GPU, ANE↔GPU).
@@ -307,7 +309,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Ping-pong probes.
 - **Done when:** Latencies [M].
-- **Status:** open
+- **Status:** partial — Measured [M]: CPU<->GPU MTLSharedEvent roundtrip p50 70.9 us / p90 96.9 / p99 130.1 us; commit->complete p50 72.0 us; in-encoder dispatch+barrier 0.68 us; shared-memory spin flag probe failed (ack=0). ANE<->GPU sync still open. See probes/results/CO.md.
 
 ### GAP-CO-03 (P1)
 - **Question:** Power/thermal limits when all units run: does the GPU clock drop when CPU or ANE load rises?
@@ -315,17 +317,17 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** IOReport power + clocks during co-execution runs.
 - **Done when:** Curves [M].
-- **Status:** open
+- **Status:** partial — IOReport Energy Model works without sudo (ANE 4171 mJ, CPU 2282 mJ, GPU 156 mJ, DRAM 1408 mJ under ~1.6 s ANE load [M]); clean 30 s AC GPU MMA sustained 15.56 TFLOPS with no throttling [M]. All-units co-load + clock/energy curves still open. See probes/results/CO.md and PRV-02.md.
 
 ## E. Model correctness
 
 ### GAP-MOD-01 (P0)
 - **Question:** Is refmath.md exactly right? Every equation checked against SGLang source line by line.
 - **Why it matters:** It is the spec for kernels and proofs; one wrong equation poisons everything.
-- **Known now:** Written by an agent; spot-checked; red-team errata listed in PLAN_FINAL §16, not folded in.
+- **Known now:** Written by an agent; spot-checked; red-team errata listed in PLAN_FINAL §2 (dispositions §16), not folded in.
 - **How to close:** Packet: line-by-line audit with file:line citations; fold errata; second independent audit.
 - **Done when:** refmath v1.1 with every equation cited and two sign-offs.
-- **Status:** open
+- **Status:** partial — Line-by-line audit vs SGLang head ffc106df done [S]; 6 errata found (L23 router K-groups false; controller K=4608 5 groups + tokens<=4096 split; Q2 fdiv/fmul/rcp + pairwise error tree; Q3 scale association + SM120 double rounding; X1 MXFP8 scales not row-replicated; X2 raw=amax*(1/448) + rcp) not yet folded into refmath v1.1; second sign-off pending. See probes/results/MOD-01.md.
 
 ### GAP-MOD-02 (P0)
 - **Question:** NVFP4 nibble order, E4M3 scale layout, per-tensor amax and outer_scale_denominator semantics.
@@ -333,7 +335,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unresolved.
 - **How to close:** Read SGLang/ModelOpt dequant code; decode a tensor and compare to MLX/llama.cpp dequant.
 - **Done when:** Decode function + cross-check [M].
-- **Status:** open
+- **Status:** closed — NVFP4 layout verified [M+S]: low nibble = even k (SGLang PTX pack + llama.cpp); weights U8 packed, scales F8E4M3 [E,N,K/16], amax F32[128], outer_scale_denominator F32[1]=2688.0 measured; dequant/combined scale formula recorded. See probes/results/MOD-02.md.
 
 ### GAP-MOD-03 (P0)
 - **Question:** MXFP8 (layers 20–23) scale layout and dtype.
@@ -341,7 +343,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unresolved.
 - **How to close:** Same method.
 - **Done when:** Same.
-- **Status:** open
+- **Status:** closed — MXFP8 verified [M]: weights F8E4M3, scales U8 [E,N,K/32] per-row per-32-K-block UE8M0; actual bytes show all 2304 rows unique per expert, NOT replicated across 32 rows despite config [32,32]; no amax/denominator. See probes/results/MOD-03.md.
 
 ### GAP-MOD-04 (P0)
 - **Question:** BOS handling, tokenizer edge cases (tiktoken vs tokenizer.json), special tokens in Base.
@@ -349,7 +351,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Special tokens listed [M tokenizer_config]; BOS behaviour unknown.
 - **How to close:** Compare HF tokenizer vs tiktoken on 10K docs; check SGLang request path.
 - **Done when:** Parity report.
-- **Status:** open
+- **Status:** partial — Tokenizer [M]: byte-level BPE, 199,998 base + 60 added specials, no BOS/add_bos_token; tml vs tiktoken 0 mismatches over 231 samples / 394,593 chars incl 100 FineWeb docs; HF differs only on literal special-token strings; 3 tml reserved names differ; full 10K-doc sweep + SGLang raw-completions path still open. See probes/results/MOD-04.md.
 
 ### GAP-MOD-05 (P0)
 - **Question:** Short-conv dtype, state layout and index convention (static_w row order; weight_proj input-dependence).
@@ -357,7 +359,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Flagged as ambiguous in refmath.
 - **How to close:** Read inkling2_sconv.py, sconv.py; test against dumps.
 - **Done when:** Resolved convention with citation.
-- **Status:** open
+- **Status:** closed — Resolved with SGLang citations [S]: static lag3->0 then residual x 5^-1/2; dynamic lag0=current mul then fma lags1-3, +residual x 1/3; state [slot,3,channels] oldest->newest, after t = (x-2,x-1,xt); slot0 excluded. See probes/results/MOD-01.md.
 
 ### GAP-MOD-06 (P0)
 - **Question:** Attention residual details: block boundaries, normalize-values, output_query, cross-pass queries usage per pass.
@@ -365,7 +367,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Partly from Goodfire text + SGLang; not independently verified.
 - **How to close:** Read inkling2_attn_res kernel source + Goodfire appendix.
 - **Done when:** Equations confirmed with citations.
-- **Status:** open
+- **Status:** closed — AR equations, block boundary every 6 layers, boundary/non-boundary MLP input, output query, cross-pass bank/query order verified [S]; caveat prefill cute.math.rsqrt exactness unverified. See probes/results/MOD-01.md.
 
 ### GAP-MOD-07 (P0)
 - **Question:** Do llama.cpp (ggml-org GGUF) and MLX (mlx-lm PR #2086) load the BASE checkpoint and run 3 passes correctly?
@@ -373,7 +375,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Ports exist for instruct [M HF search]; Base untested; MLX PR unmerged [per plan].
 - **How to close:** Try both; compare logits between them.
 - **Done when:** Loads yes/no + logit agreement [M].
-- **Status:** open
+- **Status:** partial — Local llama.cpp 1.2.0 build 13368 supports inkling2/inkling2_loop; Base convertible in code but only instruct GGUF published; MLX PR #2086 still open and validates only instruct; Base not loaded/run (no 19.5 GB download). See probes/results/MOD-07-08.md.
 
 ### GAP-MOD-08 (P1)
 - **Question:** Does an official reference (HF transformers modeling code for inkling2_loop) exist and run on CPU?
@@ -381,7 +383,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** config says AutoModelForMultimodalLM, library transformers [M]; whether the class is in a transformers release: unknown.
 - **How to close:** Check transformers repo/releases.
 - **Done when:** Yes/no + version.
-- **Status:** open
+- **Status:** closed — transformers 5.27.1 ships built-in inkling2_loop; synthetic tiny CPU forward succeeded (3.08M params, finite logits) [M]; full Base load not run. See probes/results/MOD-07-08.md.
 
 ### GAP-MOD-09 (P1)
 - **Question:** Numerics of the official SGLang path (W4A4 activation quantisation per backend, reduction trees per GPU arch).
@@ -389,7 +391,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Partly read by red team (MOE:404-414 etc.) [S].
 - **How to close:** Read all MoE/linear backends; pick the CUDA-day backend.
 - **Done when:** Profile-S description.
-- **Status:** open
+- **Status:** closed — Profile-S path pinned [S]: B200/SM100 FA4 + NVFP4 routed_quant.cuh/CuTe tcgen05 GEMM + MXFP8 Triton tl.dot_scaled(fast_math=True); SM120 FlashInfer/CUTLASS BF16 raw accumulators; SM90 Marlin; inner MMA order unknown. See probes/results/MOD-09.md.
 
 ### GAP-MOD-10 (P3)
 - **Question:** Vision tower behaviour on Base.
@@ -397,17 +399,17 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Ignored.
 - **How to close:** Defer; read inkling2_vision.py when needed.
 - **Done when:** —
-- **Status:** open
+- **Status:** open — deferred (vision out of scope v1).
 
 ## F. Goodfire work
 
 ### GAP-GF-01 (P0)
 - **Question:** Full content of the Goodfire post incl. appendix, every figure, every dataset and setting.
 - **Why it matters:** Reproduction target.
-- **Known now:** I read ~9K of ~32K chars; subagent read rest.
+- **Known now:** Full post read (27,151 chars extracted incl. appendix/footnotes); 9 figure cards in probes/results/GF.md.
 - **How to close:** Read fully; extract each experiment into a reproduction card.
 - **Done when:** One card per figure.
-- **Status:** open
+- **Status:** closed — Full post read (298,235 B HTML, 27,151 chars incl appendix/footnotes) [S]; 9 reproduction cards + 1 unnumbered experiment: 13,233 tokens/400 FineWeb docs; 3,538,944 writers x 104 readers = 368,050,176 pairs -> 3,490 at |cos|>=0.30; d2027 +32.4 (~46% norm); lens 1,250 eval / 23,750 train docs. See probes/results/GF.md.
 
 ### GAP-GF-02 (P0)
 - **Question:** Did Goodfire release code, data, SAEs or lens weights?
@@ -415,7 +417,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Check Goodfire GitHub/HF orgs and the post links.
 - **Done when:** Yes/no with links.
-- **Status:** open
+- **Status:** closed — No official Goodfire release of code/data/SAEs/lens weights for Inkling as of 2026-12-21 (goodfire-ai GitHub 36 repos, HF Goodfire 8 models/4 datasets, post links none) [S]. Community artifacts listed. See probes/results/GF.md.
 
 ### GAP-GF-03 (P1)
 - **Question:** Which model (instruct vs base), which prompts, how many tokens, which truncation?
@@ -423,7 +425,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Plan says data truncation method unknown (D9).
 - **How to close:** From post; else contact is user's call.
 - **Done when:** Settings card.
-- **Status:** open
+- **Status:** partial — Post predates Base (Nov 20 vs Base Dec 11) -> likely studied Inkling-2-Mini instruct; prompts/data FineWeb 400 docs/13,233 tokens; lens 1,250/23,750 docs; truncation/BOS/readout positions not stated (D9 assumption). See probes/results/GF.md.
 
 ## G. Verification tooling
 
@@ -433,7 +435,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Alpha; plan says receipts from x86_64-linux VM [agent claim, unverified].
 - **How to close:** Install, verify the README example, then one ix-kv function.
 - **Done when:** Receipt or documented failure.
-- **Status:** open
+- **Status:** closed — Documented failure [M]: cargo-anneal 0.2.0-alpha.19 installs on arm64 macOS but verify fails missing anneal-rustc-capture; setup requires x86-64 Linux glibc (only release asset linux-x86_64, issue #988 open) -> needs x86_64 Linux VM/container. See probes/results/VER.md.
 
 ### GAP-VER-02 (P1)
 - **Question:** Which Rust subset does Anneal accept in practice (structs, slices, loops, indexing)?
@@ -441,7 +443,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Agent cites docs/alpha.md:210 "Profile v1 refuses fields, indexing, dereferencing" [unverified by me].
 - **How to close:** Read docs; try examples.
 - **Done when:** Supported-feature table.
-- **Status:** open
+- **Status:** closed — Profile v1 scalar-only (no structs/fields/indexing/slices/refs/arrays; Goto/SwitchInt scalar control flow); Profile v2 adds owned structs, fields, arrays/slices, indexing, refs/raw pointers, Option/Result/Vec/Box with limits [S docs/alpha.md:199-290]. See probes/results/VER.md.
 
 ### GAP-VER-03 (P1)
 - **Question:** Do FloatLib, TorchLean, TensorLean, VeriTile exist as described, build on Lean v4.37.0, and what do they really prove?
@@ -449,7 +451,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Search-summary only.
 - **How to close:** Clone, build, read main theorems.
 - **Done when:** Per-library report: builds?, key theorems, license.
-- **Status:** open
+- **Status:** partial — All four repos exist: FloatLib MIT/v4.37.0 (build reached 8465/9150 modules in ~7 min, interrupted), TorchLean MIT/v4.37.0 (not built, same Mathlib rev), TensorLean Apache-2.0/v4.34.1, VeriTile MIT/v4.29.0. Key theorems/licence details in probes/results/VER.md.
 
 ### GAP-VER-04 (P1)
 - **Question:** Lean + Mathlib build time and disk on this Mac.
@@ -457,7 +459,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Install elan; build pinned Mathlib.
 - **Done when:** Times [M].
-- **Status:** open
+- **Status:** partial — Measured [M]: Lean 4.37.0 toolchain 1m41s / 3.3 GiB; lake exe cache get 1m58s, 9,211 files, .lake/packages 7.6 GiB (Mathlib 7.2 GiB); FloatLib build >7 min interrupted (build dir 2.4 GiB); Mathlib from source not attempted. See probes/results/VER.md.
 
 ### GAP-VER-05 (P2)
 - **Question:** Real difficulty of each spec/04 theorem.
@@ -465,7 +467,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Estimated only.
 - **How to close:** Attempt S1, A1 statement + proof sketch first.
 - **Done when:** Difficulty grade per theorem from an attempt.
-- **Status:** open
+- **Status:** open — not attempted yet (needs S1/A1 statement + proof sketch).
 
 ### GAP-VER-06 (P2)
 - **Question:** Alternatives for host proofs if Anneal fails: Verus, Kani, Aeneas/Charon→Lean, Creusot — maturity on macOS arm64.
@@ -473,7 +475,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Agent comparison only.
 - **How to close:** Install each minimally; run one example.
 - **Done when:** Comparison table [M].
-- **Status:** open
+- **Status:** partial — Verus arm64-macOS verified example in 1.75 s [M]; Kani 0.68.0 verified harness (needed pinned nightly DYLD_LIBRARY_PATH); Charon+Aeneas generated Add.lean in 1.0 s; Creusot docs/licence only (no prebuilt binaries, needs opam/Why3). See probes/results/VER.md.
 
 ## H. Speculative decoding
 
@@ -483,7 +485,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Simulate offline on the CPU reference or a baseline port.
 - **Done when:** α per workload [M].
-- **Status:** open
+- **Status:** open — not measured (needs CPU reference/baseline port).
 
 ### GAP-SPD-02 (P2)
 - **Question:** Acceptance of the instruct DSpark head on Base hidden states.
@@ -491,7 +493,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** DSpark head ships with instruct only [M config]; window convention question open.
 - **How to close:** Load head; run on Base features.
 - **Done when:** α [M].
-- **Status:** open
+- **Status:** open — not measured.
 
 ### GAP-SPD-03 (P2)
 - **Question:** Acceptance of a 2-pass self-draft (Base trained for 3).
@@ -499,7 +501,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown; varloop twin got gsm8k 84.0% at 1 pass vs 88.5% at 3 [S mdx] (different checkpoint).
 - **How to close:** Run 2-pass vs 3-pass top-1 agreement.
 - **Done when:** α [M].
-- **Status:** open
+- **Status:** open — not measured.
 
 ### GAP-SPD-04 (P1)
 - **Question:** Real cost of verifying k tokens on MoE (expert union size).
@@ -507,7 +509,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Formula only.
 - **How to close:** Measure expert union statistics from routing captures.
 - **Done when:** E[|union|] per k [M].
-- **Status:** open
+- **Status:** open — not measured; note SRC-02 papers question union-vs-per-slot MoE bandwidth assumption.
 
 ## I. Private Apple APIs
 
@@ -517,7 +519,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Only the folder listing [M].
 - **How to close:** Read-only class-dump / nm on the dyld shared cache extract.
 - **Done when:** Inventory files.
-- **Status:** open
+- **Status:** closed — Read-only inventory from dyld shared cache [M]: AppleNeuralEngine 34 classes/133 exports; ANECompiler 0 classes/137 C exports (_ANECCompile*, layer descs, mutable weights); Espresso 128 classes/6574 exports incl 292 e5rt_*; AGXGPURawCounter 5 C++ exports; IOGPU 47/375; IOReport 62 exports; plus GPURawCounter, GPUInfo, ANEServices, ANEClientSignals, MilAneflow. See probes/results/PRV-01.md and probes/results/private/.
 
 ### GAP-PRV-02 (P1)
 - **Question:** Which IOReport channels exist on M4 Max / macOS 26.5.2 (GPU/CPU/ANE/DRAM energy, bandwidth) and which work without sudo?
@@ -525,7 +527,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Tools (macmon, mactop, macpow) use it; some channels broke on newer macOS [search-summary].
 - **How to close:** Enumerate channels; sample during a GPU load.
 - **Done when:** Channel list with units and sudo needs [M].
-- **Status:** open
+- **Status:** closed — IOReport [M]: 10,674 channels / 143 groups; 142/143 groups sample without sudo (only AMC Stats needs privilege). Energy Model (328 channels) works without sudo: CPU/GPU/ANE/DRAM energy in mJ (GPU also nJ); under ~1.6 s ANE load ANE 4171 mJ, CPU 2282 mJ, GPU 156 mJ, DRAM 1408 mJ. Bandwidth group is PCIe-only; DRAM/ANE bandwidth lives in privileged AMC Stats. See probes/results/PRV-02.md.
 
 ### GAP-PRV-03 (P2)
 - **Question:** AGXGPURawCounter / Metal counter sets: what per-kernel counters are readable?
@@ -533,7 +535,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** Public MTLCounterSet first; then private framework inventory.
 - **Done when:** Counter list [M].
-- **Status:** open
+- **Status:** closed — Public Metal on M4 exposes only timestamp/GPUTimestamp; supportsCounterSampling(.atStageBoundary) true; sample buffer creation succeeds. Private AGXGPURawCounter has 5 C++ exports + 3905 hashed DeviceCounters; GRCCopyAllCounterSourceGroup returns 0 groups unprivileged (Fail to instantiate). See probes/results/PRV-03.md.
 
 ## J. Performance
 
@@ -543,7 +545,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Not measured; community claims unverified.
 - **How to close:** T-BENCH B2 packets.
 - **Done when:** Grid report [M].
-- **Status:** open
+- **Status:** partial — Availability/blockers/commands documented [M+S]: llama.cpp GGUF exists for instruct (~17.6 GB NVFP4), Base requires conversion; MLX PR unmerged; transformers CPU reference exists; no Base weights downloaded/benchmarked -> tok/s/TTFT grid still open. See probes/results/PERF-01.md.
 
 ### GAP-PERF-02 (P1)
 - **Question:** Sustained vs burst performance on battery and AC, display on/off.
@@ -551,7 +553,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Unknown.
 - **How to close:** P-THERM.
 - **Done when:** Curves [M].
-- **Status:** open
+- **Status:** partial — Recon [M]: AC attached, battery 80% not charging, display asleep, sleep prevented. Clean AC sustained GPU MMA 30 s: 15.56 TFLOPS stable (no throttling). Battery/unplugged and display-on 10-min runs not run. See probes/results/CO.md and PERF-02.md.
 
 ### GAP-PERF-03 (P0)
 - **Question:** Is the byte model right? Dense bf16 2.72 GB + experts 1.84 GB + unembed 0.92 GB per token.
@@ -559,7 +561,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** From tensor headers by an agent [M-derived], not re-derived by me.
 - **How to close:** Recompute from the safetensors header in ix-weights.
 - **Done when:** Byte table regenerated [M].
-- **Status:** open
+- **Status:** closed — Recomputed from safetensors header [M]: dense 2,730,577,920 B (2.7306 GB; spec 2.72 low by 0.39%), experts 1,839,368,982 B (1.8394 GB; 1,576,602,390 NVFP4 + 262,766,592 MXFP8), unembed full 926,318,592 B (0.9263 GB; real-vocab 921,867,264 B), total core 5,496,265,494 B (5.4963 GB / 5.119 GiB). spec/01 updated. See probes/results/PERF-03.md.
 
 ## K. Data, evals, licences
 
@@ -569,7 +571,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Plan mentions FineWeb; not chosen.
 - **How to close:** Pick, pin by hash, licence check.
 - **Done when:** Dataset card.
-- **Status:** open
+- **Status:** closed — Pinned dataset card [S]: FineWeb sample/10BT shard 000_00000.parquet sha256 6b552ea4... at rev 9bb295dd... (ODC-By 1.0), optional second shard; WikiText-103-raw validation sha256 204929b7... (CC-BY-SA-3.0/GFDL); deterministic 400-doc / 1M-token protocol. Local bytes not downloaded/re-hashed. See probes/results/DAT.md.
 
 ### GAP-DAT-02 (P1)
 - **Question:** Capability evals suitable for a Base model (few-shot) to gate FAST modes.
@@ -577,7 +579,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Not chosen.
 - **How to close:** Select few-shot suites; run on baseline.
 - **Done when:** Eval list + baseline numbers [M].
-- **Status:** open
+- **Status:** partial — Eval selection/licences/harness verified [S]: HellaSwag, ARC-Easy, ARC-Challenge, PIQA (licence unknown), LAMBADA-OpenAI, GSM8K 5-shot, held-out FineWeb-Edu PPL, code PPL; optional WinoGrande, OpenBookQA, CommonsenseQA, MMLU; paired C-vs-FAST <=1pt gate. Baseline numbers pending. See probes/results/DAT-02.md.
 
 ### GAP-DAT-03 (P2)
 - **Question:** Licences: model (Apache-2.0 [S]), SGLang vendored code (Apache-2.0), any Lean libraries, datasets.
@@ -585,7 +587,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Partly known.
 - **How to close:** Check each.
 - **Done when:** Licence table.
-- **Status:** open
+- **Status:** closed — Licence table [S]: model Apache-2.0, vendored SGLang Apache-2.0, FloatLib/TorchLean MIT, TensorLean Apache-2.0, VeriTile MIT, Anneal BSD-2/Apache-2/MIT, mbx/Verus MIT, Kani/Aeneas/Charon Apache-2.0, Creusot LGPL-2.1, objc2-metal Zlib/Apache-2/MIT, lm-eval MIT; datasets table; flagged PIQA unknown, HellaSwag upstream blocked, repo has no root LICENSE. See probes/results/DAT.md.
 
 ## L. Secondary sources
 
@@ -595,7 +597,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Aggregator numbers [search-summary].
 - **How to close:** Read model card tables directly.
 - **Done when:** Cited table.
-- **Status:** open
+- **Status:** closed — Canonical version-keyed table fetched from model card/AA/MindStudio/llm-stats [S]; conflicts are version/time/definition drift (AA index 20.1/20 vs 19; 5.4B active/token vs 3.4B single-pass; context 1M vs 262k; speed 98/102/280 tok/s; cost/time; cached input). See probes/results/SRC-01.md.
 
 ### GAP-SRC-02 (P2)
 - **Question:** FlashAttention-4, FP4 attention, looped-KV papers, spec-decode studies: read only via summaries.
@@ -603,7 +605,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Search-summary.
 - **How to close:** Read each primary paper relevant to a packet before that packet starts.
 - **Done when:** Notes per paper linked from the packet.
-- **Status:** open
+- **Status:** partial — Notes per primary paper with links [S]: FA4 arXiv 2603.05451; FP4 attention 2609.04105/2603.00040/2609.33135/2505.11594/2611.03344; looped-KV 2607.15456/2610.02383/2510.24824/2611.04137/2611.39694/2610.07940/2605.07721/2610.33360; spec decode 2211.17192/2302.01318/2411.04975/2601.11580/2607.17283/2610.34440/2610.38981/2602.06036 + Lossless Illusion. Deeper per-packet reads remain. See probes/results/SRC-02.md.
 
 ## M. My own review
 
@@ -613,7 +615,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Structure + key sections read.
 - **How to close:** Full read; move verified claims into spec/, mark the rest.
 - **Done when:** Every spec/ claim traceable to a verified source.
-- **Status:** open
+- **Status:** partial — Full read (1,077 lines / 99,470 B) + traceability audit done [M+S]; 12 concrete spec corrections listed (refsrc/inkling2.py corrupted concat; refmath errata not folded; cross-refs; spec/04 over-claims; spec/01 F32 queries; spec/06 Goodfire variant; PLAN_FINAL F32 size/GF settings). Corrections not all applied; see probes/results/REV-01.md.
 
 ## N. Build infrastructure
 
@@ -623,7 +625,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** README read only.
 - **How to close:** Install; build a 3-crate skeleton in 3 worktrees.
 - **Done when:** Cache hit report [M].
-- **Status:** open
+- **Status:** closed — mbx 2.5.1 arm64 release works [M]: 3-crate workspace across 3 worktrees -> 4/4 cache hits in worktrees 2 and 3, 0 misses; APFS cloning supported; doctor showed 45 GiB default budget + temp-volume atime warning. Not on PATH yet. See probes/results/INF.md.
 
 ### GAP-INF-02 (P1)
 - **Question:** Disk budget: weights 19.5 GB + repack + captures + Lean/Mathlib + per-worktree targets vs 325 GB free.
@@ -631,7 +633,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** 325 GB free [M].
 - **How to close:** Estimate per component; set quotas.
 - **Done when:** Budget table.
-- **Status:** open
+- **Status:** closed — Budget table [M+S+E]: free disk 322 GiB at start / 300 GiB after 16 GiB scratch; Lean toolchain 3.3 GiB + Mathlib packages 7.6 GiB + FloatLib build 2.4 GiB; steady-state model/packs/captures/FineWeb ~72 GB; activation buffers 50-150 GB largest risk; recommended quotas in probes/results/INF.md.
 
 ### GAP-INF-03 (P1)
 - **Question:** How many agents can run at once on this Mac without starving GPU/memory leases?
@@ -639,7 +641,7 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Workflow cap is 14 agents; machine limits unknown.
 - **How to close:** Trial with 4, 8, 14 builders on wave-1 packets.
 - **Done when:** Recommended swarm size [M].
-- **Status:** open
+- **Status:** open — not measured (swarm size trial pending).
 
 ## O. Community sources: issues, PRs, discussions (NOT read)
 
@@ -672,7 +674,7 @@ I had not looked at any GitHub issue, PR or Hugging Face discussion before this 
 - **Known now:** issue titles only.
 - **How to close:** read transformers source + those issues; try a CPU load.
 - **Done when:** yes/no + version + load result [M].
-- **Status:** open
+- **Status:** partial — transformers 5.27.1 ships built-in `inkling2_loop`; synthetic tiny CPU forward succeeded (3.08M params, finite logits) [M]; full Base load not run. See probes/results/MOD-07-08.md.
 
 ### GAP-COM-03 (P0)
 - **Question:** What have others already achieved on Macs?
@@ -696,7 +698,7 @@ I had not looked at any GitHub issue, PR or Hugging Face discussion before this 
 - **Known now:** titles only.
 - **How to close:** read; reproduce on this Mac during GAP-VER-01.
 - **Done when:** list of blockers for our use.
-- **Status:** open
+- **Status:** partial — #988 confirmed: anneal-rustc-capture missing on arm64 macOS; setup requires x86-64 Linux glibc; only linux-x86_64 release asset [M]. Other defects (#1120/#987/#986) not reproduced. See probes/results/VER.md.
 
 ### GAP-COM-06 (P1)
 - **Question:** Other sources never checked at all: Thinking Machines blog / tech report / model card in full, Tinker docs and cookbook, HF Spaces using the model (e.g. Synkling-2-Mini-Report, Post-Training-Inkling-on-Cyber-Data), arXiv papers on Inkling, Reddit / Hacker News / X threads, Goodfire GitHub/HF orgs, mlx-lm PR #2086 discussion, unsloth #20 "1.9× faster inference".

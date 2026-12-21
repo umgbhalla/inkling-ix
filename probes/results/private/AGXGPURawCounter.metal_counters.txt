@@ -1,0 +1,13 @@
+device: Apple M4 Max
+registryID: 4294968426
+supportsFamily(.apple7): true apple8: true apple9: true
+supportsCounterSampling(.atStageBoundary): true
+supportsCounterSampling(.atDrawBoundary): false
+supportsCounterSampling(.atDispatchBoundary): false
+supportsCounterSampling(.atTileDispatchBoundary): false
+supportsCounterSampling(.atBlitBoundary): false
+counterSets count: 1
+set: timestamp
+  counter: GPUTimestamp | A timestamp in nanoseconds on the GPU.
+sampleBuffer(timestamp): OK size=4
+constants: timestamp=MTLCommonCounterSet(_rawValue: timestamp) stageUtilization=MTLCommonCounterSet(_rawValue: stageutilization) statistic=MTLCommonCounterSet(_rawValue: statistic)

@@ -181,6 +181,14 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   gate, >64 MB buffers to escape SLC; head screen = screen → global lo reducer → candidate gather/full
   row dot same order → cap/softcap with NaN/Inf and inclusive-tie fallback.
 
+## Block-code GEMV probe (`METAL-PERF2-BLOCKCODE.md`) [M]
+- Lossless block-code decode verified bit-exact on all 65,536 bf16 patterns + six GEMV shapes
+  (bitMism=0, maxAbsDiff=0) using confirmed blockpack layout.
+- But straightforward decode GEMV is **2.26–3.65× slower** than raw bf16 GEMV (71–101 GB/s
+  effective code bandwidth vs raw 251–414 GB/s; 27.3% fewer bytes): ALU/instruction-bound.
+  **Fails keep gate** (≤0.85×) and hits kill gate (≥1.00×) → do not adopt this codec for GPU
+  decode as-is; bytes are not the only bottleneck.
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

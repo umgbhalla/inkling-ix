@@ -20,3 +20,18 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   signed low-nibble test returned 16.0 (8×-1+24×+1) → low-nibble-first signed int4 confirmed.
 - **Verification:** no kernel panic/GPU reset; ixprobe clean/metadata stored under
   `probes/results/clean/METAL-perf2-*`.
+
+## Deep dives (all in `probes/results/`)
+- `METAL-PERF2-STATIC.md`: cooperative-tensor rules/reductions/chaining compile recipes; int4b host
+  tensor rules; function constants/static extents AIR effects; local G16 ISA disassembly unavailable
+  with stock tools.
+- `METAL-PERF2-CODEGEN.md`: compile-only G16 ISA via pipeline JSON + `metal-tt -arch applegpu_g16s` +
+  `xLPMG/agx-disassembler`; offline MPP lowering unavailable; few-row 8×8 simdgroup MMA is the proven
+  M4 batched-decode lever (llama.cpp #29869); avoid MPP fusion at M=1/attention.
+- `METAL-PERF2-MEMORY.md`: bytesNoCopy wires the whole wrapped range on first GPU use; cold mmap
+  slow (~2 GB/s); residency idle-unwire ~1–2 s needs heartbeat/sharding; never wrap same pages in two
+  MTLBuffers; no public buffer cache hints; preallocate/in-place KV; power/clock 1.45–3.8× swing.
+- `METAL-PERF2-WEB.md`: broad primary-source/third-party survey (MPP, int4b, fences/visibility,
+  aliasing, bf16 cast bugs, static extents, disassembly, MTL4).
+- `PERF2-IXLEAN-KERNELS.md`: block-code layout coordination + GEMV probe plan; head-screen bound/FP
+  hazards; ix-lean real activations now favor 5-bit head screen (median 2 rows on 26 positions).

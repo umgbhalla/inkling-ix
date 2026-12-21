@@ -191,12 +191,12 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
 ## 5-bit head screen GPU probe (`METAL-PERF2-HEADSCREEN.md`) [M]
 - Real weights + 151 real positions (`chat.npz`, y float32, median ||y||=182.7): candidate counts
   median 14 / p90 113 / max 2708, 0 over cap; **winner kept 151/151, gather bit-exact 151/151,
-  top1 agree 151/151**.
-- Packed 5-bit decode (317 MB table) only 164 GB/s, slower than raw baseline (0.94x) → reject.
-- Unpacked-byte 5-bit codes (490 MB table vs 922 MB raw): screen8 kernel 1.13 ms vs baseline
-  1.83 ms (1.61x); single-command-buffer screen8→reduce→indirect-gather **1271 vs 1828 µs =
-  1.44x** speedup (meets ≥1.15x gate). Reduce ~102 µs is next optimization target. Formal
-  certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
+  top1 agree 151/151** for all variants.
+- Naive packed 5-bit decode 164 GB/s (0.94x, reject); unpacked-byte 490 MB screen 1.12 ms (1.61x).
+- **Fast packed 5f** (4 lanes/block, 8 codes/lane from 5 bytes): 659 µs vs baseline 1804 µs =
+  **2.74x screen-only** at 481 GB/s reading only 317 MB. Parallel two-stage reduce cut 105→40 µs;
+  batched screen5f→reduce→indirect-gather pipeline **704 vs 1788 µs = 2.54x** (meets ≥1.15x gate).
+  Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.

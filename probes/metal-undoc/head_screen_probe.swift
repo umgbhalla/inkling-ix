@@ -13,7 +13,10 @@ func pipe(_ name: String) -> MTLComputePipelineState {
 }
 let pScreen = pipe("head_screen")
 let pScreen8 = pipe("head_screen8")
+let pScreen5f = pipe("head_screen5f")
 let pReduce = pipe("head_reduce")
+let pMaxPart = pipe("head_max_partial")
+let pCompact = pipe("head_compact")
 let pBase = pipe("head_baseline")
 let pGather = pipe("head_gather")
 let q = dev.makeCommandQueue()!
@@ -45,6 +48,7 @@ let logitsb = dev.makeBuffer(length: rows * 4, options: .storageModeShared)!
 let idsb = dev.makeBuffer(length: cap * 4, options: .storageModeShared)!
 let countb = dev.makeBuffer(length: 12, options: .storageModeShared)!
 let loOutb = dev.makeBuffer(length: 4, options: .storageModeShared)!
+let partialb = dev.makeBuffer(length: 128 * 4, options: .storageModeShared)!
 let candLogitsb = dev.makeBuffer(length: cap * 4, options: .storageModeShared)!
 
 // Load raw unembed BF16 rows from safetensors.
@@ -116,7 +120,22 @@ func encScreen8(_ e: MTLComputeCommandEncoder, _ t: Int) {
   e.dispatchThreadgroups(MTLSize(width: rows, height: 1, depth: 1),
                          threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
 }
-func encReduce(_ e: MTLComputeCommandEncoder) {
+func encScreen5f(_ e: MTLComputeCommandEncoder, _ t: Int) {
+  e.setComputePipelineState(pScreen5f)
+  e.setBuffer(codesb, offset: 0, index: 0)
+  e.setBuffer(scalesb, offset: 0, index: 1)
+  e.setBuffer(errb, offset: 0, index: 2)
+  e.setBuffer(hb, offset: t * D * 4, index: 3)
+  e.setBuffer(lowb, offset: 0, index: 4)
+  e.setBuffer(highb, offset: 0, index: 5)
+  var rr = UInt32(rows), nbb = UInt32(nb), hn = hnorm[t]
+  e.setBytes(&rr, length: 4, index: 6)
+  e.setBytes(&nbb, length: 4, index: 7)
+  e.setBytes(&hn, length: 4, index: 8)
+  e.dispatchThreadgroups(MTLSize(width: rows, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+}
+func encReduceOld(_ e: MTLComputeCommandEncoder) {
   e.setComputePipelineState(pReduce)
   e.setBuffer(lowb, offset: 0, index: 0)
   e.setBuffer(highb, offset: 0, index: 1)
@@ -128,6 +147,30 @@ func encReduce(_ e: MTLComputeCommandEncoder) {
   e.setBytes(&cc, length: 4, index: 6)
   e.dispatchThreadgroups(MTLSize(width: 1, height: 1, depth: 1),
                          threadsPerThreadgroup: MTLSize(width: 1024, height: 1, depth: 1))
+}
+func encReduce(_ e: MTLComputeCommandEncoder) {
+  let ng = 128, nt = 256
+  e.setComputePipelineState(pMaxPart)
+  e.setBuffer(lowb, offset: 0, index: 0)
+  e.setBuffer(partialb, offset: 0, index: 1)
+  e.setBuffer(countb, offset: 0, index: 2)
+  var rr = UInt32(rows)
+  e.setBytes(&rr, length: 4, index: 3)
+  e.dispatchThreadgroups(MTLSize(width: ng, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: nt, height: 1, depth: 1))
+  e.memoryBarrier(scope: .buffers)
+  e.setComputePipelineState(pCompact)
+  e.setBuffer(highb, offset: 0, index: 0)
+  e.setBuffer(partialb, offset: 0, index: 1)
+  e.setBuffer(idsb, offset: 0, index: 2)
+  e.setBuffer(countb, offset: 0, index: 3)
+  e.setBuffer(loOutb, offset: 0, index: 4)
+  var rr2 = UInt32(rows), cc = UInt32(cap), ngg = UInt32(ng)
+  e.setBytes(&rr2, length: 4, index: 5)
+  e.setBytes(&cc, length: 4, index: 6)
+  e.setBytes(&ngg, length: 4, index: 7)
+  e.dispatchThreadgroups(MTLSize(width: ng, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: nt, height: 1, depth: 1))
 }
 func encBase(_ e: MTLComputeCommandEncoder, _ t: Int) {
   e.setComputePipelineState(pBase)
@@ -300,6 +343,60 @@ print(String(format: "GPU_PER_POS8 screen_us=%.1f reduce_us=%.1f baseline_us=%.1
               tGather8 / Double(T) * 1e6, (tScreen8 + tReduce8 + tGather8) / Double(T) * 1e6,
               tBase8 / max(tScreen8 + tReduce8 + tGather8, 1e-9)))
 
+// Variant 3: fast packed 5-bit screen (4 lanes/block, 8 codes/lane).
+var countsF: [Int] = []
+var keptF = 0, bitExactF = 0, topOkF = 0, fallbackF = 0, candTotalF = 0
+for t in 0..<T {
+  countp[0] = 0
+  do {
+    let cmd = q.makeCommandBuffer()!
+    let e = cmd.makeComputeCommandEncoder()!
+    encScreen5f(e, t); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+  }
+  do {
+    let cmd = q.makeCommandBuffer()!
+    let e = cmd.makeComputeCommandEncoder()!
+    encReduce(e); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+  }
+  let n = Int(countp[0])
+  countsF.append(n)
+  if n > cap { fallbackF += 1 }
+  let ng = min(n, cap)
+  do {
+    let cmd = q.makeCommandBuffer()!
+    let e = cmd.makeComputeCommandEncoder()!
+    encBase(e, t); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+  }
+  var win = 0
+  var best = -Float.infinity
+  for i in 0..<rows {
+    let v = logitsp[i]
+    if v > best { best = v; win = i }
+  }
+  if ng > 0 {
+    let cmd = q.makeCommandBuffer()!
+    let e = cmd.makeComputeCommandEncoder()!
+    encGather(e, t, ng); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+  }
+  var found = false
+  var bad = 0
+  var bestCand = -Float.infinity
+  var bestCandId = -1
+  for j in 0..<ng {
+    let id = Int(idsp[j])
+    if id == win { found = true }
+    if candp[j].bitPattern != logitsp[id].bitPattern { bad += 1 }
+    if j == 0 || candp[j] > bestCand { bestCand = candp[j]; bestCandId = id }
+  }
+  if found { keptF += 1 }
+  if bad == 0 { bitExactF += 1 }
+  if bestCandId == win { topOkF += 1 }
+  candTotalF += n
+}
+let scF = countsF.sorted()
+func pctF(_ p: Double) -> Int { scF[min(scF.count - 1, Int(Double(scF.count - 1) * p))] }
+print("CANDIDATES5F median=\(pctF(0.5)) p90=\(pctF(0.9)) max=\(scF.last!) mean=\(Double(candTotalF) / Double(T)) fallback_over_cap=\(fallbackF) kept_winner=\(keptF)/\(T) gather_bit_exact=\(bitExactF)/\(T) top1_agree=\(topOkF)/\(T)")
+
 // Single-command-buffer pipeline variant8 (screen -> reduce -> gather with fixed launch grid).
 do {
   let launch = 0
@@ -356,29 +453,29 @@ do {
 // Kernel-only batched interleaved A/B timing (t=0).
 do {
   let reps = 8
-  var tb: [Double] = [], ts: [Double] = [], ts8: [Double] = []
+  var tb: [Double] = [], ts: [Double] = [], ts8: [Double] = [], tsf: [Double] = []
   func batch(_ which: Int) -> Double {
     let cmd = q.makeCommandBuffer()!
     let e = cmd.makeComputeCommandEncoder()!
     for _ in 0..<reps {
-      if which == 0 { encBase(e, 0) } else if which == 1 { encScreen(e, 0) } else { encScreen8(e, 0) }
+      if which == 0 { encBase(e, 0) } else if which == 1 { encScreen(e, 0) } else if which == 2 { encScreen8(e, 0) } else { encScreen5f(e, 0) }
     }
     e.endEncoding()
     let t0 = CFAbsoluteTimeGetCurrent()
     cmd.commit(); cmd.waitUntilCompleted()
     return (CFAbsoluteTimeGetCurrent() - t0) / Double(reps)
   }
-  _ = batch(0); _ = batch(1); _ = batch(2)
+  _ = batch(0); _ = batch(1); _ = batch(2); _ = batch(3)
   for _ in 0..<5 {
-    tb.append(batch(0)); ts.append(batch(1)); ts8.append(batch(2))
-    ts8.append(batch(2)); ts.append(batch(1)); tb.append(batch(0))
+    tb.append(batch(0)); ts.append(batch(1)); ts8.append(batch(2)); tsf.append(batch(3))
+    tsf.append(batch(3)); ts8.append(batch(2)); ts.append(batch(1)); tb.append(batch(0))
   }
-  let mb = tb.sorted()[tb.count / 2], ms = ts.sorted()[ts.count / 2], ms8 = ts8.sorted()[ts8.count / 2]
+  let mb = tb.sorted()[tb.count / 2], ms = ts.sorted()[ts.count / 2], ms8 = ts8.sorted()[ts8.count / 2], msf = tsf.sorted()[tsf.count / 2]
   let rawGB = Double(rows) * Double(D) * 2 / 1e9
   let tabGB = Double(rows) * Double(nb * 20 + nb * 2) / 1e9
   let tab8GB = Double(rows) * Double(D + nb * 2) / 1e9
-  print(String(format: "KERNEL_AB baseline_us=%.1f (%.0f GB/s) screen5_us=%.1f (%.0f GB/s) screen8_us=%.1f (%.0f GB/s) base/screen5=%.2fx base/screen8=%.2fx",
-               mb * 1e6, rawGB / mb, ms * 1e6, tabGB / ms, ms8 * 1e6, tab8GB / ms8, mb / ms, mb / ms8))
+  print(String(format: "KERNEL_AB baseline_us=%.1f (%.0f GB/s) screen5_us=%.1f (%.0f GB/s) screen8_us=%.1f (%.0f GB/s) screen5f_us=%.1f (%.0f GB/s) base/s5=%.2fx base/s8=%.2fx base/s5f=%.2fx",
+               mb * 1e6, rawGB / mb, ms * 1e6, tabGB / ms, ms8 * 1e6, tab8GB / ms8, msf * 1e6, tabGB / msf, mb / ms, mb / ms8, mb / msf))
   // batched reduce and gather
   func batchReduce() -> Double {
     let r = 20
@@ -432,6 +529,32 @@ do {
   let mpb = bp.sorted()[bp.count / 2], mbb = bb.sorted()[bb.count / 2]
   print(String(format: "BATCH_PIPE8 vs BASE pipeline_us=%.0f baseline_us=%.0f speedup=%.2fx (count0=%d expected=%d)",
                mpb * 1e6, mbb * 1e6, mbb / mpb, Int(countp[0]), counts8[0]))
+  // Batched fast-packed pipeline (screen5f -> reduce -> indirect gather) vs baseline.
+  var bpf: [Double] = []
+  func batchPipe5f() -> Double {
+    let reps = 10
+    let cmd = q.makeCommandBuffer()!
+    for _ in 0..<reps {
+      let e1 = cmd.makeComputeCommandEncoder()!
+      encScreen5f(e1, 0); e1.endEncoding()
+      let e2 = cmd.makeComputeCommandEncoder()!
+      encReduce(e2); e2.endEncoding()
+      let e3 = cmd.makeComputeCommandEncoder()!
+      encGatherIndirect(e3, 0); e3.endEncoding()
+    }
+    let t0 = CFAbsoluteTimeGetCurrent()
+    cmd.commit(); cmd.waitUntilCompleted()
+    return (CFAbsoluteTimeGetCurrent() - t0) / Double(reps)
+  }
+  _ = batchPipe5f()
+  for _ in 0..<5 {
+    bpf.append(batchPipe5f()); bb.append(batchBase())
+    bb.append(batchBase()); bpf.append(batchPipe5f())
+  }
+  let mpf = bpf.sorted()[bpf.count / 2]
+  let mbb2 = bb.sorted()[bb.count / 2]
+  print(String(format: "BATCH_PIPE5F vs BASE pipeline_us=%.0f baseline_us=%.0f speedup=%.2fx (count0=%d expected=%d)",
+               mpf * 1e6, mbb2 * 1e6, mbb2 / mpf, Int(countp[0]), countsF[0]))
   // diagnostics: single screen8 commands vs batched
   var singleG: [Double] = [], singleW: [Double] = []
   for t in 0..<min(T, 32) {

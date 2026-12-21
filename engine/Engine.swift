@@ -3,7 +3,15 @@ import Foundation
 import Metal
 
 let H = 2304, VOCAB = 200058
+let HEAD_CAP = 16384
 let GLOBAL: Set<Int> = [5, 11, 17, 23]
+
+private struct HeadScreenArgs { var rows: UInt32; var nb: UInt32 }
+private struct HeadReduceArgs { var rows: UInt32 }
+private struct HeadCompactArgs { var rows: UInt32; var cap: UInt32; var ng: UInt32 }
+private struct HeadGatherArgs { var cols: UInt32 }
+private struct HeadFallbackArgs { var cols: UInt32; var cap: UInt32 }
+private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }
 
 /// Named f32 regions of one scratch buffer.
 struct Arena {
@@ -24,6 +32,8 @@ final class Engine {
     private var pipes: [String: MTLComputePipelineState] = [:]
     private var arena = Arena()
     let scratch, keys, values, history, tables, token, generated: MTLBuffer
+    let headCodes, headScales, headErr: MTLBuffer
+    let headLow, headHigh, headPartial, headIds, headCand, headLogits, headHnorm, headCtrl, headFargs: MTLBuffer
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
@@ -70,6 +80,34 @@ final class Engine {
             let mag = e == 0 ? m * 0x1p-9 : (8 + m) * Float(sign: .plus, exponent: e - 10, significand: 1)
             fp8[b] = b & 128 != 0 ? -mag : mag
         }
+        // Certified 5-bit head table built by engine/build_head.py into build/head_table.
+        let tableDir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("head_table")
+        let metaData = try! Data(contentsOf: tableDir.appendingPathComponent("meta.json"))
+        let headMeta = try! JSONSerialization.jsonObject(with: metaData) as! [String: Any]
+        precondition((headMeta["rows"] as! Int) == VOCAB && (headMeta["D"] as! Int) == H && (headMeta["nb"] as! Int) == 72,
+                     "head table mismatch; run engine/build_head.py MODEL")
+        func table(_ name: String) -> MTLBuffer {
+            let d = try! Data(contentsOf: tableDir.appendingPathComponent(name))
+            let b = gpu.makeBuffer(length: d.count, options: .storageModeShared)!
+            d.withUnsafeBytes { memcpy(b.contents(), $0.baseAddress!, d.count) }
+            return b
+        }
+        headCodes = table("codes.bin")
+        headScales = table("scales.bin")
+        headErr = table("rowerr.bin")
+        headLow = make(VOCAB * 4)
+        headHigh = make(VOCAB * 4)
+        headPartial = make(128 * 4)
+        headIds = make(HEAD_CAP * 4)
+        headCand = make(HEAD_CAP * 4)
+        headLogits = make(VOCAB * 4)
+        headHnorm = make(4)
+        headCtrl = make(20)
+        headFargs = make(12)
+        let headCtrlP = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5)
+        headCtrlP[1] = 1; headCtrlP[2] = 1
+        let headFargsP = headFargs.contents().bindMemory(to: UInt32.self, capacity: 3)
+        headFargsP[1] = 1; headFargsP[2] = 1
     }
 
     /// A scratch region, moved on by some floats.
@@ -96,6 +134,11 @@ final class Engine {
         bind(kernel, buffers, args)
         enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
                             threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+    }
+    private func indirect<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ grid: Ref, by threads: Int) {
+        bind(kernel, buffers, args)
+        enc.dispatchThreadgroups(indirectBuffer: grid.0, indirectBufferOffset: grid.1,
+                                 threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
     private let none: UInt32? = nil
     /// Later dispatches wait for earlier ones.
@@ -287,17 +330,34 @@ final class Engine {
         }
         for l in 18..<24 { run(l, next: 4, bank: nil) }
 
-        if head {  // (O1, O2)
+        if head {  // (O1, O2) certified 5-bit screen + guarded full-head fallback
             attnRes(blocks + [partial], weight("attn_res.output_query"), 1, at("u"))
             then()
             norm(at("u"), "norm.weight", at("y"))
             then()
-            gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
+            groups("head_hnorm", [at("y"), (headHnorm, 0), (headCtrl, 0)], none, 1, by: 256)
             then()
-            let parts = (VOCAB + 1023) / 1024
-            groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), parts, by: 32)
+            groups("head_screen5f", [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
+                                     (headHnorm, 0), (headLow, 0), (headHigh, 0)],
+                   HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
             then()
-            each("argmax_final", [at("best"), (token, 0), (generated, 0)], SIMD2<UInt32>(UInt32(parts), p32(pos)), 1)
+            groups("head_reduce_max", [(headLow, 0), (headPartial, 0), (headCtrl, 0), (headFargs, 0)],
+                   HeadReduceArgs(rows: UInt32(VOCAB)), 128, by: 256)
+            then()
+            groups("head_compact", [(headHigh, 0), (headPartial, 0), (headIds, 0), (headCtrl, 0),
+                                    (headLow, 0), (headFargs, 0)],
+                   HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256)
+            then()
+            indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), (headCtrl, 0),
+                                     (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), (headCtrl, 0), by: 32)
+            then()
+            indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0),
+                                            (headCtrl, 0)],
+                     HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
+            then()
+            groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), (headCtrl, 0),
+                                 (token, 0), (generated, pos * 4)],
+                   HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
         }
         enc.endEncoding()
         return cb

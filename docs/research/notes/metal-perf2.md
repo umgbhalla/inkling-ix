@@ -50,3 +50,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   GPU-only outward hnorm, fast-packed 5f screen, parallel reduce/compact, 32-lane engine-order
   gather, indirect guarded fallback, pick; single concurrent encoder+barriers 471/471 normal and
   corrupted-table fallback 471/471 vs CPU reference; waiting on ix-lean to wire Engine.swift.
+- `ENGINE-HEADSCREEN.md`: wired certified 5-bit head into `engine/Engine.swift` (+ `engine/build_head.py`);
+  128/128 greedy IDs identical to `72e32f1`, decode 32.3 → 33.5–33.6 tok/s (30.88 → 29.78 ms GPU/token),
+  check.py/loss.py clean.

@@ -106,8 +106,11 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
   wall 1272-1358 µs/token) and **corrupted-table `rowerr[0]=NaN` match 471/471 with fallback 471/471**
   (GPU 2716 µs). Clean ixprobe run `METAL-perf2-headscreen-engine` (clean=1, wall 2.93 s).
 - `Engine.swift` binding recipe written in `probes/metal-undoc/head_screen_engine_binding.md`
-  (table buffers, ctrl/fargs layout, 7 dispatch calls) and sent to ix-lean; no engine Swift files
-  edited. Engine head still raw until ix-lean wires this after engine/ref token match.
+  (table buffers, ctrl/fargs layout, 7 dispatch calls). **Wired into `engine/Engine.swift` in
+  branch `pk/E-HEADSCREEN`** with `engine/build_head.py` table builder: clean ixprobe decode
+  128 tokens gives **33.5–33.6 tok/s (29.77–29.78 ms GPU)** vs raw baseline **32.3 tok/s
+  (30.88 ms GPU)** = **+3.8–4.0%**, with **128/128 greedy IDs identical** to `72e32f1`, and
+  `engine/check.py`/`loss.py` clean (loss 1.1181 vs ref 1.1144). See `ENGINE-HEADSCREEN.md`.
 
 ## NaN/Inf-to-full-head fallback + softcap/temperature/Gumbel validation [M]
 - Reducer (`head_max_partial` resets `count=0, fallback=0`; `head_compact` sets `fallback=1` on

@@ -2,8 +2,8 @@
 id:         P-PROBE-OVERLAP
 track:      T-HW
 module:     probes/harness
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Flag concurrent engines outside the benchmark process tree
 ladder:     Measurement infrastructure only. No numerical change.

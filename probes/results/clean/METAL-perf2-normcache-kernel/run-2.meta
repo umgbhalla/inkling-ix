@@ -1,0 +1,7 @@
+probe=METAL-perf2-normcache-kernel run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn11 && echo ==== rms; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/rms_norm_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attnv/stream_base.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attnv/stream_rmscache.metallib; echo ==== pair; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/pair_norm_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attnv/stream_base.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attnv/stream_paircache.metallib
+wall_s=0.189
+pre_load=3.60 pre_gpu=0 post_load=3.60 post_gpu=0 max_other_cpu=10.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259554156 after=259553108
+leases=gpu

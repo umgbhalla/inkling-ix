@@ -12,15 +12,25 @@ kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w
                      device float *y [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
                      uint sg [[simdgroup_index_in_threadgroup]]) {
     threadgroup float part[8];
+    float xv[9];
     float s = 0;
-    for (uint c = tid; c < H; c += 256) s += x[c] * x[c];
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 9; k++) {
+        float v = x[tid + k * 256];
+        xv[k] = v;
+        s += v * v;
+    }
     s = simd_sum(s);
     if (simd_is_first()) part[sg] = s;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     s = 0;
     for (uint i = 0; i < 8; i++) s += part[i];
     float r = 1.0f / sqrt(s / H + EPS);
-    for (uint c = tid; c < H; c += 256) y[c] = bf(x[c] * r * widen(w[c]));
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 9; k++) {
+        uint c = tid + k * 256;
+        y[c] = bf(xv[k] * r * widen(w[c]));
+    }
 }
 
 // (A1-A6) Softmax over stored blocks, 1..3 queries at once (lanes of a float3). 768 threads, 3 values each.
@@ -139,17 +149,26 @@ kernel void pair_norm(device const float *d [[buffer(0)]], device const float *m
                       device float *n [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
                       uint sg [[simdgroup_index_in_threadgroup]]) {
     threadgroup float2 part[8];
+    float dv[9], mv[9];
     float2 s = 0;
-    for (uint c = tid; c < H; c += 256) s += float2(d[c] * d[c], m[c] * m[c]);
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 9; k++) {
+        uint c = tid + k * 256;
+        float a = d[c], b = m[c];
+        dv[k] = a; mv[k] = b;
+        s += float2(a * a, b * b);
+    }
     s = simd_sum(s);
     if (simd_is_first()) part[sg] = s;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     s = 0;
     for (uint i = 0; i < 8; i++) s += part[i];
     float2 r = 1.0f / sqrt(s / H + EPS);
-    for (uint c = tid; c < H; c += 256) {
-        n[c] = bf(d[c] * r.x);
-        n[H + c] = bf(m[c] * r.y);
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 9; k++) {
+        uint c = tid + k * 256;
+        n[c] = bf(dv[k] * r.x);
+        n[H + c] = bf(mv[k] * r.y);
     }
 }
 

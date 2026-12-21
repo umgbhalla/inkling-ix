@@ -211,14 +211,17 @@ kernel void attention_all(
     if (tid <= activeDist) {
         float r[16];
         float rs = 0;
+        #pragma clang loop unroll(full)
         for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs += r[d] * r[d]; }
         float rgain = clip_gain(rs, REL_LIMIT);
+        #pragma clang loop unroll(full)
         for (uint d = 0; d < 16; d++) {
             r[d] = bf(r[d] * rgain);
             if (a.tau > 0) r[d] = bf(r[d] * a.tau);
         }
         for (uint dist = tid; dist <= activeDist; dist += 256) {
             float b = 0;
+            #pragma clang loop unroll(full)
             for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
             biasS[dist] = bf(b);
         }
@@ -227,14 +230,22 @@ kernel void attention_all(
     float4 qv4 = float4(qcur[lane * 4], qcur[lane * 4 + 1], qcur[lane * 4 + 2], qcur[lane * 4 + 3]);
     // ---- phase 2: scores (same two-pass softmax order as before, shared score buffer) ----
     float top = -INFINITY;
-    for (uint j = a.first + sg; j <= a.pos; j += 8) {
-        float4 kf;
-        if (j == a.pos) kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
-        else kf = widen(*(device const ushort4 *)(K + (dyn ? j : j % RING) * 1024 + kvbase + lane * 4));
+    uint own = (a.pos - a.first) & 7u;
+    uint row = dyn ? a.first + sg : (a.first + sg) % RING;
+    for (uint j = a.first + sg; j < a.pos; j += 8) {
+        float4 kf = widen(*(device const ushort4 *)(K + row * 1024 + kvbase + lane * 4));
         float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
         uint dist = a.pos - j;
         if (dist < 1024) s += biasS[dist];
         if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
+        top = max(top, s);
+        row += 8;
+        if (!dyn && row >= RING) row -= RING;
+    }
+    if (a.pos >= a.first && sg == own) {
+        float4 kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
+        float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[0];
+        if (lane == 0) scoreOut[head * a.cap + (a.pos - a.first)] = s;
         top = max(top, s);
     }
     if (lane == 0) tops[sg] = top;
@@ -242,12 +253,19 @@ kernel void attention_all(
     for (uint i = 0; i < 8; i++) top = max(top, tops[i]);
     float z = 0;
     float4 acc = float4(0.f);
-    for (uint j = a.first + sg; j <= a.pos; j += 8) {
+    row = dyn ? a.first + sg : (a.first + sg) % RING;
+    for (uint j = a.first + sg; j < a.pos; j += 8) {
         float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
         z += e;
-        float4 vf;
-        if (j == a.pos) vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        else vf = widen(*(device const ushort4 *)(V + (dyn ? j : j % RING) * 1024 + kvbase + lane * 4));
+        float4 vf = widen(*(device const ushort4 *)(V + row * 1024 + kvbase + lane * 4));
+        acc += e * vf;
+        row += 8;
+        if (!dyn && row >= RING) row -= RING;
+    }
+    if (a.pos >= a.first && sg == own) {
+        float e = exp(scoreOut[head * a.cap + (a.pos - a.first)] - top);
+        z += e;
+        float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
         acc += e * vf;
     }
     if (lane == 0) zs[sg] = z;

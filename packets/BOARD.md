@@ -21,3 +21,6 @@
 | P-ATTN-PROBES | T-HW | ready | — | — |
 | S-PERFSEARCH | T-SEARCH | draft | C-PLAN, C-MACHINE, ix-bench | — |
 | S-SIM-CAL | T-SEARCH | draft | C-MACHINE | — |
+| L-CORE | T-LEAN | draft | — | — |
+| L-CODEGEN | T-LEAN | draft | L-CORE, C-OP | — |
+| L-E2E | T-LEAN | draft | all L-* | — |

@@ -50,6 +50,36 @@ kernel void gemm(device const bfloat *W [[buffer(0)]], device const float *x [[b
 template [[host_name("gemm_32")]] kernel void gemm<32>(device const bfloat *, device const float *, device float *, constant GemmArgs &, uint2);
 template [[host_name("gemm_8")]] kernel void gemm<8>(device const bfloat *, device const float *, device float *, constant GemmArgs &, uint2);
 
+// gemv for up to T tokens, one chain per lane like gemv, weights read once. For chunks too small to fill gemm.
+template <uint T>
+kernel void gemm_thin(device const ushort4 *W [[buffer(0)]], device const float *x [[buffer(1)]],
+                      device float *y [[buffer(2)]], constant GemmArgs &a [[buffer(3)]],
+                      uint group [[threadgroup_position_in_grid]], uint tid [[thread_index_in_simdgroup]]) {
+    uint lane = tid % 16, row = group * 2 + tid / 16;
+    device const ushort4 *w = W + ulong(row) * (a.cols / 4) + lane * 4;
+    device const float4 *in[T];
+    float sum[T];
+    UNROLL for (uint t = 0; t < T; t++) {
+        in[t] = (device const float4 *)(x + t * a.stride) + lane * 4;
+        sum[t] = 0;
+    }
+    for (uint b = 0; b < a.cols / 4; b += 64)
+        UNROLL for (uint i = 0; i < 4; i++) {
+            float4 v = widen(w[b + i]);
+            UNROLL for (uint t = 0; t < T; t++) sum[t] = chain(sum[t], in[t][b + i], v);
+        }
+    threadgroup float part[T][32];
+    UNROLL for (uint t = 0; t < T; t++) part[t][tid] = sum[t];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < min(T, a.tokens)) {
+        float s = 0;
+        for (uint i = 0; i < 16; i++) s += part[lane][tid - lane + i];
+        y[lane * a.stride + row] = a.round ? bf(s) : s;
+    }
+}
+template [[host_name("gemm_thin4")]] kernel void gemm_thin<4>(device const ushort4 *, device const float *, device float *, constant GemmArgs &, uint, uint);
+template [[host_name("gemm_thin8")]] kernel void gemm_thin<8>(device const ushort4 *, device const float *, device float *, constant GemmArgs &, uint, uint);
+
 // Greedy pick, two steps. Ties go to the lower id. The final softcap is monotone, so it is skipped.
 kernel void argmax_part(device const float *logits [[buffer(0)]], device float2 *part [[buffer(1)]],
                         constant uint &n [[buffer(2)]], uint g [[threadgroup_position_in_grid]],

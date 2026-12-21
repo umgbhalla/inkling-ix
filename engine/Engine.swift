@@ -56,7 +56,7 @@ struct Arena {
 
 final class Engine {
     typealias Ref = (MTLBuffer, Int)
-    private static let narrow = 128, tileWords = 18  // NARROW and Tile in kernels/moe.metal
+    private static let tileSpan = 128, tileWords = 18  // SPAN and Tile in kernels/moe.metal
     let device = MTLCreateSystemDefaultDevice()!
     let queue: MTLCommandQueue
     let w: Weights
@@ -96,7 +96,7 @@ final class Engine {
             ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
-            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", 2 * Self.narrow * Self.tileWords), ("grid", 6), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
+            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", 4 * Self.tileSpan * Self.tileWords), ("grid", 12), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
         for (name, n) in regions { arena.add(name, n) }
@@ -254,7 +254,11 @@ final class Engine {
         if active.count == 1 {
             return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows / 2, by: 32)
         }
-        let tile = rows % 32 == 0 ? 32 : 8
+        if active.count <= 8 {
+            return group(active.count <= 4 ? "gemm_thin4" : "gemm_thin8", [weight(matrix), x, y],
+                         SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), rows / 2, by: 32, token: 0)
+        }
+        let tile = rows > 128 && rows % 32 == 0 ? 32 : 8  // small matrices need more, smaller groups
         bind("gemm_\(tile)", [weight(matrix), x, y],
              SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
         enc.dispatchThreadgroups(MTLSize(width: rows / tile, height: (active.count + 15) / 16, depth: 1),
@@ -456,9 +460,9 @@ final class Engine {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
         enc.setBuffer(fp8Table, offset: 0, index: 8)
         if active.count > 1 {
-            for (i, width) in ["wide", "narrow"].enumerated() {
+            for (i, width) in [16, 8, 4, 2].enumerated() {
                 indirect("expert_\(nv ? "nvfp4" : "mxfp8")_\(width)",
-                         [weight(name), weight(name + "_scale")] + extra + [at("tiles", i * Self.narrow * Self.tileWords), x, y],
+                         [weight(name), weight(name + "_scale")] + extra + [at("tiles", i * Self.tileSpan * Self.tileWords), x, y],
                          (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid", i * 3), by: 32)
             }
             return

@@ -169,26 +169,29 @@ kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamm
 
 // Up to 16 users of one expert. An item is token * 8 + slot. Empty places repeat the last item.
 struct Tile { uint expert, count, item[16]; };
-constant uint NARROW = 128;  // tiles[0..<NARROW] go to the 16-user kernels, the rest have at most 8 users
+constant uint SPAN = 128;  // tiles[SPAN * c ...] belong to width class c
 
 // Group all (token, slot) pairs of the chunk by expert and cut them into tiles. One thread per expert.
+// Full tiles have 16 users (class 0). What is left over goes to the narrowest class that holds it: 16, 8, 4 or 2 users.
 kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tiles [[buffer(1)]],
                          device uint *grid [[buffer(2)]], constant uint2 &a [[buffer(3)]],  // tokens, stride
                          uint e [[thread_position_in_threadgroup]]) {
-    threadgroup uint2 need[128];  // wide and narrow tiles per expert
+    threadgroup uint4 need[128];  // tiles per class
     uint users = 0;
     for (uint i = 0; i < a.x * 8; i++) users += ids[i / 8 * a.y + i % 8] == e;
-    uint wide = (users + 7) / 16;  // 9 or more left over still fill a wide tile
-    need[e] = uint2(wide, users > wide * 16);
+    uint left = users % 16, last = left > 8 ? 0 : left > 4 ? 1 : left > 2 ? 2 : 3;
+    uint4 mine = uint4(users / 16, 0, 0, 0);
+    if (left) mine[last]++;
+    need[e] = mine;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    uint2 first = uint2(0, NARROW), total = 0;
+    uint4 first = uint4(0, 1, 2, 3) * SPAN, total = 0;
     for (uint i = 0; i < 128; i++) {
         if (i < e) first += need[i];
         total += need[i];
     }
     for (uint i = 0, k = 0; i < a.x * 8; i++)
         if (ids[i / 8 * a.y + i % 8] == e) {
-            device Tile &t = tiles[k / 16 < wide ? first.x + k / 16 : first.y];
+            device Tile &t = tiles[k / 16 < mine[0] ? first[0] + k / 16 : first[last]];
             if (k % 16 == 0) {
                 t.expert = e;
                 t.count = min(16u, users - k);
@@ -197,17 +200,67 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
             for (uint j = (k - 1) % 16; j < (k == users ? 16 : (k - 1) % 16 + 1); j++) t.item[j] = i;
         }
     if (e == 0) {
-        UNROLL for (uint i = 0; i < 2; i++) {
-            grid[i * 3] = H / 16;  // 16 rows per threadgroup
-            grid[i * 3 + 1] = total[i];
-            grid[i * 3 + 2] = 1;
+        UNROLL for (uint c = 0; c < 4; c++) {
+            grid[c * 3] = H / (c < 2 ? 16 : 4);  // rows per threadgroup
+            grid[c * 3 + 1] = total[c];
+            grid[c * 3 + 2] = 1;
         }
+    }
+}
+
+// Tiles of up to USERS users with one chain per lane, like the one-token kernels: 4 rows, 8 chains per row.
+struct TileArgs { uint cols, perSlot, stride; };
+template <uint USERS, bool NVFP4>
+kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                        device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
+                        device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
+                        device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
+                        device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
+                        uint tid [[thread_index_in_simdgroup]]) {
+    device const Tile &tile = tiles[group.y];
+    uint first = group.x * 4 + tid / 8, lane = tid % 8, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
+    ulong row = ulong(tile.expert) * H + first;
+    float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
+    device const uint *w = codes + row * words;
+    device const uchar *s = scales + row * (words / (NVFP4 ? 2 : 8));
+    device const float4 *in[USERS];
+    float sum[USERS];
+    UNROLL for (uint t = 0; t < USERS; t++) {
+        uint item = tile.item[t];
+        in[t] = (device const float4 *)(x + item / 8 * a.stride + (a.perSlot ? item % 8 * a.cols : 0));
+        sum[t] = 0;
+    }
+    if (NVFP4) {
+        for (uint i = lane; i < words; i += 8) {
+            uint c = w[i];
+            float scale = fp8[s[i / 2]] * outer;
+            float2 v0 = e2m1_pair(c), v1 = e2m1_pair(c >> 4), v2 = e2m1_pair(c >> 8), v3 = e2m1_pair(c >> 12);
+            float4 lo = float4(v0.x, v1.x, v2.x, v3.x) * scale, hi = float4(v0.y, v1.y, v2.y, v3.y) * scale;
+            UNROLL for (uint t = 0; t < USERS; t++) sum[t] = chain(chain(sum[t], in[t][i * 2], lo), in[t][i * 2 + 1], hi);
+        }
+    } else {
+        for (uint b = lane * 4; b < words; b += 32) {
+            float scale = as_type<float>(uint(s[b / 8]) << 23);
+            UNROLL for (uint i = b; i < b + 4; i++) {
+                uchar4 c = as_type<uchar4>(w[i]);
+                float4 v = float4(fp8[c.x], fp8[c.y], fp8[c.z], fp8[c.w]) * scale;
+                UNROLL for (uint t = 0; t < USERS; t++) sum[t] = chain(sum[t], in[t][i], v);
+            }
+        }
+    }
+    threadgroup float part[USERS][32];
+    UNROLL for (uint t = 0; t < USERS; t++) part[t][tid] = sum[t];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < tile.count) {
+        float total = 0;
+        for (uint i = 0; i < 8; i++) total += part[lane][tid - lane + i];
+        uint item = tile.item[lane];
+        y[item / 8 * a.stride + item % 8 * H + first] = bf(total);
     }
 }
 
 // 16 rows of one expert by USERS items. A lane decodes elements (r, k) and (r, k + 1) of each 8x8 weight matrix.
 // Which elements a lane holds is measured, not documented: probes/chunk-mm/order.swift checks it.
-struct TileArgs { uint cols, perSlot, stride; };
 template <uint USERS, bool NVFP4>
 kernel void expert_tile(device const uchar *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
                         device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
@@ -256,10 +309,14 @@ kernel void expert_tile(device const uchar *codes [[buffer(0)]], device const uc
         if (user < tile.count) y[item / 8 * a.stride + item % 8 * H + first + i * 8] = bf(mine(total[i][j])[n]);
     }
 }
-#define EXPERT_TILE(NAME, USERS, NVFP4) template [[host_name(NAME)]] kernel void expert_tile<USERS, NVFP4>( \
-    device const uchar *, device const uchar *, device const float *, device const float *, device const Tile *, \
+#define EXPERT_TILE(NAME, KIND, USERS, NVFP4, CODES) template [[host_name(NAME)]] kernel void KIND<USERS, NVFP4>( \
+    device const CODES *, device const uchar *, device const float *, device const float *, device const Tile *, \
     device const float *, device float *, constant TileArgs &, device const float *, uint2, uint);
-EXPERT_TILE("expert_nvfp4_wide", 16, true)
-EXPERT_TILE("expert_nvfp4_narrow", 8, true)
-EXPERT_TILE("expert_mxfp8_wide", 16, false)
-EXPERT_TILE("expert_mxfp8_narrow", 8, false)
+EXPERT_TILE("expert_nvfp4_16", expert_tile, 16, true, uchar)
+EXPERT_TILE("expert_nvfp4_8", expert_tile, 8, true, uchar)
+EXPERT_TILE("expert_nvfp4_4", expert_thin, 4, true, uint)
+EXPERT_TILE("expert_nvfp4_2", expert_thin, 2, true, uint)
+EXPERT_TILE("expert_mxfp8_16", expert_tile, 16, false, uchar)
+EXPERT_TILE("expert_mxfp8_8", expert_tile, 8, false, uchar)
+EXPERT_TILE("expert_mxfp8_4", expert_thin, 4, false, uint)
+EXPERT_TILE("expert_mxfp8_2", expert_thin, 2, false, uint)

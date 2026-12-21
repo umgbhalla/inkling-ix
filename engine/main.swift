@@ -2,14 +2,15 @@
 //   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
 //   ix trace MODEL IDS_FILE OUT          every visit's values, for engine/check.py
+//   ix features MODEL IDS_FILE OUT       per token [4,2304] f32: residual before visits 5, 23, 41, then y (drafter input)
 import Foundation
 import Metal
 
 let args = CommandLine.arguments
-guard args.count == 5 else { print("usage: ix generate|profile|trace MODEL IDS_FILE COUNT|OUT"); exit(2) }
+guard args.count == 5 else { print("usage: ix generate|profile|trace|features MODEL IDS_FILE COUNT|OUT"); exit(2) }
 let prompt = try! String(contentsOfFile: args[3], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
 let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
-let count = args[1] == "trace" ? 0 : Int(args[4])!
+let count = ["trace", "features"].contains(args[1]) ? 0 : Int(args[4])!
 let engine = Engine(model: args[2], library: library, cap: max(prompt.count + count + 1, 64))
 
 func finish(_ cb: MTLCommandBuffer) {
@@ -22,7 +23,7 @@ if args[1] == "trace" {
     let sizes = [("q", 3072), ("attn", 3072), ("moe_x", H), ("gamma", 8), ("moe_out", H), ("F", H)]
     for (pos, id) in prompt.enumerated() {
         engine.setToken(id)
-        engine.onVisit = { v in
+        engine.onVisit = { v, _ in
             for (name, n) in sizes { out.append(Data(buffer: engine.floats(name, n))) }
             let ids = engine.at("ids")
             out.append(Data(bytes: ids.0.contents() + ids.1, count: 32))
@@ -35,6 +36,19 @@ if args[1] == "trace" {
         finish(cb)
         out.append(Data(buffer: engine.floats("y", H)))
         out.append(Data(bytes: engine.generated.contents() + pos * 4, count: 4))
+    }
+    try! out.write(to: URL(fileURLWithPath: args[4]))
+} else if args[1] == "features" {
+    var out = Data()
+    for (pos, id) in prompt.enumerated() {
+        engine.setToken(id)
+        engine.onVisit = { v, slot in
+            if [4, 22, 40].contains(v) { out.append(Data(buffer: UnsafeBufferPointer(rebasing: engine.floats("R", 8 * H)[(slot * H)..<((slot + 1) * H)]))) }
+        }
+        let cb = engine.step(pos: pos, head: true)
+        cb.commit()
+        finish(cb)
+        out.append(Data(buffer: engine.floats("y", H)))
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
 } else {

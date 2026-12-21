@@ -38,8 +38,8 @@ final class Engine {
     private var enc: MTLComputeCommandEncoder!
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
-    /// Called after each visit in trace mode, once the GPU is done.
-    var onVisit: ((Int) -> Void)?
+    /// Called after each visit in trace mode, once the GPU is done: visit, slot of the residual stream.
+    var onVisit: ((Int, Int) -> Void)?
 
     init(model: String, library: String, cap: Int) {
         self.cap = cap
@@ -319,7 +319,7 @@ final class Engine {
                 enc.endEncoding()
                 cb.commit()
                 cb.waitUntilCompleted()
-                onVisit(v)
+                onVisit(v, partial)
                 cb = queue.makeCommandBuffer()!
                 open()
             }

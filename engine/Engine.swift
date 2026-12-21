@@ -1,0 +1,312 @@
+// One token through the 48 layer visits: prelude 0-5, core 6-17 three times, coda 18-23.
+import Foundation
+import Metal
+
+let H = 2304, VOCAB = 200058
+let GLOBAL: Set<Int> = [5, 11, 17, 23]
+
+/// Named f32 regions of one scratch buffer.
+struct Arena {
+    private(set) var offsets: [String: Int] = [:]
+    private(set) var size = 0
+    mutating func add(_ name: String, _ floats: Int) {
+        offsets[name] = size
+        size += (floats * 4 + 255) / 256 * 256
+    }
+}
+
+final class Engine {
+    typealias Ref = (MTLBuffer, Int)
+    let device = MTLCreateSystemDefaultDevice()!
+    let queue: MTLCommandQueue
+    let w: Weights
+    let cap: Int  // longest sequence
+    private var pipes: [String: MTLComputePipelineState] = [:]
+    private var arena = Arena()
+    let scratch, keys, values, history, tables, token, generated: MTLBuffer
+    private var cb: MTLCommandBuffer!
+    private var enc: MTLComputeCommandEncoder!
+    /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
+    var profile: Profile?
+    /// Called after each visit in trace mode, once the GPU is done.
+    var onVisit: ((Int) -> Void)?
+
+    init(model: String, library: String, cap: Int) {
+        self.cap = cap
+        queue = device.makeCommandQueue()!
+        w = Weights(model, device)
+        let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: library))
+        for name in lib.functionNames {
+            pipes[name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!)
+        }
+        let regions: [(String, Int)] = [
+            ("R", 8 * H),  // residual slots, see step()
+            ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("ctl", 4 * 64),
+            ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
+            ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
+            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
+            ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
+        ]
+        for (name, n) in regions { arena.add(name, n) }
+        let gpu = device
+        func make(_ bytes: Int) -> MTLBuffer {
+            let b = gpu.makeBuffer(length: bytes, options: .storageModeShared)!
+            memset(b.contents(), 0, bytes)
+            return b
+        }
+        scratch = make(arena.size)
+        keys = make(48 * cap * 2048)
+        values = make(48 * cap * 2048)
+        history = make(48 * 4 * 4 * H * 4)
+        token = make(16)
+        generated = make(cap * 4)
+        tables = make(256 * 4 + 256 * 4)  // nibble pairs (half2), then E4M3 values (f32)
+        let e2m1: [Float16] = [0, 0.5, 1, 1.5, 2, 3, 4, 6]
+        let nib = tables.contents().bindMemory(to: Float16.self, capacity: 512)
+        let fp8 = (tables.contents() + 1024).bindMemory(to: Float.self, capacity: 256)
+        for b in 0..<256 {
+            for (i, n) in [b & 15, b >> 4].enumerated() { nib[b * 2 + i] = n & 8 != 0 ? -e2m1[n & 7] : e2m1[n & 7] }
+            let e = (b >> 3) & 15, m = Float(b & 7)
+            let mag = e == 0 ? m * 0x1p-9 : (8 + m) * Float(sign: .plus, exponent: e - 10, significand: 1)
+            fp8[b] = b & 128 != 0 ? -mag : mag
+        }
+    }
+
+    /// A scratch region, moved on by some floats.
+    func at(_ name: String, _ floats: Int = 0) -> Ref { (scratch, arena.offsets[name]! + floats * 4) }
+    private func slot(_ i: Int) -> Ref { at("R", i * H) }
+    private func weight(_ name: String, _ bytes: Int = 0) -> Ref { (w.buffer, w[name] + bytes) }
+
+    // MARK: encoding helpers
+
+    private func bind<A>(_ kernel: String, _ buffers: [Ref], _ args: A?) {
+        enc.setComputePipelineState(pipes[kernel]!)
+        profile?.add(kernel)
+        for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1, index: i) }
+        if let a = args {
+            withUnsafeBytes(of: a) { enc.setBytes($0.baseAddress!, length: $0.count, index: buffers.count) }
+        }
+    }
+    private func groups<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, by threads: Int) {
+        bind(kernel, buffers, args)
+        enc.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
+                                 threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+    }
+    private func each<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int) {
+        bind(kernel, buffers, args)
+        enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
+                            threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+    }
+    private let none: UInt32? = nil
+    /// Later dispatches wait for earlier ones.
+    private func then() {
+        if profile == nil { return enc.memoryBarrier(scope: .buffers) }
+        enc.endEncoding()
+        open()
+    }
+    private func open() {
+        let pass = MTLComputePassDescriptor()
+        pass.dispatchType = .concurrent
+        profile?.nextStage(pass)
+        enc = cb.makeComputeCommandEncoder(descriptor: pass)!
+    }
+
+    private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true) {
+        profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
+        groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows, by: 32)
+    }
+    private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
+        groups("rms_norm", [x, weight(gain), y], none, 1, by: 256)
+    }
+    private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref) {
+        struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
+        let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
+        let a = Args(nsrc: UInt32(sources.count), nq: UInt32(queries), add: Int32(plus ?? -1),
+                     src: (s[0], s[1], s[2], s[3], s[4], s[5]))
+        groups("attn_res", [at("R"), query, out], a, 1, by: 256)
+    }
+
+    // MARK: the model
+
+    /// Layer l as visit v. Residual slots: sources are `blocks` then `partial`; the result goes to `next`.
+    private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
+        let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
+        let p = UInt32(pos), A = 7
+        func hist(_ stream: Int) -> Ref { (history, (v * 4 + stream) * 4 * H * 4) }
+
+        // attention inputs (L1-L5)
+        var streams = [Ref](repeating: blocks.isEmpty ? slot(partial) : at("s"), count: 3)
+        if !blocks.isEmpty {
+            attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1, at("s"))
+            if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
+        }
+        if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
+            let row = 2 * (l - 6) * H * 4
+            attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"))
+            attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H))
+            then()
+            streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams)
+        }
+        then()
+
+        // norms, projections (L6, L8)
+        var xi = [at("xi"), at("xi"), at("xi")]
+        if isGlobal || bank != nil {
+            xi = (0..<3).map { at("xi", $0 * H) }
+            for (i, n) in ["q", "k", "v"].enumerated() {
+                norm(streams[i], L + (isGlobal ? "\(n)_input_norm.weight" : "attn_norm.weight"), xi[i])
+            }
+        } else {
+            norm(streams[0], L + "attn_norm.weight", xi[0])
+        }
+        then()
+        gemv(a + "wq_du.weight", xi[0], at("qraw"), rows: 3072)
+        gemv(a + "wk_dv.weight", xi[1], at("kraw"), rows: 1024)
+        gemv(a + "wv_dv.weight", xi[2], at("vraw"), rows: 1024)
+        gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
+        gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072)
+        gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
+        if isGlobal {
+            gemv(a + "k_sconv.weight_proj", xi[1], at("ktap"), rows: 32)
+            gemv(a + "v_sconv.weight_proj", xi[2], at("vtap"), rows: 32)
+        }
+        then()
+
+        // attention (L7-L19)
+        let tap = isGlobal ? "static_w" : "weight", row = v * cap * 2048
+        groups("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
+                            weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row)],
+               SIMD2<UInt32>(p, isGlobal ? 1 : 0), 8, by: 128)
+        let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
+        groups("query", [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
+                         weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], tau, 24, by: 128)
+        then()
+        let first = isGlobal ? 0 : max(0, pos - 1023)
+        groups("attention", [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"),
+                             at("attn")], (p, UInt32(first), UInt32(cap)), 24, by: 256)
+        then()
+        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
+        then()
+        each("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(A)], p, H)
+        then()
+
+        // MoE input (L20-L22)
+        let query = weight("attn_res.mlp_queries.\(l)")
+        if boundary { attnRes(blocks + [partial, A], query, 1, at("u")) }
+        else { attnRes(blocks + [partial], plus: A, query, 1, at("u")) }
+        then()
+        var u = at("u")
+        if bank != nil {
+            u = control(L, [("mlp", 1)], [u])[0]
+            then()
+        }
+        norm(u, L + "mlp_norm.weight", at("moe_x"))
+        then()
+
+        // router and experts (L23-L26)
+        let nv = l < 20, e = L + "mlp.experts."
+        gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, round: false)
+        quantise(nv, at("moe_x"), at("xq"), rows: 1, cols: H)
+        then()
+        each("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1)
+        then()
+        expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)
+        then()
+        each("swiglu", [at("h13"), at("gamma"), at("act")], none, 8 * 1152)
+        then()
+        quantise(nv, at("act"), at("actq"), rows: 8, cols: 1152)
+        then()
+        expert(nv, e + "w2_weight", at("actq"), at("rows"), cols: 1152, perSlot: true)
+        then()
+        each("epilogue", [at("rows"), hist(3), weight(L + "mlp_sconv.weight"), slot(partial), slot(A), slot(next),
+                          at("moe_out"), at("F")], SIMD2<UInt32>(p, boundary ? 1 : 0), H)
+        then()
+    }
+
+    /// (L4) Mix cross-pass messages into streams.
+    private func control(_ L: String, _ which: [(name: String, message: Int)], _ streams: [Ref]) -> [Ref] {
+        let out = which.map { at("mixed", $0.message * H) }
+        for (i, c) in which.enumerated() {
+            groups("controller_down", [streams[i], at("msg", c.message * H), weight(L + "controllers.\(c.name).down_weight"),
+                                       at("ctl", c.message * 64)], none, 1, by: 256)
+        }
+        then()
+        for (i, c) in which.enumerated() {
+            each("controller_up", [streams[i], at("msg", c.message * H), at("ctl", c.message * 64),
+                                   weight(L + "controllers.\(c.name).gain_weight"),
+                                   weight(L + "controllers.\(c.name).forget_weight"), out[i]], none, H)
+        }
+        return out
+    }
+    private func quantise(_ nv: Bool, _ x: Ref, _ y: Ref, rows: Int, cols: Int) {
+        if nv { groups("quant_nvfp4", [x, y], none, rows, by: cols / 16) }
+        else { each("quant_mxfp8", [x, y], none, rows * cols / 32) }
+    }
+    private func expert(_ nv: Bool, _ name: String, _ x: Ref, _ y: Ref, cols: Int, perSlot: Bool) {
+        let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
+        enc.setBuffer(tables, offset: 0, index: 8)
+        enc.setBuffer(tables, offset: 1024, index: 9)
+        groups(nv ? "expert_nvfp4" : "expert_mxfp8",
+               [weight(name), weight(name + "_scale")] + extra + [at("ids"), x, y],
+               SIMD2<UInt32>(UInt32(cols), perSlot ? 1 : 0), 8 * H / 4, by: 32)
+    }
+
+    /// Encode one token at position pos. With `head`, the greedy next token lands in `token` and generated[pos].
+    func step(pos: Int, head: Bool) -> MTLCommandBuffer {
+        cb = queue.makeCommandBuffer()!
+        open()
+        each("embed", [weight("embed.weight"), (token, 0), at("u")], none, H)
+        then()
+        norm(at("u"), "embed_norm.weight", slot(0))
+        then()
+
+        // Slots: 0 embedding, 1 prelude, (2,3) or (5,6) the two core blocks of a pass, 4 coda, 7 attention output.
+        // A pass reads the previous pass's pair as its bank, so passes alternate pairs.
+        var v = 0, blocks: [Int] = [], partial = 0
+        func run(_ l: Int, next: Int, bank: [Int]?) {
+            let target = l % 6 == 0 ? next : partial
+            visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank)
+            if l % 6 == 0 { blocks.append(partial) }
+            partial = target
+            if let onVisit {
+                enc.endEncoding()
+                cb.commit()
+                cb.waitUntilCompleted()
+                onVisit(v)
+                cb = queue.makeCommandBuffer()!
+                open()
+            }
+            v += 1
+        }
+        for l in 0..<6 { run(l, next: 1, bank: nil) }
+        for pass in 0..<3 {
+            let pair = pass % 2 == 0 ? [2, 3] : [5, 6], old = pass % 2 == 0 ? [5, 6] : [2, 3]
+            blocks = [0]
+            partial = 1
+            for l in 6..<18 { run(l, next: pair[l / 12], bank: pass == 0 ? nil : old) }
+        }
+        for l in 18..<24 { run(l, next: 4, bank: nil) }
+
+        if head {  // (O1, O2)
+            attnRes(blocks + [partial], weight("attn_res.output_query"), 1, at("u"))
+            then()
+            norm(at("u"), "norm.weight", at("y"))
+            then()
+            gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
+            then()
+            let parts = (VOCAB + 1023) / 1024
+            groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), parts, by: 32)
+            then()
+            each("argmax_final", [at("best"), (token, 0), (generated, 0)], SIMD2<UInt32>(UInt32(parts), p32(pos)), 1)
+        }
+        enc.endEncoding()
+        return cb
+    }
+    private func p32(_ x: Int) -> UInt32 { UInt32(x) }
+
+    func floats(_ name: String, _ n: Int) -> UnsafeBufferPointer<Float> {
+        let r = at(name)
+        return UnsafeBufferPointer(start: (r.0.contents() + r.1).assumingMemoryBound(to: Float.self), count: n)
+    }
+    func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), as: UInt32.self) }
+}

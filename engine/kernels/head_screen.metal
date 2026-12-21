@@ -1,0 +1,248 @@
+// Certified 5-bit output head for engine/: GPU-only outward hnorm, fast-packed 5f screen,
+// parallel reduce/compact, indirect gather, guarded full-head fallback, and pick.
+// Table layout: 72 blocks/row of 32 weights: 20 B packed 5-bit (code+16? no: two's complement 5-bit,
+// LSB-first) + 2 B fp16 scale; descriptorless sequential rows. Row error includes conservative
+// gamma_D margin and is rounded up. Engine keeps all buffers in/out unchanged: substitutes for
+// gemv("unembed") + argmax_part + argmax_final; writes token[0] and generated[pos].
+#include "common.h"
+
+struct HeadScreenArgs { uint rows, nb; };
+struct HeadReduceArgs { uint rows; };
+struct HeadCompactArgs { uint rows, cap, ng; };
+struct HeadGatherArgs { uint cols; };
+struct HeadFallbackArgs { uint cols, cap; };
+struct HeadPickArgs { uint rows, cap; };
+
+// GPU-only outward upper bound for ||y||_2: float32 sum of squares plus 2e-4 relative margin
+// (n*u = 2304*2^-24 = 1.37e-4 < 2e-4 covers multiply/sum rounding; nextafter covers sqrt/f32).
+// ctrl[4] records non-finite y / norm for full-head fallback.
+kernel void head_hnorm(device const float *y [[buffer(0)]],
+                       device float *hnorm [[buffer(1)]],
+                       device uint *ctrl [[buffer(2)]],
+                       uint tid [[thread_position_in_threadgroup]]) {
+    threadgroup float part[256];
+    float s = 0.0f;
+    uint bad = 0;
+    for (uint k = tid; k < H; k += 256) {
+        float v = y[k];
+        if (!isfinite(v)) bad = 1;
+        s += v * v;
+    }
+    part[tid] = s;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        float total = 0.0f;
+        for (uint i = 0; i < 256; ++i) total += part[i];
+        float r = sqrt(total * (1.0f + 2.0e-4f));
+        if (!isfinite(r)) { hnorm[0] = INFINITY; ctrl[4] = 1; }
+        else {
+            uint bits = as_type<uint>(r);
+            hnorm[0] = as_type<float>(bits + 1u);  // outward f32 ulp
+            ctrl[4] = bad;
+        }
+    }
+}
+
+// Fast-packed 5-bit screen: 4 lanes per 32-weight block, 8 consecutive 5-bit codes/lane.
+kernel void head_screen5f(device const uchar *codes [[buffer(0)]],
+                          device const ushort *scales [[buffer(1)]],
+                          device const float *rowerr [[buffer(2)]],
+                          device const float *y [[buffer(3)]],
+                          device const float *hnorm [[buffer(4)]],
+                          device float *low [[buffer(5)]],
+                          device float *high [[buffer(6)]],
+                          constant HeadScreenArgs &a [[buffer(7)]],
+                          uint row [[threadgroup_position_in_grid]],
+                          uint lane [[thread_position_in_threadgroup]]) {
+    if (row >= a.rows) return;
+    device const uchar *cp = codes + ulong(row) * a.nb * 20;
+    device const ushort *sp = scales + ulong(row) * a.nb;
+    uint g = lane >> 2;
+    uint c = lane & 3;
+    float acc = 0.0f;
+    for (uint bg = 0; bg < a.nb; bg += 8) {
+        uint b = bg + g;
+        if (b < a.nb) {
+            device const uchar *p = cp + ulong(b) * 20 + c * 5;
+            uint64_t raw = uint64_t(p[0]) | (uint64_t(p[1]) << 8) | (uint64_t(p[2]) << 16) |
+                           (uint64_t(p[3]) << 24) | (uint64_t(p[4]) << 32);
+            float sc = float(as_type<half>(sp[b]));
+            uint hbase = b * 32 + c * 8;
+            #pragma unroll
+            for (uint j = 0; j < 8; ++j) {
+                uint c5 = uint(raw >> (j * 5)) & 31u;
+                int code = (c5 & 16u) ? int(c5) - 32 : int(c5);
+                acc += y[hbase + j] * (float(code) * sc);
+            }
+        }
+    }
+    threadgroup float sm[32];
+    sm[lane] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float s = 0.0f;
+        for (uint i = 0; i < 32; ++i) s += sm[i];
+        float e = nextafter(rowerr[row] * hnorm[0], INFINITY);
+        low[row] = nextafter(s - e, -INFINITY);
+        high[row] = nextafter(s + e, INFINITY);
+    }
+}
+
+// Parallel max over low (also resets ctrl[0]=count and ctrl[3]=fallback; keeps ctrl[4]=hbad).
+kernel void head_reduce_max(device const float *low [[buffer(0)]],
+                            device float *partial [[buffer(1)]],
+                            device uint *ctrl [[buffer(2)]],
+                            constant HeadReduceArgs &a [[buffer(3)]],
+                            uint gid [[threadgroup_position_in_grid]],
+                            uint tid [[thread_position_in_threadgroup]],
+                            uint nt [[threads_per_threadgroup]],
+                            uint ng [[threadgroups_per_grid]]) {
+    threadgroup float sm[256];
+    float m = -INFINITY;
+    uint stride = ng * nt;
+    for (uint i = gid * nt + tid; i < a.rows; i += stride) m = max(m, low[i]);
+    sm[tid] = m;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        float x = -INFINITY;
+        for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
+        partial[gid] = x;
+        if (gid == 0) { ctrl[0] = 0; ctrl[3] = 0; }
+    }
+}
+
+kernel void head_compact(device const float *high [[buffer(0)]],
+                         device const float *partial [[buffer(1)]],
+                         device uint *ids [[buffer(2)]],
+                         device uint *ctrl [[buffer(3)]],
+                         device const float *low [[buffer(4)]],
+                         constant HeadCompactArgs &a [[buffer(5)]],
+                         uint gid [[threadgroup_position_in_grid]],
+                         uint tid [[thread_position_in_threadgroup]],
+                         uint nt [[threads_per_threadgroup]]) {
+    threadgroup float sm[256];
+    threadgroup float lo_s = 0.0f;
+    float m = -INFINITY;
+    for (uint i = tid; i < a.ng; i += nt) m = max(m, partial[i]);
+    sm[tid] = m;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        float x = -INFINITY;
+        for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
+        lo_s = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float lo = lo_s;
+    uint stride = a.ng * nt;
+    for (uint i = gid * nt + tid; i < a.rows; i += stride) {
+        float hv = high[i];
+        float lv = low[i];
+        if (!isfinite(hv) || !isfinite(lv)) {
+            atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
+            continue;
+        }
+        if (hv >= lo) {
+            uint pos = atomic_fetch_add_explicit((device atomic_uint *)&ctrl[0], 1u, memory_order_relaxed);
+            if (pos < a.cap) ids[pos] = i;
+            else atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
+        }
+    }
+}
+
+// Exact full-row bf16 dot for survivors, bit-identical accumulation order to engine dense.metal gemv
+// (32 lanes x float2, nb=cols/64, same reduction order).
+kernel void head_gather(device const ushort2 *W [[buffer(0)]],
+                        device const float2 *y [[buffer(1)]],
+                        device const uint *ids [[buffer(2)]],
+                        device const uint *ctrl [[buffer(3)]],
+                        device float *cand [[buffer(4)]],
+                        constant HeadGatherArgs &a [[buffer(5)]],
+                        uint gid [[threadgroup_position_in_grid]],
+                        uint lane [[thread_position_in_threadgroup]]) {
+    uint n = ctrl[0];
+    if (gid >= n) return;
+    uint row = ids[gid];
+    uint nb = a.cols / 64;
+    device const ushort2 *w = W + ulong(row) * nb * 32;
+    float2 acc = 0;
+    #pragma clang loop unroll_count(12)
+    for (uint b = 0; b < nb; b++)
+        acc += as_type<float2>(uint2(w[b * 32 + lane]) << 16) * y[b * 32 + lane];
+    threadgroup float2 part[32];
+    part[lane] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float s = 0;
+        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
+        cand[gid] = s;
+    }
+}
+
+// Guarded full-head fallback: no-op unless hbad / non-finite bounds / overflow / empty candidates.
+kernel void head_full_fallback(device const ushort2 *W [[buffer(0)]],
+                               device const float2 *y [[buffer(1)]],
+                               device float *logits [[buffer(2)]],
+                               device const uint *ctrl [[buffer(3)]],
+                               constant HeadFallbackArgs &a [[buffer(4)]],
+                               uint row [[threadgroup_position_in_grid]],
+                               uint lane [[thread_position_in_threadgroup]]) {
+    uint n = ctrl[0];
+    if (ctrl[3] == 0 && ctrl[4] == 0 && n > 0 && n <= a.cap) return;
+    uint nb = a.cols / 64;
+    device const ushort2 *w = W + ulong(row) * nb * 32;
+    float2 acc = 0;
+    #pragma clang loop unroll_count(12)
+    for (uint b = 0; b < nb; b++)
+        acc += as_type<float2>(uint2(w[b * 32 + lane]) << 16) * y[b * 32 + lane];
+    threadgroup float2 part[32];
+    part[lane] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float s = 0;
+        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
+        logits[row] = s;
+    }
+}
+
+// Pick token from candidates (normal path) or full logits (fallback); ties -> lower id.
+kernel void head_pick(device const float *cand [[buffer(0)]],
+                      device const uint *ids [[buffer(1)]],
+                      device const float *logits [[buffer(2)]],
+                      device const uint *ctrl [[buffer(3)]],
+                      device uint *token [[buffer(4)]],
+                      device uint *generated [[buffer(5)]],
+                      constant HeadPickArgs &a [[buffer(6)]],
+                      uint tid [[thread_position_in_threadgroup]]) {
+    threadgroup float bv[256];
+    threadgroup uint bi[256];
+    uint n = ctrl[0];
+    bool fb = ctrl[3] != 0 || ctrl[4] != 0 || n == 0 || n > a.cap;
+    float best = -INFINITY;
+    uint id = 0xFFFFFFFF;
+    if (!fb) {
+        for (uint j = tid; j < n; j += 256) {
+            float v = cand[j];
+            uint i = ids[j];
+            if (v > best || (v == best && i < id)) { best = v; id = i; }
+        }
+    } else {
+        for (uint i = tid; i < a.rows; i += 256) {
+            float v = logits[i];
+            if (v > best || (v == best && i < id)) { best = v; id = i; }
+        }
+    }
+    bv[tid] = best;
+    bi[tid] = id;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        float b = bv[0];
+        uint w = bi[0];
+        for (uint i = 1; i < 256; ++i) {
+            float v = bv[i];
+            uint j = bi[i];
+            if (v > b || (v == b && j < w)) { b = v; w = j; }
+        }
+        token[0] = w;
+        generated[0] = w;
+    }
+}

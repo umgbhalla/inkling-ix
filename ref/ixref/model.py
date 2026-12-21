@@ -13,6 +13,12 @@ QK_LIMIT, REL_LIMIT = F32(22.627416997969522), F32(8)
 class Model:
     def __init__(self, path, log=lambda *_: None):
         self.w, self.log = Weights(path), log
+        self.trace, self.at = None, -1  # set trace to a dict to record every visit
+
+    def keep(self, **arrays):
+        """Record named arrays of the current visit as "<visit>.<name>"."""
+        if self.trace is not None:
+            self.trace.update({f"{self.at:02}.{k}": v for k, v in arrays.items()})
 
     def attention_block(self, l, streams):
         """Streams for q, k, v -> attention output A (L6-L19)."""
@@ -46,13 +52,18 @@ class Model:
         rel = ops.l2_clip(rel, REL_LIMIT, w(a + "rel_l2_clip.scale"), tau)
         bias = ops.bf(rel @ w(a + "rel_logits_proj.proj"))
         o = ops.attention(q, k, v, bias, sink, gate, None if is_global else 1024)
-        return ops.conv_static(ops.linear(o, w(a + "wo_ud.weight")), w(p + "attn_sconv.weight"))
+        A = ops.conv_static(ops.linear(o, w(a + "wo_ud.weight")), w(p + "attn_sconv.weight"))
+        self.keep(in_q=streams[0], in_k=streams[1], in_v=streams[2], q=q, k=k, v=v, attn=o, A=A)
+        return A
 
     def moe_block(self, l, x, stats):
         w, p = self.w, f"model.llm.layers.{l}."
         x = ops.rmsnorm(x, w(p + "mlp_norm.weight"))
         ids, gamma = ops.route(x, w(p + "mlp.gate.weight"), w(p + "mlp.gate.bias"))
-        return ops.conv_static(ops.experts(w, l, x, ids, gamma, stats), w(p + "mlp_sconv.weight"))
+        out = ops.experts(w, l, x, ids, gamma, stats)
+        F = ops.conv_static(out, w(p + "mlp_sconv.weight"))
+        self.keep(moe_x=x, ids=ids, gamma=gamma, moe_out=out, F=F)
+        return F
 
     def visit(self, l, blocks, partial, bank, stats):
         """One layer visit. Returns the new (blocks, partial)."""
@@ -83,7 +94,7 @@ class Model:
 
     def hidden(self, tokens, stats=None):
         """Final normalised hidden states [T,2304] (O1)."""
-        w = self.w
+        w, self.at = self.w, -1
         x0 = (w.raw("model.llm.embed.weight")[tokens].astype(np.uint32) << 16).view(F32)
         x0 = ops.rmsnorm(x0, w("model.llm.embed_norm.weight"))
         blocks, partial = [], x0
@@ -92,7 +103,10 @@ class Model:
             for l in layers:
                 if stats is not None and len(stats["ids"]) in DRAFT_FEATURE_VISITS:
                     stats["features"].append(partial)
+                self.at += 1
+                self.keep(layer=np.array(l), partial_in=partial)
                 blocks, partial = self.visit(l, blocks, partial, bank, stats)
+                self.keep(partial_out=partial)
                 self.log(f"pass {tag} layer {l} rms {np.sqrt((partial**2).mean()):.3f}")
             return blocks, partial
 

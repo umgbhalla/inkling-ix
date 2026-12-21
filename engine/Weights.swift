@@ -1,0 +1,34 @@
+// The official safetensors file, mapped once and shared with the GPU without a copy.
+import Foundation
+import Metal
+
+struct Weights {
+    let buffer: MTLBuffer
+    private var offsets: [String: Int] = [:]
+
+    init(_ path: String, _ device: MTLDevice) {
+        let fd = open(path, O_RDONLY)
+        precondition(fd >= 0, "cannot open \(path)")
+        let size = Int(lseek(fd, 0, SEEK_END)), page = Int(getpagesize())
+        let mapped = (size + page - 1) / page * page
+        let base = mmap(nil, mapped, PROT_READ, MAP_PRIVATE, fd, 0)!
+        precondition(base != MAP_FAILED, "mmap failed")
+        close(fd)
+        guard let b = device.makeBuffer(bytesNoCopy: base, length: mapped, options: .storageModeShared) else {
+            fatalError("no-copy buffer of \(mapped) bytes refused; device limit \(device.maxBufferLength)")
+        }
+        buffer = b
+        let n = Int(base.load(as: UInt64.self))
+        let header = try! JSONSerialization.jsonObject(with: Data(bytes: base + 8, count: n)) as! [String: Any]
+        for (name, value) in header {
+            guard let t = value as? [String: Any], let o = t["data_offsets"] as? [Int] else { continue }
+            offsets[name] = 8 + n + o[0]
+        }
+    }
+
+    /// Byte offset of a text-model tensor.
+    subscript(_ name: String) -> Int {
+        guard let o = offsets["model.llm." + name] else { fatalError("no tensor \(name)") }
+        return o
+    }
+}

@@ -32,4 +32,4 @@
 | P-PROBE-EXIT | T-HW | built | - | ix-astra |
 | P-LEASE-WAKE | T-HW | built | - | ix-astra |
 | E-LOCAL-KV | T-MODEL | built | - | ix-astra |
-| E-CLI | T-MODEL | claimed | - | ix-astra |
+| E-CLI | T-MODEL | built | - | ix-astra |

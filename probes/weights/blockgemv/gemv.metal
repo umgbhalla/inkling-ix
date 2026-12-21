@@ -71,3 +71,5 @@ kernel void gemv_window(device const uchar *data [[buffer(0)]],
         y[row] = sum;
     }
 }
+
+#include "fixed.metal"

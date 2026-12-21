@@ -214,6 +214,13 @@ final class Engine {
                      src: (s[0], s[1], s[2], s[3], s[4], s[5]))
         groups("attn_res", [at("R"), query, out], a, 1, by: 768)
     }
+    private func attnResNorm(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ gain: String, _ out: Ref) {
+        struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
+        let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
+        let a = Args(nsrc: UInt32(sources.count), nq: 1, add: Int32(plus ?? -1),
+                     src: (s[0], s[1], s[2], s[3], s[4], s[5]))
+        groups("attn_res_norm", [at("R"), query, weight(gain), out], a, 1, by: 768)
+    }
 
     // MARK: the model
 
@@ -224,29 +231,32 @@ final class Engine {
         func hist(_ stream: Int) -> Ref { (history, (v * 4 + stream) * 4 * H * 4) }
 
         // attention inputs (L1-L5)
-        var streams = [Ref](repeating: blocks.isEmpty ? slot(partial) : at("s"), count: 3)
-        if !blocks.isEmpty {
-            attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1, at("s"))
-            if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
-        }
-        if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
-            let row = 2 * (l - 6) * H * 4
-            attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"))
-            attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H))
-            then()
-            streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams)
-        }
-        then()
-
-        // norms, projections (L6, L8)
         var xi = [at("xi"), at("xi"), at("xi")]
-        if isGlobal || bank != nil {
-            xi = (0..<3).map { at("xi", $0 * H) }
-            for (i, n) in ["q", "k", "v"].enumerated() {
-                norm(streams[i], L + (isGlobal ? "\(n)_input_norm.weight" : "attn_norm.weight"), xi[i])
-            }
+        if isGlobal || bank != nil { xi = (0..<3).map { at("xi", $0 * H) } }
+        var streams = [Ref](repeating: blocks.isEmpty ? slot(partial) : at("s"), count: 3)
+        if !blocks.isEmpty && !isGlobal && bank == nil {
+            attnResNorm(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"),
+                        L + "attn_norm.weight", xi[0])
         } else {
-            norm(streams[0], L + "attn_norm.weight", xi[0])
+            if !blocks.isEmpty {
+                attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1, at("s"))
+                if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
+            }
+            if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
+                let row = 2 * (l - 6) * H * 4
+                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"))
+                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H))
+                then()
+                streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams)
+            }
+            then()
+            if isGlobal || bank != nil {
+                for (i, n) in ["q", "k", "v"].enumerated() {
+                    norm(streams[i], L + (isGlobal ? "\(n)_input_norm.weight" : "attn_norm.weight"), xi[i])
+                }
+            } else {
+                norm(streams[0], L + "attn_norm.weight", xi[0])
+            }
         }
         then()
         gemv(a + "wq_du.weight", xi[0], at("qraw"), rows: 3072)
@@ -278,16 +288,19 @@ final class Engine {
 
         // MoE input (L20-L22)
         let query = weight("attn_res.mlp_queries.\(l)")
-        if boundary { attnRes(blocks + [partial, A], query, 1, at("u")) }
-        else { attnRes(blocks + [partial], plus: A, query, 1, at("u")) }
-        then()
-        var u = at("u")
-        if bank != nil {
-            u = control(L, [("mlp", 1)], [u])[0]
+        if bank == nil {
+            if boundary { attnResNorm(blocks + [partial, A], query, L + "mlp_norm.weight", at("moe_x")) }
+            else { attnResNorm(blocks + [partial], plus: A, query, L + "mlp_norm.weight", at("moe_x")) }
+            then()
+        } else {
+            if boundary { attnRes(blocks + [partial, A], query, 1, at("u")) }
+            else { attnRes(blocks + [partial], plus: A, query, 1, at("u")) }
+            then()
+            let u = control(L, [("mlp", 1)], [at("u")])[0]
+            then()
+            norm(u, L + "mlp_norm.weight", at("moe_x"))
             then()
         }
-        norm(u, L + "mlp_norm.weight", at("moe_x"))
-        then()
 
         // router and experts (L23-L26)
         let nv = l < 20, e = L + "mlp.experts."
@@ -378,9 +391,7 @@ final class Engine {
         for l in 18..<24 { run(l, next: 4, bank: nil) }
 
         if head {  // (O1, O2) certified 5-bit screen + guarded full-head fallback
-            attnRes(blocks + [partial], weight("attn_res.output_query"), 1, at("u"))
-            then()
-            norm(at("u"), "norm.weight", at("y"))
+            attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
             then()
             if headAvailable {
                 groups("head_hnorm", [at("y"), (headHnorm, 0), (headCtrl, 0)], none, 1, by: 256)

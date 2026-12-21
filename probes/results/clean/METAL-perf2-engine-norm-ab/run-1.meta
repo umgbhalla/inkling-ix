@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-norm-ab run=1 clean=0 reasons= other_cpu=205.6%
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; B=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_attn2/ix; N=/Users/umang/hub/umgbhalla/inkling-ix-attn2/engine/build/ix; for tag in BASE NEW NEW BASE; do if [ $tag = BASE ]; then bin=$B; else bin=$N; fi; echo RUN $tag; timeout 30 $bin generate $M $IDS 128 > /dev/null 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; done
+wall_s=16.163
+pre_load=2.56 pre_gpu=0 post_load=2.80 post_gpu=0 max_other_cpu=205.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=262308748 after=262296216

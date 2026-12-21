@@ -133,3 +133,62 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist 
     F[c] = f;
     next[c] = a.boundary ? bf(A[c] + f) : bf(P[c] + A[c] + f);
 }
+
+// Fused attn_res (one query) + rms_norm. 768 threads compute the attn_res output into shared u,
+// then threads 0..255 reproduce rms_norm's exact sum order/product and write the bf16-rounded
+// normalized output. Saves one barrier + one norm kernel + global u write/read on no-bank visits.
+kernel void attn_res_norm(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
+                          device const ushort *w [[buffer(2)]], device float *out [[buffer(3)]],
+                          constant ResArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
+                          uint sg [[simdgroup_index_in_threadgroup]]) {
+    uint3 c = tid + uint3(0, 768, 1536);
+    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f;
+    threadgroup float4 part[24][6];
+    float3 x[5];
+    for (uint n = 0; n < a.nsrc; n++) {
+        device const float *s = R + a.src[n] * H;
+        x[n] = float3(s[c.x], s[c.y], s[c.z]);
+        if (a.add >= 0 && n == a.nsrc - 1) {
+            device const float *t = R + uint(a.add) * H;
+            x[n] += float3(t[c.x], t[c.y], t[c.z]);
+        }
+        float4 sum = simd_sum(float4(dot(x[n], x[n]), dot(x[n], q0), 0.0f, 0.0f));
+        if (simd_is_first()) part[sg][n] = sum;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float r[5];
+    float3 e[5], top = -INFINITY, z = 0;
+    for (uint n = 0; n < a.nsrc; n++) {
+        float4 sum = 0;
+        for (uint i = 0; i < 24; i++) sum += part[i][n];
+        r[n] = 1.0f / sqrt(sum.x / H + EPS);
+        e[n] = sum.y * r[n];
+        top = max(top, e[n]);
+    }
+    float3 o0 = 0;
+    for (uint n = 0; n < a.nsrc; n++) {
+        float3 p = exp(e[n] - top);
+        z += p;
+        p *= r[n];
+        o0 += p.x * x[n];
+    }
+    threadgroup float uS[H];
+    uS[c.x] = o0.x / z.x;
+    uS[c.y] = o0.y / z.x;
+    uS[c.z] = o0.z / z.x;
+    threadgroup float partN[8];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 256) {
+        float s = 0;
+        for (uint cc = tid; cc < H; cc += 256) s += uS[cc] * uS[cc];
+        s = simd_sum(s);
+        if (simd_is_first()) partN[sg] = s;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 256) {
+        float s = 0;
+        for (uint i = 0; i < 8; i++) s += partN[i];
+        float rst = 1.0f / sqrt(s / H + EPS);
+        for (uint cc = tid; cc < H; cc += 256) out[cc] = bf(uS[cc] * rst * widen(w[cc]));
+    }
+}

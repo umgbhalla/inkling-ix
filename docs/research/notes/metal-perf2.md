@@ -57,3 +57,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   when missing); attention_all (kv_store+query+attention) and wo_conv fusions are trace-identical,
   ~+0.3% tok/s; barrier microbench (memoryBarrier ~3us, fences unordered within encoder) and
   remaining fusion/overlap candidates listed.
+- `ENGINE-ATTN-NORM.md`: fused single-query attn_res+rms_norm on 44 no-bank sites; full trace
+  byte-identical, 128/128 IDs, clean A/B 62.6/62.5 -> 63.5/63.5 tok/s (15.96 -> 15.72 ms GPU).

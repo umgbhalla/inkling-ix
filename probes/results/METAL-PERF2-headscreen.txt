@@ -1,13 +1,13 @@
-HEADSCREEN positions=337 rows=200058 table_MB=316.9 hnorm_med=179.7
-CANDIDATES median=9 p90=125 max=3926 mean=71.40652818991099 fallback_over_cap=0 kept_winner=337/337 gather_bit_exact=337/337 top1_agree=337/337
-GPU_PER_POS screen_us=3826.5 reduce_us=63.4 baseline_us=2245.7 gather_us=21.6 total_head_us=3911.6 baseline_over_total=0.57x
-CANDIDATES8 median=9 p90=125 max=3926 mean=71.40652818991099 fallback_over_cap=0 kept_winner=337/337 gather_bit_exact=337/337 top1_agree=337/337
-GPU_PER_POS8 screen_us=2032.4 reduce_us=64.1 baseline_us=2173.1 gather_us=23.1 total_head_us=2119.6 baseline_over_total=1.03x
-CANDIDATES5F median=9 p90=125 max=3926 mean=71.40652818991099 fallback_over_cap=0 kept_winner=337/337 gather_bit_exact=337/337 top1_agree=337/337
-PIPELINE8 positions=337 indirect=1 median=9 mean=71.4 over_cap=0 kept=337/337 bitexact=337/337 top1=337/337 total_wall_ms=782.19 baseline_wall_ms=794.78 wall_ratio=1.02x gpu_pipe_ms=698.08 gpu_base_ms=728.86 gpu_ratio=1.04x
-KERNEL_AB baseline_us=1801.6 (512 GB/s) screen5_us=1948.5 (163 GB/s) screen8_us=1140.0 (430 GB/s) screen5f_us=676.0 (469 GB/s) base/s5=0.92x base/s8=1.58x base/s5f=2.67x
-BATCH_REDUCE us=41.6
-BATCH_PIPE8 vs BASE pipeline_us=1175 baseline_us=1785 speedup=1.52x (count0=1 expected=1)
-BATCH_PIPE5F vs BASE pipeline_us=715 baseline_us=1792 speedup=2.51x (count0=1 expected=1)
-DIAG_SINGLE_SCREEN8 gpu_med_us=1112 wall_med_us=1277
-DIAG_SEQ_CMDBUF_SCREEN8 med_us=1252
+HEADSCREEN positions=471 rows=200058 table_MB=316.9 hnorm_med=177.0
+CANDIDATES median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
+GPU_PER_POS screen_us=2883.5 reduce_us=48.9 baseline_us=2029.3 gather_us=19.0 total_head_us=2951.5 baseline_over_total=0.69x
+CANDIDATES8 median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
+GPU_PER_POS8 screen_us=2034.0 reduce_us=62.5 baseline_us=2175.6 gather_us=22.7 total_head_us=2119.2 baseline_over_total=1.03x
+CANDIDATES5F median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
+PIPELINE8 positions=471 indirect=1 median=5 mean=85.0 over_cap=0 kept=471/471 bitexact=471/471 top1=471/471 total_wall_ms=1232.36 baseline_wall_ms=1187.59 wall_ratio=0.96x gpu_pipe_ms=1124.00 gpu_base_ms=1089.10 gpu_ratio=0.97x
+KERNEL_AB baseline_us=1860.6 (495 GB/s) screen5_us=1940.3 (163 GB/s) screen8_us=1142.6 (429 GB/s) screen5f_us=673.5 (471 GB/s) base/s5=0.96x base/s8=1.63x base/s5f=2.76x
+BATCH_REDUCE us=42.2
+BATCH_PIPE8 vs BASE pipeline_us=1184 baseline_us=1820 speedup=1.54x (count0=1 expected=1)
+BATCH_PIPE5F vs BASE pipeline_us=717 baseline_us=1812 speedup=2.53x (count0=1 expected=1)
+DIAG_SINGLE_SCREEN8 gpu_med_us=1120 wall_med_us=1281
+DIAG_SEQ_CMDBUF_SCREEN8 med_us=1276

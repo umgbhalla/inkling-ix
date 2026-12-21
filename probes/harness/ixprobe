@@ -55,14 +55,33 @@ take_lease() {
 }
 
 wait_ready() {
-  local waited=0 back=5
+  local start=$SECONDS waited delay back=5 contended
   while :; do
-    if idle_ok && take_lease; then
-      if idle_ok; then return 0; fi
-      rm -rf "$HELD"; HELD=""
+    contended=0
+    if idle_ok; then
+      if take_lease; then
+        if idle_ok; then return 0; fi
+        rm -rf "$HELD"; HELD=""
+      else
+        contended=1
+      fi
     fi
-    [ "$waited" -ge "$MAXWAIT" ] && { echo "ixprobe: gave up waiting after ${waited}s (busy)" >&2; return 1; }
-    sleep "$back"; waited=$((waited+back)); [ "$back" -lt 60 ] && back=$((back*2))
+    waited=$((SECONDS - start))
+    if [ "$waited" -ge "$MAXWAIT" ]; then
+      echo "ixprobe: gave up waiting after ${waited}s (busy)" >&2
+      return 1
+    fi
+    delay=$((MAXWAIT - waited))
+    if [ "$delay" -gt "$back" ]; then delay=$back; fi
+    # Wake only for this lease. A wake is a retry, never ownership.
+    if { [ "$contended" = 1 ] || [ -d "$LEASEDIR/$LEASE" ]; } &&
+       [ -r "$ROOT/probes/harness/wait_lease.py" ] && command -v python3 >/dev/null &&
+       python3 "$ROOT/probes/harness/wait_lease.py" "$LEASEDIR/$LEASE" "$delay"; then
+      back=5
+    else
+      sleep "$delay"
+      back=$((back < 30 ? back * 2 : 60))
+    fi
   done
 }
 

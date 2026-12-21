@@ -2,3 +2,5 @@ probes/.bin/
 probes/.lease/
 .comms/
 lean/**/.lake/
+__pycache__/
+*.npz

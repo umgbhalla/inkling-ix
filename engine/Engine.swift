@@ -279,7 +279,7 @@ final class Engine {
                                  weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
                                  at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
                                  weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
-                                 at("sink"), at("gate"), at("attn"), at("q")],
+                                 at("sink"), at("gate"), at("attn"), at("q"), at("score")],
                (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
         then()
         groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),

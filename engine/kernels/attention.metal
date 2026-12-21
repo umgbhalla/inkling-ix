@@ -154,14 +154,14 @@ kernel void attention_all(
     device const ushort *qscale [[buffer(12)]], device const ushort *rscale [[buffer(13)]],
     device const ushort *proj [[buffer(14)]], device const float *sink [[buffer(15)]],
     device const float4 *gate [[buffer(16)]], device float4 *out [[buffer(17)]],
-    device float *qout [[buffer(18)]],
-    constant AttentionAllArgs &a [[buffer(19)]],
+    device float *qout [[buffer(18)]], device float *scoreOut [[buffer(19)]],
+    constant AttentionAllArgs &a [[buffer(20)]],
     uint head [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
     uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
     uint kv = head / 3, kvbase = kv * 128;
     threadgroup float partQ[4], partK[4], partV[4];
     threadgroup float qcur[128], kcur[128], vcur[128];
-    threadgroup float biasS[1024], scores[1024];
+    threadgroup float biasS[1024];
     threadgroup float tops[8], zs[8];
     threadgroup float4 accs[8][32];
     bool dyn = a.dynamic != 0;
@@ -235,16 +235,16 @@ kernel void attention_all(
         float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
         uint dist = a.pos - j;
         if (dist < 1024) s += biasS[dist];
-        if (lane == 0) scores[j - a.first] = s;
+        if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
         top = max(top, s);
     }
     if (lane == 0) tops[sg] = top;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
     for (uint i = 0; i < 8; i++) top = max(top, tops[i]);
     float z = 0;
     float4 acc = float4(0.f);
     for (uint j = a.first + sg; j <= a.pos; j += 8) {
-        float e = exp(scores[j - a.first] - top);
+        float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
         z += e;
         float4 vf;
         if (j == a.pos) vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);

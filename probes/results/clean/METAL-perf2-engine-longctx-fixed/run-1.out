@@ -1,0 +1,5 @@
+prompt 1028 tokens in 21.64 s | decode 1 tokens: 44.9 tok/s, 22.25 ms wall, 21.10 ms GPU per token
+
+real	0m22.290s
+user	0m1.667s
+sys	0m1.604s

@@ -59,3 +59,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   remaining fusion/overlap candidates listed.
 - `ENGINE-ATTN-NORM.md`: fused single-query attn_res+rms_norm on 44 no-bank sites; full trace
   byte-identical, 128/128 IDs, clean A/B 62.6/62.5 -> 63.5/63.5 tok/s (15.96 -> 15.72 ms GPU).
+- `ENGINE-LONGCTX-SWIGLU.md`: attention_all uses device score buffer for global pos>1023
+  (1028-token prompt matches old kernels; short trace byte-identical, no regression);
+  swiglu+quant_nvfp4 fusion tested but slower (59.7 vs 63.4 tok/s, 8x72 thread starvation),
+  reverted.

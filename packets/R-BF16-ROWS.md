@@ -2,8 +2,8 @@
 id:         R-BF16-ROWS
 track:      T-REF
 module:     ref/ixref
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Reuse BF16 widening on selected CPU rows
 ladder:     L4 [S] CPU reference. Preserve source bits and subsequent arithmetic.

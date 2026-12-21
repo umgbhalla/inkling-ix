@@ -41,4 +41,4 @@
 | P-LEASE-SET | T-HW | built | - | ix-astra |
 | E-KV-BOUNDARIES | T-MODEL | built | - | ix-astra |
 | R-BF16-ROUND | T-REF | built | - | ix-astra |
-| R-BF16-ROWS | T-REF | ready | - | - |
+| R-BF16-ROWS | T-REF | claimed | - | ix-astra |

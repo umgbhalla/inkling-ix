@@ -1,0 +1,11 @@
+HEADSCREEN positions=151 rows=200058 table_MB=316.9 hnorm_med=182.7
+CANDIDATES median=14 p90=113 max=2708 mean=61.70198675496689 fallback_over_cap=0 kept_winner=151/151 gather_bit_exact=151/151 top1_agree=151/151
+GPU_PER_POS screen_us=2182.6 reduce_us=144.0 baseline_us=1828.0 gather_us=15.7 total_head_us=2342.3 baseline_over_total=0.78x
+CANDIDATES8 median=14 p90=113 max=2708 mean=61.70198675496689 fallback_over_cap=0 kept_winner=151/151 gather_bit_exact=151/151 top1_agree=151/151
+GPU_PER_POS8 screen_us=1836.2 reduce_us=219.5 baseline_us=2102.0 gather_us=21.0 total_head_us=2076.7 baseline_over_total=1.01x
+PIPELINE8 positions=151 indirect=1 median=14 mean=61.7 over_cap=0 kept=151/151 bitexact=151/151 top1=151/151 total_wall_ms=286.83 baseline_wall_ms=318.74 wall_ratio=1.11x gpu_pipe_ms=263.32 gpu_base_ms=293.93 gpu_ratio=1.12x
+KERNEL_AB baseline_us=1814.8 (508 GB/s) screen5_us=1926.6 (164 GB/s) screen8_us=1126.4 (435 GB/s) base/screen5=0.94x base/screen8=1.61x
+BATCH_REDUCE us=101.9
+BATCH_PIPE8 vs BASE pipeline_us=1271 baseline_us=1828 speedup=1.44x (count0=1 expected=1)
+DIAG_SINGLE_SCREEN8 gpu_med_us=1105 wall_med_us=1285
+DIAG_SEQ_CMDBUF_SCREEN8 med_us=1326

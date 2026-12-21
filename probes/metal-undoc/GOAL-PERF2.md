@@ -30,7 +30,7 @@ Requirements:
 - [x] G16/static: metal-objdump only AIR; air-nt/applegpu-nt fail locally; function constants/static extents AIR findings; web agx-disassembler recipe.
 - [x] MTL4CounterHeap/commit feedback documented from sources (web/static); runtime lower priority.
 - [x] Ix-lean requested kernel 1: lossless bf16 block-code GEMV vs raw bf16 GEMV — codec bit-exact, naive GPU decode 2.3–3.6× slower (fails keep gate); `METAL-PERF2-BLOCKCODE.md`.
-- [ ] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe (queued follow-up; needs real activation dump; design + hazards in `PERF2-IXLEAN-KERNELS.md`).
+- [x] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe — real 151 positions, median 14 rows, winner kept 151/151, batched pipeline 1.44x vs raw head, unpacked-byte table 490MB; `METAL-PERF2-HEADSCREEN.md`. Packed 5-bit decode killed (164 GB/s).
 - [ ] MTL4PipelineDataSetSerializer/MTL4Archive runtime (optional; classic archive already 162x).
 
 ## Acceptance

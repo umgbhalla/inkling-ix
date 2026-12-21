@@ -44,3 +44,4 @@
 | E-HEAD-ORDER | T-MODEL | built | - | ix-astra |
 | P-CHAIN-ORDER | T-HW | built | - | ix-astra |
 | P-TILE-CHECK | T-HW | built | - | ix-astra |
+| P-THIN-STEPS | T-HW | ready | - | - |

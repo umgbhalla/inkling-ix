@@ -11,7 +11,8 @@ func fail(_ message: String) -> Never {
 guard CommandLine.arguments.count == 2 else { fail("usage: verify PATH/ix.metallib") }
 let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!
 let lib = try device.makeLibrary(URL: URL(fileURLWithPath: CommandLine.arguments[1]))
-guard lib.functionNames.contains("gemm_32"), lib.functionNames.contains("expert_nvfp4_wide") else {
+let thin = lib.functionNames.contains("expert_nvfp4_16")
+guard lib.functionNames.contains("gemm_32"), thin || lib.functionNames.contains("expert_nvfp4_wide") else {
     fail("This library predates the interleaved chains. Rebuild the engine first.")
 }
 func buffer<T>(_ values: [T]) -> MTLBuffer {
@@ -205,6 +206,15 @@ func dense(cols: Int, rows: Int) throws {
         var slab = [UInt32](repeating: .max, count: 16 * pitch)
         for i in want.indices { slab[i / rows * pitch + i % rows] = want[i] }
         check("gemm_\(tile) cols=\(cols) round=\(round)", chunk, slab)
+        if thin {
+            for count in [2, 3, 4, 5, 7, 8] {
+                let kernel = count <= 4 ? "gemm_thin4" : "gemm_thin8"
+                let result = output(16 * pitch)
+                try run(kernel, [weights, input, result, args(cols, round, pitch, count)], rows / 2)
+                let unused = Array(repeating: UInt32.max, count: (16 - count) * pitch)
+                check("\(kernel) tokens=\(count)", result, Array(slab.prefix(count * pitch)) + unused)
+            }
+        }
     }
 }
 
@@ -256,12 +266,14 @@ func experts(nv: Bool, cols: Int) throws {
     }
     precondition(want[0][0] == (nv ? Float(0x1.8p-25) : Float(0)).bitPattern)
     check(name, single, want[0])
-    for count in [7, 15, 16] {
-        let kernel = name + (count <= 8 ? "_narrow" : "_wide")
+    for count in thin ? [1, 2, 3, 4, 5, 7, 8, 9, 15, 16] : [7, 15, 16] {
+        let width = [2, 4, 8, 16].first { $0 >= count }!
+        let suffix = thin ? String(width) : (count <= 8 ? "narrow" : "wide")
+        let kernel = name + "_" + suffix
         let active = Array(items.prefix(count).reversed())
         let tile = [0, count] + active + Array(repeating: active.last!, count: 16 - count)
         let chunk = output(16 * pitch)
-        try run(kernel, weights + [buffer(tile.map { UInt32($0) }), input, chunk, args(cols, perSlot, pitch), table], rows / 16)
+        try run(kernel, weights + [buffer(tile.map { UInt32($0) }), input, chunk, args(cols, perSlot, pitch), table], rows / (width < 8 ? 4 : 16))
         var slab = [UInt32](repeating: .max, count: 16 * pitch)
         for item in active {
             let t = item / 8, base = t * pitch + item % 8 * H

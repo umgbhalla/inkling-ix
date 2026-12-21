@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-DSELECT_RELAXED=0", "-S", "-c", "compile-perf2/33_preprocessor_macro_mpp.metal", "-o", "compile-perf2/air/33_preprocessor_macro_mpp_D0.air"], "wall_s": 2.872, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

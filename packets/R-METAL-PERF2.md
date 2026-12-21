@@ -40,4 +40,7 @@ no kernel panic/GPU reset; lease free.
 - Fences do not order dispatches inside one encoder; independent dispatches overlap ~7× [S]; visibility
   None vs Device safety tradeoff. Function constants/static extents help codegen but static slice on partial
   edge page-faults [S]. G16 disassembly practical with agx-disassembler [S].
+- Static deep dive (`METAL-PERF2-STATIC.md`, 40 compile probes): cooperative tensor constraints, chained
+  matmul/reduction recipes, `requiredThreadsPerThreadgroup=32N`, int4b host tensor rules/packing gap,
+  function constants/static extents AIR effects, local G16 ISA disassembly unavailable.
 - Queued from ix-lean: bf16 block-code unpack+gemv vs raw bf16 gemv; 6-bit head screen (design agent).

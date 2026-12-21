@@ -19,5 +19,8 @@ kernel void int4_raw_access(
     // Validate int4b tensor still works as MPP right operand in same kernel.
     constexpr auto desc = mpp::tensor_ops::matmul2d_descriptor(64, 32, 32);
     mpp::tensor_ops::matmul2d<desc, execution_simdgroups<4>> op;
-    op.run(A.slice(0, 0), B.slice(0, 0), C.slice(0, 0));
+    auto mA = A.slice(0, 0);
+    auto mB = B.slice(0, 0);
+    auto mC = C.slice(0, 0);
+    op.run(mA, mB, mC);
 }

@@ -1,0 +1,20 @@
+In file included from compile-perf2/15_simdgroups0.metal:2:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h:9:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsConvolution2d.h:14:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsUtility.h:12:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTypes.h:12:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTraits.h:12:
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/__exec/units.h:92:3: error: static_assert failed due to requirement '0UL != 0' "execution_simgroups<0> is not supported"
+  static_assert(Size != 0, "execution_simgroups<0> is not supported");
+  ^             ~~~~~~~~~
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h:4155:32: note: in instantiation of template class 'metal::execution_simdgroups<0>' requested here
+  metal::execution_threads t = scope();
+                               ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h:415:24: note: in instantiation of function template specialization 'mpp::tensor_ops::__mutmul2d_detail::__run<{64, 32, -1, false, false, false, 0}, metal::execution_simdgroups<0>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>>' requested here
+    __mutmul2d_detail::__run<Descriptor, Scope, LeftOperandType,
+                       ^
+compile-perf2/15_simdgroups0.metal:15:8: note: in instantiation of function template specialization 'mpp::tensor_ops::matmul2d<{64, 32, -1, false, false, false, 0}, metal::execution_simdgroups<0>>::run<metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, void>' requested here
+    op.run(mA, mB, mC);
+       ^
+1 error generated.
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/15_simdgroups0.metal", "-o", "compile-perf2/air/15_simdgroups0.air"], "wall_s": 0.661, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

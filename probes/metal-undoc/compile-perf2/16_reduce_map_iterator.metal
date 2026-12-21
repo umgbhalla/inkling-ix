@@ -18,7 +18,8 @@ kernel void reduce_map_iterator(
     bool ok = mpp::tensor_ops::is_iterator_compatible(cT, rT);
     compat[0] = ok ? 1.0f : 0.0f;
     if (ok) {
-        auto it = cT.get_iterator(0);
+        int16_t start_idx = 0;
+        auto it = cT.get_iterator(start_idx);
         auto dst_it = rT.map_iterator(it);
         if (it.is_valid_element()) {
             compat[0] += 1.0f;

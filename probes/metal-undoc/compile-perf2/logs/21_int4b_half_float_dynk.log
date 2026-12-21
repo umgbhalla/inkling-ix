@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/21_int4b_half_float_dynk.metal", "-o", "compile-perf2/air/21_int4b_half_float_dynk.air"], "wall_s": 0.782, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

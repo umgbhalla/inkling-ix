@@ -1,0 +1,14 @@
+In file included from compile-perf2/11_reduce_bad_rank.metal:2:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h:10:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h:389:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h:3797:5: error: static_assert failed due to requirement 'extents<int, 18446744073709551615, 18446744073709551615>::rank() == 1' "Tensor must be rank 1"
+    static_assert(Extents::rank() == 1,
+    ^             ~~~~~~~~~~~~~~~~~~~~
+/private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.sSC5Tm/Metal.xctoolchain/usr/metal/32023/lib/clang/32023.883/include/metal/metal_cooperative_tensor:506:13: note: in instantiation of function template specialization 'mpp::tensor_ops::__mutmul2d_detail::__reduction_operand_layout<{64, 32, 16, false, false, false, 0}, 0, metal::execution_simdgroups<1>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, float, int>::store<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>' requested here
+    Layout::store(static_cast<const thread void *>(this), t);
+            ^
+compile-perf2/11_reduce_bad_rank.metal:18:8: note: in instantiation of function template specialization 'metal::cooperative_tensor<float, metal::extents<int, 18446744073709551615>, mpp::tensor_ops::__mutmul2d_detail::__reduction_operand_layout<{64, 32, 16, false, false, false, 0}, 0, metal::execution_simdgroups<1>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, metal::tensor<device half, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_handle, metal::tensor_offset>, float, int>>::store<device float, metal::extents<int, 18446744073709551615, 18446744073709551615>, metal::tensor_offset>' requested here
+    rT.store(C.slice(0, 0));
+       ^
+1 error generated.
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/11_reduce_bad_rank.metal", "-o", "compile-perf2/air/11_reduce_bad_rank.air"], "wall_s": 0.648, "returncode": 1, "signal": 0, "timed_out": false, "ok": false}

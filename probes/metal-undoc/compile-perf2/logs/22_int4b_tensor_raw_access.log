@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/22_int4b_tensor_raw_access.metal", "-o", "compile-perf2/air/22_int4b_tensor_raw_access.air"], "wall_s": 0.8, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

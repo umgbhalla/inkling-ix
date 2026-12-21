@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/01_epilogue_fused.metal", "-o", "compile-perf2/air/01_epilogue_fused.air"], "wall_s": 0.702, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

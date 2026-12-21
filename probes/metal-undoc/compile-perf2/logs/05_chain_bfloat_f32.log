@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/05_chain_bfloat_f32.metal", "-o", "compile-perf2/air/05_chain_bfloat_f32.air"], "wall_s": 0.571, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

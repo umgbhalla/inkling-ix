@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/16_reduce_map_iterator.metal", "-o", "compile-perf2/air/16_reduce_map_iterator.air"], "wall_s": 0.685, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

@@ -1,0 +1,2 @@
+
+{"cmd": ["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "metal", "-std=metal4.0", "-S", "-c", "compile-perf2/08_reduce_rows_store.metal", "-o", "compile-perf2/air/08_reduce_rows_store.air"], "wall_s": 0.632, "returncode": 0, "signal": 0, "timed_out": false, "ok": true}

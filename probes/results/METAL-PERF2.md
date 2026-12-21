@@ -96,6 +96,27 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
 - Queued from ix-lean (.comms): (1) bf16 block-code unpack+gemv vs raw bf16 gemv (WEIGHT-ENTROPY.md);
   (2) 6-bit head screen (HEAD-SCREEN.md). Not in this pass; tracked as next GPU probe candidates.
 
+## Static deep dive highlights (full detail: `METAL-PERF2-STATIC.md`) [S/M]
+- Cooperative tensor constraints: cooperative inputs/reductions require `execution_simdgroup` (1 SIMD
+  group); both-input chained matmul requires m/n/k ∈ {16,32} with at least one = 32, static K, untransposed;
+  reductions store to rank-1 tensor; `matmul2d::run` takes lvalues. Set
+  `MTL4ComputePipelineDescriptor.requiredThreadsPerThreadgroup = MTLSizeMake(threadExecutionWidth*N,1,1)`
+  for `execution_simdgroups<N>` (M4: 32N threads; required for CooperativeTensors). Our runtime fusion
+  worked via legacy pipeline too, but MTL4 pipeline descriptors should set it explicitly.
+- Working compile probes ready: 01 fused epilogue incl. bias/clamp/SiLU; 02 coordinate bias; 03/04/05
+  chained matmul half/f32/bf16; 08/09 row/column reductions; 16 map_iterator; 12-15 simdgroups N.
+- int4b/uint4b host rules: `MTLTensorDataTypeInt4=143`, `UInt4=144` (macOS 26.4+); dims/strides in
+  elements, dim0 innermost; sub-byte strides 128 B aligned (multiple 256 int4 elements [E]); ML usage
+  requires offset 0; K static multiple 32; int4b cannot be cooperative input. Nibble order/signed
+  encoding is **not documented in local headers** — runtime probe recipe (known bytes 0x21/0x43 into
+  half×int4b→float) prepared; treat as [unverified] until run.
+- Function constants/static extents: static extents change AIR arg metadata (`extents<int,16,32>` vs
+  `dextents<int,2>`) with same external MPP call; function constants retain both branches in AIR, while
+  preprocessor macros eliminate unused branch; use `MTLFunctionConstantValues` + specialized descriptor.
+- G16 disassembly: local `metal-objdump` shows only LLVM IR/AIR metadata; `air-nt`/`applegpu-nt`/`metal-tt`
+  fail with AIRNTEmit* not implemented in this toolchain; offline ISA disassembly unavailable locally.
+  Use third-party agx-disassembler (web [S]) or Xcode Metal capture for G16 ISA/registers.
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

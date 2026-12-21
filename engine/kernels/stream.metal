@@ -23,83 +23,70 @@ kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w
     for (uint c = tid; c < H; c += 256) y[c] = bf(x[c] * r * widen(w[c]));
 }
 
-// (A1-A6) Softmax over stored blocks, 1..3 queries.
+// (A1-A6) Softmax over stored blocks, 1..3 queries at once (lanes of a float3). 768 threads, 3 values each.
 struct ResArgs { uint nsrc, nq; int add; uint src[6]; };
 kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
                      device float *out [[buffer(2)]], constant ResArgs &a [[buffer(3)]],
                      uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
-    threadgroup float4 part[8][6];
+    uint3 c = tid + uint3(0, 768, 1536);
+    bool many = a.nq == 3, two = a.nq >= 2;
+    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f, q1 = 0, q2 = 0;  // sqrt(2304) = 48
+    if (two) q1 = float3(Q[H + c.x], Q[H + c.y], Q[H + c.z]) / 48.0f;
+    if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]) / 48.0f;
+    threadgroup float4 part[24][5];
+    float3 x[5];
     for (uint n = 0; n < a.nsrc; n++) {
-        bool plus = a.add >= 0 && n == a.nsrc - 1;
-        float4 s = 0;
-        for (uint c = tid; c < H; c += 256) {
-            float x = R[a.src[n] * H + c] + (plus ? R[uint(a.add) * H + c] : 0.0f);
-            s.x += x * x;
-            for (uint q = 0; q < a.nq; q++) s[q + 1] += x * (Q[q * H + c] * (1.0f / 48.0f));  // sqrt(2304) = 48
+        device const float *s = R + a.src[n] * H;
+        x[n] = float3(s[c.x], s[c.y], s[c.z]);
+        if (a.add >= 0 && n == a.nsrc - 1) {
+            device const float *t = R + uint(a.add) * H;
+            x[n] += float3(t[c.x], t[c.y], t[c.z]);
         }
-        s = simd_sum(s);
-        if (simd_is_first()) part[sg][n] = s;
+        float4 sum = simd_sum(float4(dot(x[n], x[n]), dot(x[n], q0), dot(x[n], q1), dot(x[n], q2)));
+        if (simd_is_first()) part[sg][n] = sum;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float r[6], e[3][6], z[3];
+    float r[5];
+    float3 e[5], top = -INFINITY, z = 0;
     for (uint n = 0; n < a.nsrc; n++) {
-        float4 s = 0;
-        for (uint i = 0; i < 8; i++) s += part[i][n];
-        r[n] = 1.0f / sqrt(s.x / H + EPS);
-        for (uint q = 0; q < a.nq; q++) e[q][n] = s[q + 1] * r[n];
+        float4 sum = 0;
+        for (uint i = 0; i < 24; i++) sum += part[i][n];
+        r[n] = 1.0f / sqrt(sum.x / H + EPS);
+        e[n] = sum.yzw * r[n];
+        top = max(top, e[n]);
     }
-    for (uint q = 0; q < a.nq; q++) {
-        float top = -INFINITY;
-        for (uint n = 0; n < a.nsrc; n++) top = max(top, e[q][n]);
-        z[q] = 0;
-        for (uint n = 0; n < a.nsrc; n++) { e[q][n] = exp(e[q][n] - top); z[q] += e[q][n]; }
+    float3 o0 = 0, o1 = 0, o2 = 0;
+    for (uint n = 0; n < a.nsrc; n++) {
+        float3 p = exp(e[n] - top);
+        z += p;
+        p *= r[n];
+        o0 += p.x * x[n];
+        o1 += p.y * x[n];
+        o2 += p.z * x[n];
     }
-    for (uint c = tid; c < H; c += 256) {
-        float acc[3] = {0, 0, 0};
-        for (uint n = 0; n < a.nsrc; n++) {
-            bool plus = a.add >= 0 && n == a.nsrc - 1;
-            float x = R[a.src[n] * H + c] + (plus ? R[uint(a.add) * H + c] : 0.0f);
-            for (uint q = 0; q < a.nq; q++) acc[q] += (e[q][n] * r[n]) * x;
-        }
-        for (uint q = 0; q < a.nq; q++) out[q * H + c] = acc[q] / z[q];
+    for (uint i = 0; i < 3; i++) {
+        out[c[i]] = o0[i] / z.x;
+        if (two) out[H + c[i]] = o1[i] / z.y;
+        if (many) out[2 * H + c[i]] = o2[i] / z.z;
     }
 }
 
-// (L4) first half: h = bf(down * [norm(d); norm(m)]).
-kernel void controller_down(device const float *d [[buffer(0)]], device const float *m [[buffer(1)]],
-                            device const ushort *W [[buffer(2)]], device float *h [[buffer(3)]],
-                            uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
-    threadgroup float2 norms[8];
-    threadgroup float part[8][64];
+// (L4) [norm(d); norm(m)], the input of the controller's down matrix.
+kernel void pair_norm(device const float *d [[buffer(0)]], device const float *m [[buffer(1)]],
+                      device float *n [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
+                      uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float2 part[8];
     float2 s = 0;
     for (uint c = tid; c < H; c += 256) s += float2(d[c] * d[c], m[c] * m[c]);
     s = simd_sum(s);
-    if (simd_is_first()) norms[sg] = s;
+    if (simd_is_first()) part[sg] = s;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     s = 0;
-    for (uint i = 0; i < 8; i++) s += norms[i];
+    for (uint i = 0; i < 8; i++) s += part[i];
     float2 r = 1.0f / sqrt(s / H + EPS);
-    float nd[9], nm[9];
-    for (uint i = 0; i < 9; i++) {
-        uint c = tid + i * 256;
-        nd[i] = bf(d[c] * r.x);
-        nm[i] = bf(m[c] * r.y);
-    }
-    for (uint row = 0; row < 64; row++) {
-        device const ushort *w = W + row * 2 * H;
-        float acc = 0;
-        for (uint i = 0; i < 9; i++) {
-            uint c = tid + i * 256;
-            acc += widen(w[c]) * nd[i] + widen(w[H + c]) * nm[i];
-        }
-        acc = simd_sum(acc);
-        if (simd_is_first()) part[sg][row] = acc;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (tid < 64) {
-        float acc = 0;
-        for (uint i = 0; i < 8; i++) acc += part[i][tid];
-        h[tid] = bf(acc);
+    for (uint c = tid; c < H; c += 256) {
+        n[c] = bf(d[c] * r.x);
+        n[H + c] = bf(m[c] * r.y);
     }
 }
 

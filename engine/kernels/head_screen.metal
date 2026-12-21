@@ -92,7 +92,8 @@ kernel void head_screen5f(device const uchar *codes [[buffer(0)]],
 kernel void head_reduce_max(device const float *low [[buffer(0)]],
                             device float *partial [[buffer(1)]],
                             device uint *ctrl [[buffer(2)]],
-                            constant HeadReduceArgs &a [[buffer(3)]],
+                            device uint *fargs [[buffer(3)]],
+                            constant HeadReduceArgs &a [[buffer(4)]],
                             uint gid [[threadgroup_position_in_grid]],
                             uint tid [[thread_position_in_threadgroup]],
                             uint nt [[threads_per_threadgroup]],
@@ -107,7 +108,7 @@ kernel void head_reduce_max(device const float *low [[buffer(0)]],
         float x = -INFINITY;
         for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
         partial[gid] = x;
-        if (gid == 0) { ctrl[0] = 0; ctrl[3] = 0; }
+        if (gid == 0) { ctrl[0] = 0; ctrl[3] = 0; fargs[0] = 0; }
     }
 }
 
@@ -116,7 +117,8 @@ kernel void head_compact(device const float *high [[buffer(0)]],
                          device uint *ids [[buffer(2)]],
                          device uint *ctrl [[buffer(3)]],
                          device const float *low [[buffer(4)]],
-                         constant HeadCompactArgs &a [[buffer(5)]],
+                         device uint *fargs [[buffer(5)]],
+                         constant HeadCompactArgs &a [[buffer(6)]],
                          uint gid [[threadgroup_position_in_grid]],
                          uint tid [[thread_position_in_threadgroup]],
                          uint nt [[threads_per_threadgroup]]) {
@@ -132,6 +134,7 @@ kernel void head_compact(device const float *high [[buffer(0)]],
         lo_s = x;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (gid == 0 && tid == 0 && ctrl[4] != 0) fargs[0] = a.rows;
     float lo = lo_s;
     uint stride = a.ng * nt;
     for (uint i = gid * nt + tid; i < a.rows; i += stride) {
@@ -139,12 +142,16 @@ kernel void head_compact(device const float *high [[buffer(0)]],
         float lv = low[i];
         if (!isfinite(hv) || !isfinite(lv)) {
             atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
+            fargs[0] = a.rows;
             continue;
         }
         if (hv >= lo) {
             uint pos = atomic_fetch_add_explicit((device atomic_uint *)&ctrl[0], 1u, memory_order_relaxed);
             if (pos < a.cap) ids[pos] = i;
-            else atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
+            else {
+                atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
+                fargs[0] = a.rows;
+            }
         }
     }
 }

@@ -2,7 +2,7 @@
 @main
 struct CheckKVLayout {
     static func main() {
-        for cap in [1, 64, 1023, 1024, 1025, 2049, 8192, 524288] {
+        for cap in [1, 64, 1023, 1024, 1025, 1055, 1056, 1057, 2049, 8192, 524288] {
             let kv = KVLayout(cap: cap)
             precondition(kv.starts.count == 48)
             // In the expanded graph every sixth visit is global, including each pass of the core.

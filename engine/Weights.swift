@@ -16,7 +16,9 @@ struct Weights {
         let base = mmap(nil, mapped, PROT_READ, MAP_SHARED, fd, 0)!
         precondition(base != MAP_FAILED, "mmap failed")
         close(fd)
-        guard let b = device.makeBuffer(bytesNoCopy: base, length: mapped, options: .storageModeShared) else {
+        // Encoded commands may keep the buffer alive after Weights is gone.
+        guard let b = device.makeBuffer(bytesNoCopy: base, length: mapped, options: .storageModeShared,
+                                        deallocator: { address, size in munmap(address, size) }) else {
             fatalError("no-copy buffer of \(mapped) bytes refused; device limit \(device.maxBufferLength)")
         }
         buffer = b

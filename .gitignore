@@ -4,3 +4,5 @@ probes/.lease/
 lean/**/.lake/
 __pycache__/
 *.npz
+
+/.bus/

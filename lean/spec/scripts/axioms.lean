@@ -13,3 +13,4 @@ import IxSpec
 #print axioms IxSpec.NoLoss.zero_skip
 #print axioms IxSpec.BlockCode.decode_encode
 #print axioms IxSpec.BlockCode.encode_lt
+#print axioms IxSpec.NoLoss.zero_skip_float

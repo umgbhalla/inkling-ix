@@ -132,4 +132,22 @@ theorem zero_skip {κ : Type*} [Fintype κ] (w x : κ → ℝ) :
   intro k _ hk hx
   exact hk (by rw [hx, mul_zero])
 
+/-- M3 for floats. `step` is any accumulate operation (fma with its real rounding);
+no algebraic law is assumed. If a skippable column leaves every reachable accumulator
+unchanged, a fixed-order chain over the kept columns gives identical bits.
+
+For IEEE fma the invariant is "`acc` is not -0": a chain started at +0 keeps it under
+round-to-nearest, and `fma(w, ±0, acc) = acc` for finite `w` and such `acc`. -/
+theorem zero_skip_float {α κ : Type*} (step : α → κ → α) (keep : κ → Bool) (Inv : α → Prop)
+    (hinv : ∀ a k, Inv a → Inv (step a k))
+    (hskip : ∀ a k, Inv a → keep k = false → step a k = a)
+    (ks : List κ) (a : α) (ha : Inv a) :
+    (ks.filter keep).foldl step a = ks.foldl step a := by
+  induction ks generalizing a with
+  | nil => rfl
+  | cons k ks ih =>
+    cases hk : keep k with
+    | true => simpa [List.filter_cons, hk] using ih _ (hinv a k ha)
+    | false => simpa [List.filter_cons, hk, hskip a k ha hk] using ih a ha
+
 end IxSpec.NoLoss

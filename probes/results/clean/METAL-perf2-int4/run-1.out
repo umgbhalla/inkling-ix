@@ -1,0 +1,1 @@
+INT4 C[0,0]=16.0 (expect signed low-nibble sum=16.0; unsigned=32.0; high-nibble=0.0)

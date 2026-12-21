@@ -63,7 +63,18 @@ Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/mmap_probe.swift`, 128 MB file
   serialized GPU page faults hurting real prefill badly (2.82 vs 17.5 tok/s on M4 Max [S]) and AGX caches
   are not coherent across two MTLBuffer VAs aliasing one physical slab — wrap each slab once.
 
-### 5. MPP bf16 accumulation precision — fp32 confirmed
+### 5. MPP int4b/uint4b runtime packing verified — low-nibble-first signed int4 [M]
+Raw: `METAL-perf2-int4` ixprobe run (`probes/metal-undoc/int4_probe.swift`, `mpp_int4.metal`).
+- Host `MTLTensorDataType.int4` (macOS 26.4+) works with MTL4 tensor/argument-table path; sub-byte
+  stride must be padded to 128 B: for `N=32,K=32` B dims `[N,K]` used strides `[1,256]` (128 B per k-plane).
+- Crafted B: 8 planes of -1 (`0xf`) + 24 planes of +1 (`0x1`) at low nibble of each 128 B plane;
+  kernel `half×int4b→float` returned **C[0,0]=16.0** = signed low-nibble sum (−8+24), ruling out
+  unsigned (32.0) and high-nibble-first (0.0). Confirms low nibble = first element and signed two's
+  complement; matches static header analysis [S] + web prior [S].
+- Verdict: **capability verified**; expected no native M4 throughput win (web: M4 Pro int8 accumulator
+  >2^24 float-rounding hazard [S]); use L4 only with accuracy tests.
+
+### 6. MPP bf16 accumulation precision — fp32 confirmed
 Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/bf16_num_probe.swift`, crafted M=64,N=32,K=256 bf16
 matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16→float output **C[0,0]=2303.0**
 (bf16 accumulation would lose the 1s → ~2048): accumulation is fp32/wide, consistent with Rigel [S].

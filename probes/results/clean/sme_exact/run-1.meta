@@ -1,0 +1,6 @@
+probe=sme_exact run=1 clean=1 reasons=none
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/sme_exact
+wall_s=0.464
+pre_load=1.65 pre_gpu=0 post_load=1.65 post_gpu=0 max_other_cpu=18.2
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=312343612 after=312343596

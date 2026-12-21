@@ -1,0 +1,6 @@
+probe=sync run=2 clean=0 reasons= gpu_busy_after=100%
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/sync
+wall_s=22.427
+pre_load=1.64 pre_gpu=0 post_load=1.22 post_gpu=100 max_other_cpu=31
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311733896 after=311736792

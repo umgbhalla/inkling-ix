@@ -1,0 +1,6 @@
+probe=selftest run=2 clean=1 reasons=none
+cmd=/bin/sh -c echo scratch=$IX_SCRATCH; touch $IX_SCRATCH/x; sleep 1
+wall_s=1.044
+pre_load=1.86 pre_gpu=0 post_load=1.86 post_gpu=0 max_other_cpu=2.2
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=312360696 after=312360688

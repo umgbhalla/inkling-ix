@@ -1,0 +1,1 @@
+sme_load nt=12 blocks=420 wall=9.827s TFLOPS=8.40

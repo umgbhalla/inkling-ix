@@ -1,0 +1,6 @@
+probe=lat run=5 clean=0 reasons= other_cpu=100% gpu_busy_after=100%
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/lat
+wall_s=42.093
+pre_load=2.69 pre_gpu=0 post_load=1.91 post_gpu=100 max_other_cpu=100
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311734676 after=311734244

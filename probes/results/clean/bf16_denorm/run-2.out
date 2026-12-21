@@ -1,0 +1,12 @@
+== bf16 scalar type 'bfloat' ==
+  MSL 3.1: bfloat compiles+runs; float->bfloat matches RNE 32/32, truncation 20/32
+  MSL 3.2: bfloat compiles+runs; float->bfloat matches RNE 32/32, truncation 20/32
+  MSL 4.0: bfloat compiles+runs; float->bfloat matches RNE 32/32, truncation 20/32
+== simdgroup_bfloat8x8 ==
+  MSL 3.1: simdgroup_bfloat8x8 compiles+runs; out[0]=0x41046900
+  MSL 4.0: simdgroup_bfloat8x8 compiles+runs; out[0]=0x41046900
+== fp32 denormals ==
+  mathMode=safe: den*1=0x00000000(FLUSHED) den+den=0x00000000(FLUSHED) small*small=0x00000000(FLUSHED) fma->den=0x00000000(FLUSHED) den*2=0x00000000(FLUSHED)
+  mathMode=relaxed: den*1=0x00000000(FLUSHED) den+den=0x00000000(FLUSHED) small*small=0x00000000(FLUSHED) fma->den=0x00000000(FLUSHED) den*2=0x00000000(FLUSHED)
+  mathMode=fast: den*1=0x00000000(FLUSHED) den+den=0x00000000(FLUSHED) small*small=0x00000000(FLUSHED) fma->den=0x00000000(FLUSHED) den*2=0x00000000(FLUSHED)
+cpu reference: 0x00000001 0x00400001 0x000116c2 0x000116c3 0x00000002

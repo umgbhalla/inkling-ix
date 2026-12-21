@@ -1,0 +1,102 @@
+#!/bin/bash
+# ixprobe: run one measurement politely and verifiably.
+#   idle gate -> lease -> bounded run with load trace -> contamination check -> cleanup
+# Usage: ixprobe <probe-id> [--repeat N] [--timeout S] [--lease gpu|mem|cpu] [--max-wait S] -- <command...>
+# The command gets IX_SCRATCH (private dir, always deleted) and IX_RUN (run index).
+# Results: probes/results/clean/<probe-id>/run-<k>.{out,trace,meta}; dirty runs are kept but marked.
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ID="$1"; shift
+REPEAT=5; TIMEOUT=60; LEASE=gpu; MAXWAIT=1800
+LOAD_MAX=${IX_LOAD_MAX:-3.0}; GPU_IDLE_MAX=${IX_GPU_IDLE_MAX:-5}; OTHER_CPU_MAX=${IX_OTHER_CPU_MAX:-60}
+while [ "$1" != "--" ]; do
+  case "$1" in
+    --repeat) REPEAT="$2"; shift 2;; --timeout) TIMEOUT="$2"; shift 2;;
+    --lease) LEASE="$2"; shift 2;; --max-wait) MAXWAIT="$2"; shift 2;;
+    *) echo "unknown arg $1" >&2; exit 2;;
+  esac
+done
+shift
+OUT="$ROOT/probes/results/clean/$ID"; mkdir -p "$OUT"
+LEASEDIR="$ROOT/probes/.lease"; mkdir -p "$LEASEDIR"
+SCRATCH=""; MONPID=""; HELD=""
+
+cleanup() {
+  [ -n "$MONPID" ] && kill "$MONPID" 2>/dev/null
+  [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
+  [ -n "$HELD" ] && rm -rf "$HELD"
+}
+trap cleanup EXIT INT TERM
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+gpu_util() { ioreg -r -c IOAccelerator -d 1 | sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p' | head -1; }
+on_ac() { pmset -g batt | head -1 | grep -q "AC Power" && echo 1 || echo 0; }
+
+idle_ok() {
+  awk -v l="$(load1)" -v m="$LOAD_MAX" 'BEGIN{exit !(l<m)}' || return 1
+  [ "$(gpu_util)" -le "$GPU_IDLE_MAX" ] 2>/dev/null || return 1
+  return 0
+}
+
+take_lease() {
+  local d="$LEASEDIR/$LEASE"
+  if mkdir "$d" 2>/dev/null; then echo $$ > "$d/pid"; HELD="$d"; return 0; fi
+  local p; p=$(cat "$d/pid" 2>/dev/null)
+  if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$d"; take_lease; return $?; fi
+  return 1
+}
+
+wait_ready() {
+  local waited=0 back=5
+  while :; do
+    if idle_ok && take_lease; then
+      if idle_ok; then return 0; fi
+      rm -rf "$HELD"; HELD=""
+    fi
+    [ "$waited" -ge "$MAXWAIT" ] && { echo "ixprobe: gave up waiting after ${waited}s (busy)" >&2; return 1; }
+    sleep "$back"; waited=$((waited+back)); [ "$back" -lt 60 ] && back=$((back*2))
+  done
+}
+
+monitor() { # t, load1, gpu util, top other process cpu%
+  local self="$1"
+  while :; do
+    other=$(ps -Ao pid,ppid,pcpu,comm | awk -v s="$self" 'NR>1 && $1!=s && $2!=s {print $3, $4}' | sort -rn | head -1)
+    printf "%s %s %s %s\n" "$(date +%s.%N 2>/dev/null || date +%s)" "$(load1)" "$(gpu_util)" "$other"
+    sleep 0.5
+  done
+}
+
+df_free() { df -k "$ROOT" | awk 'NR==2{print $4}'; }
+
+for k in $(seq 1 "$REPEAT"); do
+  wait_ready || exit 3
+  SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/ixprobe.$ID.XXXXXX")
+  free0=$(df_free); pre_load=$(load1); pre_gpu=$(gpu_util)
+  monitor $$ > "$OUT/run-$k.trace" & MONPID=$!
+  t0=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+  IX_SCRATCH="$SCRATCH" IX_RUN="$k" perl -e 'alarm shift; exec @ARGV' "$TIMEOUT" "$@" > "$OUT/run-$k.out" 2>&1
+  rc=$?
+  t1=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+  kill "$MONPID" 2>/dev/null; wait "$MONPID" 2>/dev/null; MONPID=""
+  sleep 2; post_load=$(load1); post_gpu=$(gpu_util)
+  rm -rf "$SCRATCH"; SCRATCH=""
+  free1=$(df_free)
+  maxother=$(awk '{print $4+0}' "$OUT/run-$k.trace" | sort -rn | head -1)
+  clean=1; why=""
+  [ "$rc" -ne 0 ] && { clean=0; why="$why exit=$rc"; }
+  awk -v v="${maxother:-0}" -v m="$OTHER_CPU_MAX" 'BEGIN{exit !(v>m)}' && { clean=0; why="$why other_cpu=${maxother}%"; }
+  [ "${post_gpu:-0}" -gt "$GPU_IDLE_MAX" ] 2>/dev/null && { clean=0; why="$why gpu_busy_after=${post_gpu}%"; }
+  leak=$(( free0 - free1 )); [ "$leak" -gt 1048576 ] && { why="$why disk_delta_kb=$leak"; }
+  cat > "$OUT/run-$k.meta" <<EOF
+probe=$ID run=$k clean=$clean reasons=${why:-none}
+cmd=$*
+wall_s=$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')
+pre_load=$pre_load pre_gpu=$pre_gpu post_load=$post_load post_gpu=$post_gpu max_other_cpu=${maxother:-0}
+on_ac=$(on_ac) macos=$(sw_vers -buildVersion) model=$(sysctl -n hw.model)
+disk_free_kb_before=$free0 after=$free1
+EOF
+  rm -rf "$HELD"; HELD=""
+  echo "ixprobe $ID run $k: clean=$clean ${why}"
+  sleep 3
+done

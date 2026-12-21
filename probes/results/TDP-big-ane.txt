@@ -1,0 +1,1 @@
+ane_load shape=128x2304x65536 preds=2856 wall=8.00s avg_TFLOPS=13.80 ms_per=2.801

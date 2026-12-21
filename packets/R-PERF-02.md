@@ -1,18 +1,18 @@
 ```text
 id:         R-PERF-02
 level:      L4
-module:     ix-bench
+module:     ix-hwmodel / ix-apple-private
 status:     partial
-owner:      —
-depends:    R-PRV-02
-produces:   Read-only battery/AC, pmset and display-state baseline for the thermal probe
-acceptance: Sustained vs burst curves on battery and AC, display on/off [M]
-branch:     pk/R-PERF-02
+owner:      coordinator (co-execution/TDP web+local research)
+depends:    —
+produces:   probes/results/CO-TDP.md + TDP-*.txt
+acceptance: findings tagged [M]/[S]/[E]; status updated in spec/13
+branch:     —
 ```
 
-## Findings
-- `pmset -g batt`: AC Power; InternalBattery-0 80%, AC attached; not charging present: true [M].
-- `pmset -g`: SleepDisabled 1, sleep 0 (prevented by caffeinate pid 22480, 300 s assertion), displaysleep 10, powermode 0; no thermal warning/performance/CPU power status recorded [M].
-- Display: external EPSON PJ 1920×1200 @60 Hz, Main Display Yes, Online Yes, Display Asleep: Yes; no built-in display listed (clamshell/external state) [M].
-- Needed for later probe: physical AC unplug for battery runs, wake display/`caffeinate -d` for display-on vs release assertions for display-off, IOReport Energy Model/GPU Stats telemetry (no sudo; AMC Stats needs root), and 10+ min sustained load protocol with cooldown [M/E].
-- Details: `probes/results/PERF-02.md`.
+# GAP-PERF-02 — findings
+
+Status: **partial**. Details: `probes/results/CO-TDP.md`.
+
+AC-only: clean 30 s sustained GPU half-MMA 15.56 TFLOPS stable (p10 15.55, p90 15.57); 10 s all-three ~95 W SoC rails, GPU 14.99 TFLOPS (−4.0%); no throttling observed. TDP context sourced: M4 Max 16" 50 W CPU PL1 / 57 W PL2, 75 W GPU TDP, 140 W adapter, ~144 W peak → ~120 W sustained system, 14" throttles 10–20%, Low Power caps GPU ~33% / CPU ~80%.
+Still open: battery/unplugged and display-on 10-minute thermal soak; ANE ~4 min heat slowdown (seen on M6) not measured on this M4 Max.

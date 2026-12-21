@@ -1,0 +1,13 @@
+CPU Energy           unit=0x300007c00000000 val=1374
+GPU                  unit=0x300007c00000000 val=774634
+AFR                  unit=0x300007c00000000 val=1653
+ISP                  unit=0x300007c00000000 val=25
+AVE                  unit=0x300007c00000000 val=31
+MSR                  unit=0x300007c00000000 val=31
+AMCC                 unit=0x300007c00000000 val=14343
+DCS                  unit=0x300007c00000000 val=8402
+DRAM                 unit=0x300007c00000000 val=5720
+DISP                 unit=0x300007c00000000 val=9
+DISPEXT              unit=0x300007c00000000 val=59
+GPU Energy           unit=0x300007600000000 val=774242841612
+sampled 10000 ms, 12 channels printed

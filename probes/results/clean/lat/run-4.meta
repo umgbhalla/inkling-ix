@@ -1,0 +1,6 @@
+probe=lat run=4 clean=0 reasons= other_cpu=1195%
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/lat
+wall_s=27.242
+pre_load=0.83 pre_gpu=0 post_load=3.65 post_gpu=0 max_other_cpu=1195
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=312325628 after=312324468

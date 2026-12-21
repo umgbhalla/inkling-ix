@@ -1,0 +1,3 @@
+FMOPA f32 (K=64, 256 elems): match fmaf-chain 256, mul-then-add 149
+BFMOPA bf16->f32: match fma(even then odd) 26, fma(odd then even) 20, single-round sum 24, round-pair-then-add 19, pair-RTO-then-RNE-add 26, all-RTO 256 (of 256)
+FMOPA f16->f32: match fma(even then odd) 55, fma(odd then even) 61, single-round sum 146, round-pair-then-add 256 (of 256)

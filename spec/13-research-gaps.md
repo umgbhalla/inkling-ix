@@ -17,11 +17,11 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 | P3 | 3 |
 | Total | 71 |
 
-| Status (backfill 2026-12-21 + NPU probe pass) | Count |
+| Status (backfill 2026-12-21 + NPU/co-execution probe passes) | Count |
 |---|---|
 | closed | 13 |
-| partial | 45 |
-| open | 13 |
+| partial | 47 |
+| open | 11 |
 | New gaps (section P, all open) | 57 (P0 10, P1 27, P2 15, P3 5) |
 
 See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap cards. Findings use the tags above; "claimed, not confirmed" marks reader claims a verifier rejected or could not check.
@@ -55,7 +55,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 | GAP-GPU-11 | P0 | closed | objc2-metal (Rust bindings) coverage of Metal 4: MTL4CommandQueue, argument tables, resi… |
 | GAP-GPU-12 | P0 | partial | GPU-wired memory cap at default iogpu.wired_limit_mb=0: exact bytes. |
 | GAP-CO-01 | P0 | partial | How much does each unit (GPU, CPU-SME2, ANE) slow the others when running at the same ti… |
-| GAP-CO-02 | P1 | open | Cross-unit sync latency (GPU→CPU event, CPU→GPU, ANE↔GPU). |
+| GAP-CO-02 | P1 | partial | Cross-unit sync latency (GPU→CPU event, CPU→GPU, ANE↔GPU). |
 | GAP-CO-03 | P1 | partial | Power/thermal limits when all units run: does the GPU clock drop when CPU or ANE load ri… |
 | GAP-MOD-01 | P0 | partial | Is refmath.md exactly right? Every equation checked against SGLang source line by line. |
 | GAP-MOD-02 | P0 | partial | NVFP4 nibble order, E4M3 scale layout, per-tensor amax and outer_scale_denominator seman… |
@@ -84,7 +84,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 | GAP-PRV-02 | P1 | partial | Which IOReport channels exist on M4 Max / macOS 26.5.2 (GPU/CPU/ANE/DRAM energy, bandwid… |
 | GAP-PRV-03 | P2 | partial | AGXGPURawCounter / Metal counter sets: what per-kernel counters are readable? |
 | GAP-PERF-01 | P0 | partial | Measured tok/s and TTFT of llama.cpp and MLX for Inkling-2-Mini(-Base) on this Mac over … |
-| GAP-PERF-02 | P1 | open | Sustained vs burst performance on battery and AC, display on/off. |
+| GAP-PERF-02 | P1 | partial | Sustained vs burst performance on battery and AC, display on/off. |
 | GAP-PERF-03 | P0 | partial | Is the byte model right? Dense bf16 2.72 GB + experts 1.84 GB + unembed 0.92 GB per token. |
 | GAP-DAT-01 | P0 | partial | Which fixed corpus and prompt set for accuracy (perplexity, KL, top-1) on a Base model? |
 | GAP-DAT-02 | P1 | open | Capability evals suitable for a Base model (few-shot) to gate FAST modes. |
@@ -225,6 +225,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Done when:** Handoff latency [M] + working sample.
 - **Status:** partial
 - **Findings:**
+  - [S] Inkling port: ANE I/O is IOSurface-backed zero-copy CPU↔ANE, but running an ANE drafter alongside GPU decode consumed 13.4% GPU bandwidth and 214 µs sync — huggingface.co/blog/alexpospekhov/inkling-2-mini-apple-silicon; private ANE↔MTLSharedEvent path still untested (see CO-TDP.md).
   - [S] Private-path I/O is IOSurface-backed, zero-copy CPU↔ANE; uniform-size and alphabetical binding rules — https://arxiv.org/abs/2603.06728 §2.1, Table 3.
   - [S] maderix README lists GPU↔ANE demos (gpu_ane_share.m, gpu_prefill_ane_decode.m) but those files are absent at HEAD d91c984 — unverified.
   - [S] 0x1d multi-input limit did not reproduce on macOS 26.3.1/27; likely compile-cache key collision — https://github.com/maderix/ANE/issues/56.
@@ -470,6 +471,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Done when:** 3×3 slowdown matrix [M].
 - **Status:** partial
 - **Findings:**
+  - [M] this Mac all-three 10 s: GPU half-MMA 15.61→14.99 TFLOPS (−4.0%), CPU SME f16 8.43→8.40 (−0.4%), ANE matmul 9.51→10.64 (no slowdown); SoC rails GPU 83.2 W + CPU 8.6 W + ANE 2.2 W + DRAM 1.4 W ≈ 95 W vs GPU-alone 77.5 W — probes/results/CO-TDP.md, TDP-*.txt.
+  - [M] shared-DRAM contention: GPU 1 GiB read 510.4 GB/s alone → 384.9 GB/s (−24.6%) while ANE streams 302 MB weights (13.7 TFLOPS, ~107 GB/s); ANE unchanged 13.67→13.80 TFLOPS — probes/results/CO-TDP.md.
+  - [S] community evidence that coupling is shared DRAM, not power/clock: FusionML decode cannot benefit (bandwidth-bound) and prefill CPU+GPU row-split gives 1.15–1.38× (arXiv 2607.22785); MacPaw concurrent ANE+GPU weight reads add only 5/11/5% bandwidth on M2/M3/M4 Pro (research.macpaw.com); alexpospekhov Inkling port: ANE drafter cut GPU BW 13.4%, GPU 337.1→291.9 GB/s (−15.5%) vs ANE −1.2% (huggingface.co/blog/alexpospekhov/inkling-2-mini-apple-silicon, DECISION_LOG.md); Anemll M6 contention is DRAM not power/clock, GPU stays 1735 MHz, ANE slows 30–45% after ~4 min heat; dual-path GPU+ANE −15% both (github.com/MidasMulli/dual-path-inference).
   - [S] M4 Pro: SME and CPU compute near-additive (2.92+1.85→4.27 TFLOP/s fp16) but read bandwidth is not (CPU 247, SME 224 GB/s, mixed no higher) — https://arxiv.org/pdf/2606.16332.
   - No source on GPU/ANE co-run slowdown on M4 Max.
 
@@ -479,8 +483,11 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Ping-pong probes.
 - **Done when:** Latencies [M].
-- **Status:** open
+- **Status:** partial — local CPU↔GPU sync p50 ~71 µs (commit→complete p50 72 µs) and ANE Core ML floor ~120 µs measured [M]; web ANE sync 214 µs (Inkling port) and ANE startup 0.20–0.27 ms/call (M6) [S]; ANE↔GPU hardware event path still untested. See probes/results/CO.md, CO-TDP.md.
 - **Findings:**
+  - [M] CPU↔GPU MTLSharedEvent roundtrip p50 70.9 µs / p90 96.9 / p99 130.1 µs (500 samples); empty commit→complete p50 72.0 µs; in-encoder dispatch+memoryBarrier 0.68 µs — probes/results/CO.md, probes/sync.swift, probes/lat.swift.
+  - [M] smallest ANE-preferred Core ML graph (transpose 1×128×2304) p50 119.9 µs / p99 141 µs (2000 runs); CPU tiny-graph floor ~30 µs; includes host/I/O — probes/results/ANE.md, ANE-dispatch.txt.
+  - [S] alexpospekhov Inkling port reports ANE took 13.4% GPU BW + 214 µs sync when run alongside GPU; Anemll M6 ANE fixed start-up 0.20–0.27 ms/call; MacPaw/FusionML report ANE dispatch overhead excludes layer-granularity splitting (CO-TDP.md).
   - No latency source. Related: GPU event waits abort ~5 s (M1) — https://github.com/JuliaGPU/Metal.jl/pull/1098.
 
 ### GAP-CO-03 (P1)
@@ -491,6 +498,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Done when:** Curves [M].
 - **Status:** partial
 - **Findings:**
+  - [M] 10 s all-three load (GPU MMA + 12-thread SME + ANE matmul): SoC rails GPU 83.2 W, CPU 8.6 W, ANE 2.2 W, DRAM 1.4 W ≈ 95 W; GPU 14.99 TFLOPS (−4.0%), SME 8.40 (−0.4%), ANE 10.64 (no slowdown). Solo: GPU 77.5 W (15.61 TFLOPS), ANE 2.0 W (9.51 TFLOPS), SME 7.6 W CPU (8.43 TFLOPS) — CO-TDP.md.
+  - [M] clean 30 s AC GPU-only MMA 15.56 TFLOPS stable (no throttling over 30 s); 10 s all-unit burst is not a thermal soak — PERF-02/CO-TDP.md.
+  - [S] M4 Max 16" TDP: CPU 57 W PL2 / 50 W PL1 sustained, GPU 75 W TDP, 140 W adapter, system ~144 W peak then ~120 W sustained, cooling limits simultaneous CPU+GPU (notebookcheck review); Mac Studio M4 Max max 145 W (Apple); Low Power caps GPU ~33% / CPU ~80%; 14" throttles 10–20% (MacRumors). Anemll M6: ANE slows 30–45% after ~4 min continuous heat, GPU does not; coupling follows DRAM not power/clock — still need a 10+ min M4 Max soak.
   - [M] unprivileged channels exist for the measurement: GPUPH and GPU_CLTM P-state residency, GPU Throttler Counters, 13 ANE_THROTTLE rows, Energy Model GPU/ANE/CPU — /private/tmp/claude-501/s/418748911588/scratchpad/prv/ioreport_channels.tsv.
   - [S] M4 Max GPU rail ~42 W sustained matmul; short kernels clock-bimodal (4.65 vs 6.5 TFLOP/s at 512³) — https://arxiv.org/pdf/2606.12765. Measurement not run.
 
@@ -856,8 +866,11 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** P-THERM.
 - **Done when:** Curves [M].
-- **Status:** open
+- **Status:** partial — AC 30 s sustained GPU 15.56 TFLOPS stable; 10 s all-three ~95 W rails with no throttling; TDP envelope sourced (120–144 W system) [M/S]; battery/unplugged and 10-min soak still open. See probes/results/CO-TDP.md.
 - **Findings:**
+  - [M] AC-only: clean 30 s sustained GPU half-MMA 15.56 TFLOPS stable (p10 15.55, p90 15.57); 10 s all-three burst ~95 W SoC rails, GPU 14.99 TFLOPS (−4.0%); no thermal throttling observed in these short runs — CO-TDP.md, TDP-*.txt.
+  - [S] TDP context: M4 Max 16" CPU 50 W PL1 / 57 W PL2, GPU 75 W TDP, 140 W adapter; system ~144 W peak then ~120 W sustained; 14" throttles 10–20%; Low Power GPU ~33% / CPU ~80%; High Power fan strategy — notebookcheck, MacRumors, Eclectic Light (links in CO-TDP.md).
+  - Still open: battery/unplugged and display-on 10-minute thermal soak; ANE 4-minute heat slowdown seen on M6 (30–45%) not yet measured on this M4 Max.
   - No reader covered this.
 
 ### GAP-PERF-03 (P0)
@@ -1036,6 +1049,7 @@ I had not looked at any GitHub issue, PR or Hugging Face discussion before this 
 - **Correction (verified):** Known-now correction: 68.8 tok/s is not plain exact decode: M3 Max, DFlash 2 tree speculation (separate 495M Q4 block-diffusion drafter; lossless part) with dense projections quantized BF16→Q8 g64 (KL 0.0027, lossy part). Not comparable to the ~74 tok/s exact bf16 ceiling [E]. Comparable plain-decode figures: 39.28 tok/s official weights M4 Max (MLX), 55.4 lossy pack M3 Max (Strata) [S https://github.com/alexpospekhov/inkling-2-mini-apple-silicon ARTICLE.md L29; https://huggingface.co/blog/alexpospekhov/inkling-2-mini-apple-silicon; https://github.com/ml-explore/mlx-lm/pull/2086].
 - **Correction (verified):** Known-now correction: "unsloth #47" and "unsloth GGUF #28" are HF discussions on unsloth/Inkling-2-Mini-GGUF, not GitHub issues: #47 Ollama on M4 Air 16GB Q2_K_XL (16.2 tok/s), #28 mainline b12721 on M5 Max with DSpark [S https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/discussions/47 ; /discussions/28].
 - **Findings:**
+  - [S] Inkling Mac port detailed: alexpospekhov Pure Apple Core AI 68.8 tok/s (M3 Max, macOS 27.3b2) / 66.4 b3, 2.4–2.9 GB dirty RAM, 18.6 GB clean mmap; Swift 6+mlx-swift 65.7 tok/s lossless / 76.3 mean / 95.4 JSON, 768K sparse context 52.5 tok/s; Vision ViT on ANE 18.5 ms/crop (3.61× vs GPU); ANE drafter concurrent with GPU decode dropped GPU BW 13.4% and was dropped — huggingface.co/blog/alexpospekhov/inkling-2-mini-apple-silicon, docs/DECISION_LOG.md; co-exec/TDP synthesis in probes/results/CO-TDP.md.
   - [S] Best plain decode with official weights on M4 Max 40c: 39.28 tok/s at 4k, 36.06 at 16k (mlx-lm #2086). Strata on M3 Max own SQ-20 pack 40.8 → 55.4 tok/s after 36 patches, 925 → 651 barrier groups at ~5.6 us — https://github.com/chrispatil/inkling-2-mini-metal-kernel-tuning. MacInfer ~25 tok/s M5 Pro 24 GB, ~19 at 31K, official weights + SSD expert streaming — https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/100.
   - [unverified] rflx-infer M4 Max 64GB: 65.8 tok/s target-only on IQ4_NL (lossy), one command buffer + serial encoder, zero barriers (+37.8% over 47.7); 105.3 tok/s with DSpark (instruct); KV-bound past ~48K, plan switch at T=49,152; 40.8 at 128K, 12.0 at 1M — https://huggingface.co/blog/reflexivity/fast-inkling-2-mini-1m-context-on-metal-and-cuda. oMLX M4 Max 128GiB 59.8 prose — https://huggingface.co/thinkingmachines/Inkling-2-Mini/discussions/65.
   - [S] llama.cpp Mac: M3 Max IQ4_NL pp512 497.84 / tg128 32.20 (35.52 with fixed gates, #33773); M3 Ultra tg ~32-33, pp512 ~726 (#32940, #32948); M5 Max UD-Q4_K_XL tg 50 / pp512 1052 (#33034); M4 Max 36GB UD-IQ3_XXS tg 24.4-26.6 on master (#32808); stock Metal at 32K tg 3.95 vs 29.2 with PR #32808 (indexed-bias FA); Unsloth fork M5 Max Q8_0 tg128 54.1 / pp512 1510 (https://github.com/unslothai/llama.cpp/pull/626).

@@ -2,8 +2,8 @@
 id:         R-BF16-WIDEN
 track:      T-REF
 module:     ref/ixref/formats.py
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Lower the cost of loading official BF16 tensors into the CPU reference
 ladder:     L4 [S] numerical reference. Preserve every stored word. No C-mode proof claimed.

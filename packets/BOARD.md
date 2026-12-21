@@ -34,4 +34,4 @@
 | E-LOCAL-KV | T-MODEL | built | - | ix-astra |
 | E-CLI | T-MODEL | built | - | ix-astra |
 | E-WEIGHTS-LIFE | T-MODEL | built | - | ix-astra |
-| R-BF16-WIDEN | T-REF | ready | - | - |
+| R-BF16-WIDEN | T-REF | claimed | - | ix-astra |

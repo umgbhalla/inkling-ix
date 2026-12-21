@@ -35,3 +35,4 @@
 | P-REF-NVFP4 | T-REF | ready | - | - |
 | P-REF-BF16 | T-REF | ready | - | - |
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
+| P-NVFP4-GEMV | T-WEIGHTS | ready | - | - |

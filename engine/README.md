@@ -45,7 +45,7 @@ taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift
 ~~~
 
 Prompts run in chunks of up to 256 tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
-its own copy of the scratch regions. Chunk kernels (gemm_*, expert_*_wide, expert_*_narrow) use Apple's 8x8 matrix instruction.
+its own copy of the scratch regions. Chunk kernels (gemm_32, gemm_8, expert_*_16, expert_*_8) use Apple's 8x8 matrix instruction.
 One-token kernels add in the same order, which is written down in kernels/common.h and measured in probes/chunk-mm. So the chunk size must not change a single bit.
 Check that after touching any kernel:
 

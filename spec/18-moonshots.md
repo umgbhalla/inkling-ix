@@ -85,7 +85,20 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 | + SIMD router (ix-astra) | 53.3 |
 | + certified 5-bit head (ix-metal) | 56.7 |
 | + quantiser (ix-astra) | 61.4-62.4 (runs had CPU noise; ix-astra's clean pair 62.4-62.6) |
+| + expert decode (ix-astra), attention and norms (ix-metal), one sum order (ix-lean) | 66.3-66.5 |
 
-Greedy, 26-token prompt, 127 tokens. Prompts are read 128 tokens at a time: 1,208 tokens at 258 to 295 tok/s [M], against 360 for llama.cpp [M].
+| Reading a 1,208-token prompt | tok/s |
+|---|---|
+| llama.cpp 1.3.0 build, same file as above | 360 |
+| engine/, one token at a time | 49 |
+| + chunks of 32, then 128 tokens, 4x4 tiles | 195, then 258-295 |
+| + matrix instruction, 256 tokens | 365 |
+| + thin tiles for small expert groups | 401 (three clean runs, 3.01 s each) |
+
+Any chunk size gives the same bits as one token at a time. Tested on prompts of 151 and 1,359 tokens, not proved.
+What makes that possible: Apple's 8x8 matrix instruction adds as a plain fused chain, and the one-token kernels now add in the same order
+(probes/chunk-mm/README.md). An 8-token step costs about 59 ms against 15 ms for one token, so drafting needs about 4 accepted tokens per step to pay.
+
+Decode rows: greedy, 26-token prompt, 127 tokens.
 Router, head and quantiser kept all 128 tokens. The controller and block mixing change altered sum order: loss 2.088 against 2.130 for ref/, tokens differ.
 Drafting on Base: see probes/speculation/README.md. The published drafter gives 3.45 tokens per step on code and 1.54 on prose.

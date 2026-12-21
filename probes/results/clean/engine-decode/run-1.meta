@@ -1,6 +1,7 @@
 probe=engine-decode run=1 clean=1 reasons=none
 cmd=/Users/umang/hub/umgbhalla/inkling-ix/engine/build/ix generate /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids 128
-wall_s=3.012
-pre_load=2.50 pre_gpu=0 post_load=2.38 post_gpu=0 max_other_cpu=23.9
+wall_s=2.308
+pre_load=1.78 pre_gpu=0 post_load=1.71 post_gpu=0 max_other_cpu=13.8
 on_ac=1 macos=25F84 model=Mac16,6
-disk_free_kb_before=261736308 after=261736416
+disk_free_kb_before=259875392 after=259875136
+leases=gpu

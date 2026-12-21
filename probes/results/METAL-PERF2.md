@@ -199,6 +199,11 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
 - NaN/Inf-to-full-head fallback in reducer tested (`nan=1 inf=1 clean=0`); softcap+temp+seeded
   Gumbel path validated 471/471 exact for T=0.7/seed=12345 and T=0.5/seed=777, final pipeline
   **747 vs 1778 µs = 2.38x**.
+- Production integration (`ref/ixref/head_screen.py`, `head_screen_cli.swift`,
+  `head_screen_e2e.py`) + formal outward hnorm interval: end-to-end 471-position corpus
+  **greedy 471/471**, **final T=0.7 471/471**, **corrupted-table fallback 471/471** vs CPU
+  reference; GPU runtime batches 16 tokens/command buffer (386ms greedy, 401ms final totals vs
+  30.75s CPU reference both profiles, ~39x this run).
   Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions

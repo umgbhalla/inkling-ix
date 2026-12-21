@@ -86,10 +86,15 @@ let rawb: MTLBuffer = {
 let hp = hb.contents().bindMemory(to: Float.self, capacity: T * D)
 var hnorm = [Float](repeating: 0, count: T)
 for t in 0..<T {
+  // Formally justified outward upper bound for ||h||_2:
+  // bf16/f32 h_k are exact in f64; h_k^2 is exact (48-bit significand < 53);
+  // sequential f64 sum of n=2304 nonnegative terms has relative error
+  // <= (n-1)u/(1-(n-1)u) < 2.6e-13 < 2^-40 (u=2^-53). The 2^-40 nudge
+  // covers sum + f64 sqrt rounding; f32 nextUp covers double->f32 rounding.
   var s = 0.0
   for k in 0..<D { let v = Double(hp[t * D + k]); s += v * v }
-  // outward-rounded upper bound for ||h||_2 (nextUp after double->float conversion)
-  hnorm[t] = Float(s.squareRoot()).nextUp
+  let nudge = 1.0 / 1099511627776.0  // 2^-40
+  hnorm[t] = Float((s * (1.0 + nudge)).squareRoot()).nextUp
 }
 let countp = countb.contents().bindMemory(to: UInt32.self, capacity: 3)
 countp[1] = 1; countp[2] = 1

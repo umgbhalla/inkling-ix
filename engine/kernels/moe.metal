@@ -1,0 +1,141 @@
+// Router, activation quantisation and the 8 chosen experts.
+#include "common.h"
+
+// (L23-L25) zeta -> 8 expert ids (best first, ties to the lower id) and their weights.
+kernel void route(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
+                  device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
+                  uint tid [[thread_position_in_grid]]) {
+    float p[128];
+    bool used[128];
+    for (uint e = 0; e < 128; e++) { p[e] = sigmoid(zeta[e]); used[e] = false; }
+    float g[8], total = 0;
+    for (uint k = 0; k < 8; k++) {
+        uint best = 0;
+        float top = -INFINITY;
+        for (uint e = 0; e < 128; e++)
+            if (!used[e] && p[e] + bias[e] > top) { top = p[e] + bias[e]; best = e; }
+        used[best] = true;
+        ids[k] = best;
+        g[k] = p[best];
+        total += g[k];
+    }
+    for (uint k = 0; k < 8; k++) gamma[k] = 8.0f * g[k] / total;
+}
+
+inline float e4m3(float x) {  // nearest-even, saturating at 448
+    int ex;
+    float a = abs(x);
+    frexp(a, ex);
+    float step = ldexp(1.0f, max(ex - 1, -6) - 3);
+    return copysign(min(rint(a / step) * step, 448.0f), x);
+}
+inline float e2m1(float x) {  // {0,.5,1,1.5,2,3,4,6}, nearest-even
+    float a = min(abs(x), 6.0f);
+    float step = a < 2 ? 0.5f : (a < 4 ? 1.0f : 2.0f);
+    return copysign(rint(a / step) * step, x);
+}
+
+// (Q2) NVFP4 fake quantisation. One threadgroup per row, one thread per block of 16.
+kernel void quant_nvfp4(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                        uint row [[threadgroup_position_in_grid]], uint b [[thread_position_in_threadgroup]],
+                        uint blocks [[threads_per_threadgroup]]) {
+    threadgroup float peaks[144];
+    device const float *in = x + (row * blocks + b) * 16;
+    float peak = 0;
+    for (uint i = 0; i < 16; i++) peak = max(peak, abs(in[i]));
+    peaks[b] = peak;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float amax = 0;
+    for (uint i = 0; i < blocks; i++) amax = max(amax, peaks[i]);
+    float enc = amax > 0 ? 1536.0f / amax : 0.0f;
+    float s6 = e4m3(min(peak * enc / 6.0f, 448.0f)), s4 = e4m3(min(peak * enc / 4.0f, 448.0f));
+    float q6[16], q4[16], err6 = 0, err4 = 0;
+    for (uint i = 0; i < 16; i++) {
+        float v = in[i] * enc;
+        q6[i] = s6 > 0 ? e2m1(v / s6) * s6 : 0.0f;
+        q4[i] = s4 > 0 ? e2m1(v / s4) * s4 : 0.0f;
+        err6 += abs(q6[i] - v);
+        err4 += abs(q4[i] - v);
+    }
+    for (uint i = 0; i < 16; i++) y[(row * blocks + b) * 16 + i] = (err4 < err6 ? q4[i] : q6[i]) * (amax / 1536.0f);
+}
+
+// (X2) MXFP8 fake quantisation. One thread per block of 32.
+kernel void quant_mxfp8(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                        uint b [[thread_position_in_grid]]) {
+    float peak = 0;
+    for (uint i = 0; i < 32; i++) peak = max(peak, abs(x[b * 32 + i]));
+    int ex;
+    float m = frexp(peak / 448.0f, ex);
+    int k = clamp(m > 0.5f ? ex : ex - 1, -127, 127);
+    for (uint i = 0; i < 32; i++) y[b * 32 + i] = ldexp(e4m3(ldexp(x[b * 32 + i], -k)), k);
+}
+
+// (Q1, Q3, Q6) NVFP4 expert rows, 4 rows per threadgroup, 8 weights per lane (ix-astra's layout).
+struct ExpertArgs { uint cols, perSlot; };  // perSlot: each slot has its own input row
+kernel void expert_nvfp4(device const uchar4 *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                         device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
+                         device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
+                         device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
+                         device const half2 *nibbles [[buffer(8)]], device const float *fp8 [[buffer(9)]],
+                         uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
+    uint out = group * 4 + tid / 8, lane = tid % 8;
+    uint slot = out / H, e = ids[slot], words = a.cols / 8;
+    ulong row = ulong(e) * H + out % H;
+    float outer = amax[e] / denom[0];
+    device const uchar4 *w = codes + row * words;
+    device const uchar *s = scales + row * (words / 2);
+    device const float4 *in = x + (a.perSlot ? slot * (a.cols / 4) : 0);
+    float4 p = 0, q = 0;
+    #pragma clang loop unroll_count(3)
+    for (uint i = lane; i < words; i += 8) {
+        uchar4 c = w[i];
+        float scale = fp8[s[i / 2]] * outer;
+        p += in[i * 2] * (float4(half4(nibbles[c.x], nibbles[c.y])) * scale);
+        q += in[i * 2 + 1] * (float4(half4(nibbles[c.z], nibbles[c.w])) * scale);
+    }
+    threadgroup float4 part[64];
+    part[tid * 2] = p;
+    part[tid * 2 + 1] = q;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float sum = 0;
+        for (uint i = 0; i < 16; i++) { float4 t = part[tid * 2 + i]; sum += t.x; sum += t.y; sum += t.z; sum += t.w; }
+        y[out] = bf(sum);
+    }
+}
+
+// (X1, X3, X6) MXFP8 expert rows, 4 rows per threadgroup, 4 weights per lane.
+kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                         device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
+                         device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
+                         device const float *fp8 [[buffer(9)]],
+                         uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
+    uint out = group * 4 + tid / 8, lane = tid % 8;
+    uint slot = out / H, words = a.cols / 4;
+    ulong row = ulong(ids[slot]) * H + out % H;
+    device const uchar4 *w = codes + row * words;
+    device const uchar *s = scales + row * (words / 8);
+    device const float4 *in = x + (a.perSlot ? slot * words : 0);
+    float4 p = 0;
+    #pragma clang loop unroll_count(6)
+    for (uint i = lane; i < words; i += 8) {
+        uchar4 c = w[i];
+        p += in[i] * (float4(fp8[c.x], fp8[c.y], fp8[c.z], fp8[c.w]) * as_type<float>(uint(s[i / 8]) << 23));
+    }
+    threadgroup float4 part[32];
+    part[tid] = p;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float sum = 0;
+        for (uint i = 0; i < 8; i++) { float4 t = part[tid + i]; sum += t.x; sum += t.y; sum += t.z; sum += t.w; }
+        y[out] = bf(sum);
+    }
+}
+
+// (Q4) Rows of h alternate gate and up.
+kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
+                   device float *act [[buffer(2)]], uint i [[thread_position_in_grid]]) {
+    float g = h[2 * i], u = h[2 * i + 1];
+    act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(u / 25) * gamma[i / 1152]);
+}

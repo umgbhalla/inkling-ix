@@ -41,3 +41,8 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   margin + outward rounding; median 5 candidates, p90 149, max 3926, winner kept 471/471, gather
   bit-exact.
   Formal certificate/softcap/Gumbel hardening still required.
+- Integrated screen runtime `probes/metal-undoc/head_screen_cli.swift` + `ref/ixref/head_screen.py`:
+  formal outward hnorm interval (`2^-40` double-sum nudge + f32 nextUp), greedy/final pipelines and
+  NaN/Inf/overflow fallback; E2E on 471 real positions matches CPU reference greedy 471/471,
+  softcap+T=0.7+Gumbel 471/471, corrupted-table fallback 471/471; batch=16 CLI 386/401ms vs CPU
+  reference 30.75s both profiles (~39x; `METAL-PERF2-HEADSCREEN.md`).

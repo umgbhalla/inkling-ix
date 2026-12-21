@@ -10,6 +10,15 @@ idle gate (load < 3, GPU util ≤ 5%) ─▶ lease (gpu|cpu|mem, one holder) ─
 
 Env knobs: IX_LOAD_MAX, IX_GPU_IDLE_MAX, IX_OTHER_CPU_MAX. Other agents: take the same lease before GPU benchmarks.
 
+Each process sample also checks for another executable named `ix`.
+The trace records its PID as `other_engine=PID`. Engines launched by this
+probe through a shell or another child stay in the measured process tree.
+A sampled external engine marks a GPU run dirty. For the CPU and memory
+leases the same rule applies when the GPU is above the idle limit.
+Other CPU and GPU gates still apply. This is sampled evidence. A renamed
+binary or a run between samples can escape detection. All GPU work still
+needs the shared lease. Test with `python3 probes/harness/test_overlap.py`.
+
 All linked Git worktrees use the primary checkout's `probes/.lease`.
 The report stays in the invoking checkout under `probes/results/clean`.
 Standalone copies without Git metadata keep local leases.

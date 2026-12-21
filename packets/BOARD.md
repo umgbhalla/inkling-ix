@@ -28,3 +28,7 @@
 | E-QUANT-NV | T-MODEL | built | - | ix-astra |
 | P-SHARED-LEASE | T-HW | built | - | ix-astra |
 | E-NVFP4-DOT | T-MODEL | built | - | ix-astra |
+| E-LOAD | T-MODEL | built | - | ix-astra |
+| P-PROBE-EXIT | T-HW | built | - | ix-astra |
+| P-LEASE-WAKE | T-HW | built | - | ix-astra |
+| E-LOCAL-KV | T-MODEL | built | - | ix-astra |

@@ -12,7 +12,8 @@ struct Weights {
         precondition(fd >= 0, "cannot open \(path)")
         let size = Int(lseek(fd, 0, SEEK_END)), page = Int(getpagesize())
         let mapped = (size + page - 1) / page * page
-        let base = mmap(nil, mapped, PROT_READ, MAP_PRIVATE, fd, 0)!
+        // Keep the immutable checkpoint pages shared when Metal first reads them.
+        let base = mmap(nil, mapped, PROT_READ, MAP_SHARED, fd, 0)!
         precondition(base != MAP_FAILED, "mmap failed")
         close(fd)
         guard let b = device.makeBuffer(bytesNoCopy: base, length: mapped, options: .storageModeShared) else {

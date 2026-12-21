@@ -1,0 +1,24 @@
+=== fusion ===
+FUSION M=1024 N=1024 K=1024 reps=5 maxDiff=0 plain_ms=2.168 fused_ms=1.371 epi_ms=0.244 plain+epi/fused=1.759x
+FUSION M=2048 N=2048 K=2048 reps=2 maxDiff=0 plain_ms=3.491 fused_ms=3.452 epi_ms=0.383 plain+epi/fused=1.122x
+FUSION M=4096 N=4096 K=4096 reps=1 maxDiff=0 plain_ms=9.820 fused_ms=9.771 epi_ms=0.626 plain+epi/fused=1.069x
+=== math_tax ===
+MATHTAX fast k_exp Gelem_per_s=137.01
+MATHTAX fast k_tanh Gelem_per_s=100.51
+MATHTAX fast k_rsqrt Gelem_per_s=147.49
+MATHTAX fast k_log Gelem_per_s=148.14
+MATHTAX fast k_sigmoid Gelem_per_s=102.68
+MATHTAX fast k_tanh_precise_ns Gelem_per_s=30.71
+MATHTAX precise k_exp Gelem_per_s=105.98
+MATHTAX precise k_tanh Gelem_per_s=30.64
+MATHTAX precise k_rsqrt Gelem_per_s=64.49
+MATHTAX precise k_log Gelem_per_s=85.64
+MATHTAX precise k_sigmoid Gelem_per_s=83.54
+MATHULP fast_tanh max_ulp=24 mean=0.45
+MATHULP precise_ns_tanh max_ulp=2 mean=0.38
+=== mmap ===
+MMAP copy_MB=128 copy_ms=11.51 copy_GBps=11.66 cold_mmap_ms=0.71 cold_shared_ms=0.57 warm_mmap_GBps=451.4 warm_shared_GBps=445.7
+=== ring ===
+RING sync_p50=82.0 us ring_per_step=28.4 us speedup=2.89x (RING=4 DISP=8 N=200)
+=== bf16_num ===
+BF16NUM C[0,0]=2303.0 (exact fp32=2303.0; bf16-accum would lose ones -> ~2048 or worse) C[1,0]=0.000 C[0,1]=0.000

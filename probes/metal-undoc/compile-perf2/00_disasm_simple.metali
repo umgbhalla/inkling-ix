@@ -1,0 +1,15 @@
+# 1 "00_disasm_simple.metal"
+# 1 "<built-in>" 1
+# 1 "<built-in>" 3
+# 689 "<built-in>" 3
+# 1 "<command line>" 1
+# 1 "<built-in>" 2
+#pragma clang module import metal_types /* clang -E: implicit import for #include "metal_types" */
+# 1 "00_disasm_simple.metal" 2
+#pragma clang module import metal_stdlib /* clang -E: implicit import for #include <metal_stdlib> */
+using namespace metal;
+
+kernel void k(device float *out [[buffer(0)]], uint tid [[thread_position_in_grid]]) {
+    float x = float(tid);
+    out[tid] = x * 2.0f + 1.0f;
+}

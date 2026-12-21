@@ -1,0 +1,6 @@
+probe=METAL-perf2-fusion-shapes run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix && timeout 20 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/mpp_fusion_probe /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/mpp_fusion.metallib
+wall_s=0.389
+pre_load=2.59 pre_gpu=0 post_load=2.59 post_gpu=0 max_other_cpu=20.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=299480988 after=299479952

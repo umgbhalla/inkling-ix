@@ -1,0 +1,6 @@
+probe=METAL-perf2-suite run=1 clean=0 reasons= other_cpu=185.6%
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix && bash /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/run_probes3.sh
+wall_s=2.857
+pre_load=2.44 pre_gpu=0 post_load=2.44 post_gpu=0 max_other_cpu=185.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=299486964 after=299485512

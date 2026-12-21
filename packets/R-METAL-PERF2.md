@@ -55,9 +55,10 @@ no kernel panic/GPU reset; lease free.
 - Memory deep dive (`METAL-PERF2-MEMORY.md`): bytesNoCopy full-range wiring + cold mmap ~2 GB/s [S];
   residency idle-unwire ~1–2 s + heartbeat/sharding; cross-VA coherence trap; no buffer cache hints;
   preallocate/in-place KV; power/clock 1.45–3.8× Low vs High Power; ranked probe recipes.
-- Block-code GEMV runtime probe (`METAL-PERF2-BLOCKCODE.md`): codec bit-exact on all 65,536 bf16
-  patterns and 6 shapes, but naive decode GEMV 2.26–3.65× slower than raw (71–101 vs 251–414 GB/s
-  effective) → fails pre-registered keep gate, kill as-is.
+- Block-code GEMV runtime probe (`METAL-PERF2-BLOCKCODE.md`): codec bit-exact (all patterns w=0,
+  explicit mixed spans w=0..8, 6 GEMV shapes), but naive decode GEMV 2.0–3.6× slower than raw
+  (77–147 vs 316–515 GB/s effective) → fails pre-registered keep gate, kill as-is; fast-decode
+  follow-up P-BLOCK-GEMV with ix-astra.
 - Ix-lean kernel designs (`PERF2-IXLEAN-KERNELS.md`): confirmed blockpack descriptor layout matches
   BlockCode.lean; realistic codec ~2.58–2.59 GB/token (saves ~0.91 GB vs raw); GPU GEMV probe plan
   bitwise identical accumulation order. Head screen: fp16-scale 6-bit copy 0.3745 GB; real ||y||≈250–270

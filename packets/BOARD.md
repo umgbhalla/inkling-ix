@@ -29,4 +29,4 @@
 | P-EXPERT-HIST | T-WEIGHTS | ready | - | - |
 | P-BF16-BLOCK | T-WEIGHTS | ready | - | - |
 | P-HEAD-SWEEP | T-WEIGHTS | ready | - | - |
-| P-BLOCKPACK | T-WEIGHTS | claimed | - | ix-astra |
+| P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |

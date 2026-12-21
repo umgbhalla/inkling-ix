@@ -32,6 +32,7 @@ Status: specification. No engine code yet.
 | [spec/12-swarm.md](spec/12-swarm.md) | Agent swarm roles, claim protocol, merge gate, waves |
 | [spec/13-research-gaps.md](spec/13-research-gaps.md) | What is NOT properly researched yet (read before trusting any number) |
 - spec/14-attention.md — FlashAttention 1/2/3/4 mapped to Inkling + M4 Max; attention shortcuts
+- spec/15-perf-search.md — self-improving search for max prefill/decode across token ranges
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
 | [refsrc/](refsrc/) | Vendored SGLang Inkling2 reference sources (Apache-2.0) |

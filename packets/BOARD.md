@@ -19,3 +19,5 @@
 | K-RELBIAS | T-KERN | draft | C-OP | — |
 | L-ATTN | T-LEAN | draft | C-NUM | — |
 | P-ATTN-PROBES | T-HW | ready | — | — |
+| S-PERFSEARCH | T-SEARCH | draft | C-PLAN, C-MACHINE, ix-bench | — |
+| S-SIM-CAL | T-SEARCH | draft | C-MACHINE | — |

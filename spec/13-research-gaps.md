@@ -1634,3 +1634,45 @@ Deduplicated across reader families. Source family notes: docs/research/notes/<f
 - **How to close:** Prototype sweep.
 - **Done when:** Crossover table [M].
 - **Status:** open
+
+## R. Performance search (spec/15)
+
+### GAP-PS-01 (P1)
+- **Question:** Acceptance rate of 1-pass self-draft and prompt-lookup drafts on the base model?
+- **Why it matters:** Spec decode is the only way past the bandwidth ceiling in EXACT mode; MoE makes verification expensive.
+- **Known now:** Verify of k tokens costs like batch k [E].
+- **How to close:** Run ix-ref on a prompt set.
+- **Done when:** Acceptance per drafter per domain [M].
+- **Status:** open
+
+### GAP-PS-02 (P2)
+- **Question:** Is there an exact shortcut for the 0.93 GB unembed read at B=1?
+- **Why it matters:** 17% of decode bytes.
+- **Known now:** None known.
+- **How to close:** Literature + proof attempt.
+- **Done when:** Yes with proof / no.
+- **Status:** open
+
+### GAP-PS-03 (P1)
+- **Question:** Calibrated simulator error per cell.
+- **Why it matters:** Pruning quality.
+- **Known now:** Untested.
+- **How to close:** Predict, then measure 50 plans.
+- **Done when:** Rank error ±10% [M].
+- **Status:** open
+
+### GAP-PS-04 (P2)
+- **Question:** Are pass-2/3 loop weight reads served from SLC?
+- **Why it matters:** Changes the decode byte count.
+- **Known now:** SLC effect ~40–64 MB [M]; loop core weights are far larger [E].
+- **How to close:** GPU counters on a loop-only kernel.
+- **Done when:** Hit rate [M].
+- **Status:** open
+
+### GAP-PS-05 (P1)
+- **Question:** Thermal throttle curve for 10–30 min sustained decode and prefill.
+- **Why it matters:** Ceilings must hold soaked.
+- **Known now:** Unknown.
+- **How to close:** ixprobe long run with powermetrics-free timing drift.
+- **Done when:** tok/s vs time [M].
+- **Status:** open

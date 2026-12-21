@@ -33,3 +33,4 @@
 | P-LEASE-WAKE | T-HW | built | - | ix-astra |
 | E-LOCAL-KV | T-MODEL | built | - | ix-astra |
 | E-CLI | T-MODEL | built | - | ix-astra |
+| E-WEIGHTS-LIFE | T-MODEL | built | - | ix-astra |

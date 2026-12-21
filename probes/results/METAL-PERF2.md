@@ -202,7 +202,8 @@ matmul: column 0 = 2048 at k=0 + 1.0Ã—255; exact fp32 sum **2303.0**. MPP bf16â†
 - Production integration (`ref/ixref/head_screen.py`, `head_screen_cli.swift`,
   `head_screen_e2e.py`) + formal outward hnorm interval: end-to-end 471-position corpus
   **greedy 471/471**, **final T=0.7 471/471**, **corrupted-table fallback 471/471** vs CPU
-  reference; CPU reference 26.79 s for both profiles vs GPU runtime ~0.47 s each (~28.6x).
+  reference; GPU runtime batches 16 tokens/command buffer (386ms greedy, 401ms final totals vs
+  30.75s CPU reference both profiles, ~39x this run).
   Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions

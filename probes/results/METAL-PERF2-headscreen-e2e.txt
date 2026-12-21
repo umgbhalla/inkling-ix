@@ -1,5 +1,5 @@
 corpus positions=471 median_norm=177.0
-GPU greedy match=471/471 median=5 max=3926 fallback=0 wall_s=1.10 us_per_pos=2346 | RUNTIME mode=greedy positions=471 fallback=0 parallel_gpu_us=775.4 parallel_wall_us=976.0 total_ms=466.3
-GPU final match=471/471 median=10 max=2962 fallback=0 wall_s=0.66 us_per_pos=1391 | RUNTIME mode=final positions=471 fallback=0 parallel_gpu_us=803.7 parallel_wall_us=988.2 total_ms=470.7
-FALLBACK_GPU match=471/471 fallback=471/471 | RUNTIME mode=greedy positions=471 fallback=471 parallel_gpu_us=1033.7 parallel_wall_us=1240.7 total_ms=1803.9
+GPU greedy match=471/471 median=5 max=3926 fallback=0 wall_s=1.11 us_per_pos=2362 | RUNTIME mode=greedy positions=471 fallback=0 batch=16 parallel_gpu_us=774.2 parallel_wall_us=814.6 total_ms=386.2
+GPU final match=471/471 median=10 max=2962 fallback=0 wall_s=0.58 us_per_pos=1240 | RUNTIME mode=final positions=471 fallback=0 batch=16 parallel_gpu_us=808.7 parallel_wall_us=846.9 total_ms=401.0
+FALLBACK_GPU match=471/471 fallback=471/471 | RUNTIME mode=greedy positions=471 fallback=471 batch=16 parallel_gpu_us=763.4 parallel_wall_us=802.6 total_ms=1538.0
 E2E_PASS

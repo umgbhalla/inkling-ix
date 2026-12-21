@@ -2,8 +2,8 @@
 id:         E-WEIGHTS-LIFE
 track:      T-MODEL
 module:     engine/Weights.swift
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Release the mapped checkpoint with the final Metal buffer reference
 ladder:     L4 [S] engine. Preserve valid model outputs and arithmetic.

@@ -204,6 +204,9 @@ matmul: column 0 = 2048 at k=0 + 1.0Ã—255; exact fp32 sum **2303.0**. MPP bf16â†
   **greedy 471/471**, **final T=0.7 471/471**, **corrupted-table fallback 471/471** vs CPU
   reference; GPU runtime batches 16 tokens/command buffer (386ms greedy, 401ms final totals vs
   30.75s CPU reference both profiles, ~39x this run).
+- Engine drop-in kernels `engine/kernels/head_screen.metal` validated with engine-style single
+  concurrent encoder + barriers: 471/471 normal and corrupted-table fallback 471/471 exact vs CPU
+  reference; recipe `probes/metal-undoc/head_screen_engine_binding.md` handed to ix-lean.
   Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions

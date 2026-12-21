@@ -46,3 +46,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   NaN/Inf/overflow fallback; E2E on 471 real positions matches CPU reference greedy 471/471,
   softcap+T=0.7+Gumbel 471/471, corrupted-table fallback 471/471; batch=16 CLI 386/401ms vs CPU
   reference 30.75s both profiles (~39x; `METAL-PERF2-HEADSCREEN.md`).
+- Engine drop-in `engine/kernels/head_screen.metal` + recipe `head_screen_engine_binding.md`:
+  GPU-only outward hnorm, fast-packed 5f screen, parallel reduce/compact, 32-lane engine-order
+  gather, indirect guarded fallback, pick; single concurrent encoder+barriers 471/471 normal and
+  corrupted-table fallback 471/471 vs CPU reference; waiting on ix-lean to wire Engine.swift.

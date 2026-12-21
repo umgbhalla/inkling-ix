@@ -91,6 +91,24 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
   `probes/results/clean/METAL-perf2-headscreen-e2e/run-1.*`; full-table builder produces the
   same 316.9 MB fast-packed table from official weights.
 
+## Engine drop-in path (`engine/kernels/head_screen.metal`) [M]
+- Added self-contained engine kernels (include `engine/kernels/common.h`, compile cleanly with
+  `-O2 -fno-fast-math`): `head_hnorm` (GPU-only outward float32 norm with 2e-4 margin + next ulp;
+  `n*u=1.37e-4<2e-4`), `head_screen5f`, `head_reduce_max`, `head_compact` (per-threadgroup lo, no
+  global lo race), `head_gather` (32-lane ushort2/float2 order bit-identical to engine `gemv`),
+  `head_full_fallback` (indirect grid 0 normally, rows on fallback), `head_pick` (candidate argmax
+  or full-fallback argmax, lower-id tie).
+- Standalone engine-style harness `probes/metal-undoc/head_screen_engine_probe.swift` mimics
+  `Engine.swift`: one `makeComputeCommandEncoder(dispatchType: .concurrent)` per token with explicit
+  `memoryBarrier(scope: .buffers)` between stages, 7 dispatches (incl. indirect gather/fallback),
+  hnorm computed entirely on GPU. Validated on 471 real positions (`chat+prose+code`) against CPU
+  full-head reference: **normal match 471/471** (median 5, max 3929, fallback 0, GPU 1082-1170 µs,
+  wall 1272-1358 µs/token) and **corrupted-table `rowerr[0]=NaN` match 471/471 with fallback 471/471**
+  (GPU 2716 µs). Clean ixprobe run `METAL-perf2-headscreen-engine` (clean=1, wall 2.93 s).
+- `Engine.swift` binding recipe written in `probes/metal-undoc/head_screen_engine_binding.md`
+  (table buffers, ctrl/fargs layout, 7 dispatch calls) and sent to ix-lean; no engine Swift files
+  edited. Engine head still raw until ix-lean wires this after engine/ref token match.
+
 ## NaN/Inf-to-full-head fallback + softcap/temperature/Gumbel validation [M]
 - Reducer (`head_max_partial` resets `count=0, fallback=0`; `head_compact` sets `fallback=1` on
   any non-finite low/high or candidate overflow `pos >= cap`) now supports full-head fallback.

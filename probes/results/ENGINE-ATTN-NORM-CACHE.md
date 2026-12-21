@@ -77,3 +77,55 @@ hash-equal kernel ABBA are the authoritative stage-level evidence.
 - `wo_conv` and `head_screen.metal` were left untouched (ix-lean/ix-astra own the current
   sum-order and head changes). Rebase on the new sum-order main and recheck the new gate IDs/trace
   once `int/sum-order` + the head fix land.
+
+## 4. attn_res / attn_res_norm: parallel per-source reductions + cached norm values [M]
+
+Added after 68d95bc/891bc0f, on same base 891bc0f:
+- Thread 0 previously summed `part[i][n]` over `i=0..23` sequentially for each source
+  `n=0..nsrc-1`. Now threads `tid < nsrc` each own one source (`for i=0..23 sum += part[i][tid]`,
+  same per-source sum order), store `rS[tid]` and `eS[tid]` in shared memory; after a barrier
+  thread 0 performs the same ordered `top = max(...)`, `exp(e-top)`, `z += p`, `p *= r` loop
+  reading those shared values. All FP operations and their order per source/output are unchanged.
+- `attn_res_norm` also caches the 9 `uS` values per tid<256 in `uv[9]` with full unroll for the
+  norm write pass (same per-thread sum order; output bit-identical).
+
+Isolated hash-equal ABBA (`probes/metal-undoc/attn_res_ab.swift`, 50 batched reps, 2 runs):
+```
+run1: res2 14.40 -> 13.16 us (1.095x), res3 18.59 -> 17.31 us (1.074x), norm 16.41 -> 15.20 us (1.079x)
+run2: res2 13.16 -> 11.86 us (1.109x), res3 15.36 -> 13.52 us (1.136x), norm 13.28 -> 11.64 us (1.141x)
+HASH res2/res3/norm true in both runs
+```
+(`METAL-perf2-attnres-laneuv-kernel`; uv-only vs base norm 1.048/1.167x in
+`METAL-perf2-attnres-normcache-kernel`; res2/res3 neutral within noise.)
+
+Engine gates on `891bc0f`: full 26-token trace byte-identical (`TRACE_IDENTICAL=0`), 128/128
+greedy IDs match. Clean paired A/B (`METAL-perf2-engine-laneuv-ab`, BASE/NEW/NEW/BASE x2):
+```
+pass1 BASE 66.6 / 66.5 tok/s (15.00 / 15.04 ms GPU)  NEW 66.9 / 66.9 (14.94 / 14.96)
+pass2 BASE 66.3 / 66.3 tok/s (15.08 / 15.09 ms GPU)  NEW 67.2 / 66.4 (14.88 / 15.05)
+=> +0.43 tok/s average, -0.095 ms GPU/token, every pair NEW faster
+```
+Profile (`METAL-perf2-engine-laneuv-profile`): attn_res_norm 0.547 ms (44x12.4us),
+attn_res 0.527 ms (52x10.1us), rms_norm 0.313 ms, pair_norm 0.225 ms, stages 15.866 ms,
+decode 66.4 tok/s / 15.00 ms GPU.
+
+Tried and discarded: changing Engine `threads()` threadgroup width 256 -> 64 (isolated geom probe
+showed controller_up 17.4->14.7us, epilogue 8.6->8.1us hash-equal, but engine profile
+controller_up 0.310->0.323ms, near-neutral and Engine.swift is ix-lean-owned; reverted).
+
+## 5. Rebase + new sum-order/head gate verification on `f88f664` [M]
+
+Rebased onto `origin/main` `f88f664` (merged int/sum-order + chain-live head fix; our earlier
+68d95bc/891bc0f are ancestors). New gate is different from the old trace/ID gate as expected:
+- Full 26-token trace **byte-identical** to baseline `f88f664` (`TRACE_IDENTICAL_VS_F88=0`,
+  `METAL-perf2-engine-newgate-trace`); 128/128 greedy IDs match baseline (`IDS_MATCH_F88`).
+- `engine/check.py`: final y error 0.7282 vs `vectors/t1_trace.npz`.
+- `engine/loss.py` on the new trace: engine loss **1.1171** vs reference **1.1144** nats,
+  top-1 0.840 both, same top token 1.000, mean KL 0.00318, GPU pick=argmax 1.000.
+- Isolated hash-equal attn_res/norm lane+uv ABBA remains 1.07-1.14x
+  (`METAL-perf2-attnres-laneuv-kernel`); profile baseline `f88f664` already includes 68d95bc:
+  attn_res 0.548 -> 0.536 ms, attn_res_norm 0.619 -> 0.574 ms, stages 16.246 -> 15.954 ms
+  (`METAL-perf2-engine-newgate-laneuv-profile/{base.out,new.out}`).
+- Paired A/B on new gate (`METAL-perf2-engine-newgate-laneuv-ab`, BASE/NEW/NEW/BASE x2):
+  pass1 BASE 66.4/66.3, NEW 66.0/66.5 tok/s; pass2 BASE 65.8/65.1, NEW 66.1/66.2
+  (overall avg NEW 66.2 vs BASE 65.9, GPU 15.09 vs 15.17 ms; noise/drift present).

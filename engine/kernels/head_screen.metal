@@ -15,17 +15,16 @@ struct HeadPickArgs { uint rows, cap; };
 
 // GPU-only outward upper bound for ||y||_2: float32 sum of squares plus 2e-4 relative margin
 // (n*u = 2304*2^-24 = 1.37e-4 < 2e-4 covers multiply/sum rounding; nextafter covers sqrt/f32).
-// ctrl[4] records non-finite y / norm for full-head fallback.
+// Very small squared norms can lose terms to flushing. Below 2^-96 the
+// relative margin alone need not cover that error. Use the full head there.
 kernel void head_hnorm(device const float *y [[buffer(0)]],
                        device float *hnorm [[buffer(1)]],
                        device uint *ctrl [[buffer(2)]],
                        uint tid [[thread_position_in_threadgroup]]) {
     threadgroup float part[256];
     float s = 0.0f;
-    uint bad = 0;
     for (uint k = tid; k < H; k += 256) {
         float v = y[k];
-        if (!isfinite(v)) bad = 1;
         s += v * v;
     }
     part[tid] = s;
@@ -34,11 +33,11 @@ kernel void head_hnorm(device const float *y [[buffer(0)]],
         float total = 0.0f;
         for (uint i = 0; i < 256; ++i) total += part[i];
         float r = sqrt(total * (1.0f + 2.0e-4f));
-        if (!isfinite(r)) { hnorm[0] = INFINITY; ctrl[4] = 1; }
+        if (!isfinite(r) || total < 0x1p-96f) { hnorm[0] = INFINITY; ctrl[4] = 1; }
         else {
             uint bits = as_type<uint>(r);
             hnorm[0] = as_type<float>(bits + 1u);  // outward f32 ulp
-            ctrl[4] = bad;
+            ctrl[4] = 0;
         }
     }
 }
@@ -82,7 +81,9 @@ kernel void head_screen5f(device const uchar *codes [[buffer(0)]],
     if (lane == 0) {
         float s = 0.0f;
         for (uint i = 0; i < 32; ++i) s += sm[i];
-        float e = nextafter(rowerr[row] * hnorm[0], INFINITY);
+        // The table includes the relative dot error. Cover the absolute term
+        // for flushed sums and products in both dots too (SumError.lean).
+        float e = nextafter(fma(rowerr[row], hnorm[0], 0x1p-112f), INFINITY);
         low[row] = nextafter(s - e, -INFINITY);
         high[row] = nextafter(s + e, INFINITY);
     }
@@ -123,7 +124,10 @@ kernel void head_compact(device const float *high [[buffer(0)]],
                          uint tid [[thread_position_in_threadgroup]],
                          uint nt [[threads_per_threadgroup]]) {
     threadgroup float sm[256];
-    threadgroup float lo_s = 0.0f;
+    if (ctrl[4] != 0) {
+        if (gid == 0 && tid == 0) fargs[0] = a.rows;
+        return;
+    }
     float m = -INFINITY;
     for (uint i = tid; i < a.ng; i += nt) m = max(m, partial[i]);
     sm[tid] = m;
@@ -131,84 +135,77 @@ kernel void head_compact(device const float *high [[buffer(0)]],
     if (tid == 0) {
         float x = -INFINITY;
         for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
-        lo_s = x;
+        sm[0] = x;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (gid == 0 && tid == 0 && ctrl[4] != 0) fargs[0] = a.rows;
-    float lo = lo_s;
+    float lo = sm[0];
     uint stride = a.ng * nt;
     for (uint i = gid * nt + tid; i < a.rows; i += stride) {
         float hv = high[i];
         float lv = low[i];
         if (!isfinite(hv) || !isfinite(lv)) {
             atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
-            fargs[0] = a.rows;
+            atomic_store_explicit((device atomic_uint *)fargs, a.rows, memory_order_relaxed);
             continue;
         }
         if (hv >= lo) {
             uint pos = atomic_fetch_add_explicit((device atomic_uint *)&ctrl[0], 1u, memory_order_relaxed);
             if (pos < a.cap) ids[pos] = i;
-            else {
+            else if (pos == a.cap) {
                 atomic_store_explicit((device atomic_uint *)&ctrl[3], 1u, memory_order_relaxed);
-                fargs[0] = a.rows;
+                atomic_store_explicit((device atomic_uint *)fargs, a.rows, memory_order_relaxed);
             }
         }
     }
 }
 
-// Exact full-row bf16 dot for survivors, bit-identical accumulation order to engine dense.metal gemv
-// (32 lanes x float2, nb=cols/64, same reduction order).
-kernel void head_gather(device const ushort2 *W [[buffer(0)]],
-                        device const float2 *y [[buffer(1)]],
+// Same chains and final fold as gemv, without a BF16 round. Two rows share
+// a SIMD group. Every lane reaches the barrier, including an odd last row.
+inline float head_dot(device const ushort4 *W, device const float4 *y, uint row,
+                      uint cols, uint tid, threadgroup float *part) {
+    uint lane = tid % 16;
+    part[tid] = dense_chain(W + ulong(row) * (cols / 4) + lane * 4, y + lane * 4, cols);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float s = 0;
+    if (lane == 0) {
+        for (uint i = 0; i < 16; i++) s += part[tid + i];
+    }
+    return s;
+}
+
+kernel void head_gather(device const ushort4 *W [[buffer(0)]],
+                        device const float4 *y [[buffer(1)]],
                         device const uint *ids [[buffer(2)]],
                         device const uint *ctrl [[buffer(3)]],
                         device float *cand [[buffer(4)]],
                         constant HeadGatherArgs &a [[buffer(5)]],
                         uint gid [[threadgroup_position_in_grid]],
-                        uint lane [[thread_position_in_threadgroup]]) {
+                        uint tid [[thread_position_in_threadgroup]]) {
+    // The indirect grid still counts individual rows. On overflow that count
+    // exceeds the allocated ids and candidates. Only the fallback may run.
     uint n = ctrl[0];
-    if (gid >= n) return;
-    uint row = ids[gid];
-    uint nb = a.cols / 64;
-    device const ushort2 *w = W + ulong(row) * nb * 32;
-    float2 acc = 0;
-    #pragma clang loop unroll_count(12)
-    for (uint b = 0; b < nb; b++)
-        acc += as_type<float2>(uint2(w[b * 32 + lane]) << 16) * y[b * 32 + lane];
-    threadgroup float2 part[32];
-    part[lane] = acc;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (lane == 0) {
-        float s = 0;
-        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
-        cand[gid] = s;
-    }
+    if (ctrl[3] || ctrl[4] || 2 * gid >= n) return;
+    uint i = 2 * gid + tid / 16;
+    threadgroup float part[32];
+    float s = head_dot(W, y, ids[min(i, n - 1)], a.cols, tid, part);
+    if (tid % 16 == 0 && i < n) cand[i] = s;
 }
 
-// Guarded full-head fallback: no-op unless hbad / non-finite bounds / overflow / empty candidates.
-kernel void head_full_fallback(device const ushort2 *W [[buffer(0)]],
-                               device const float2 *y [[buffer(1)]],
+kernel void head_full_fallback(device const ushort4 *W [[buffer(0)]],
+                               device const float4 *y [[buffer(1)]],
                                device float *logits [[buffer(2)]],
                                device const uint *ctrl [[buffer(3)]],
                                constant HeadFallbackArgs &a [[buffer(4)]],
-                               uint row [[threadgroup_position_in_grid]],
-                               uint lane [[thread_position_in_threadgroup]]) {
+                               uint gid [[threadgroup_position_in_grid]],
+                               uint rows [[threadgroups_per_grid]],
+                               uint tid [[thread_position_in_threadgroup]]) {
     uint n = ctrl[0];
     if (ctrl[3] == 0 && ctrl[4] == 0 && n > 0 && n <= a.cap) return;
-    uint nb = a.cols / 64;
-    device const ushort2 *w = W + ulong(row) * nb * 32;
-    float2 acc = 0;
-    #pragma clang loop unroll_count(12)
-    for (uint b = 0; b < nb; b++)
-        acc += as_type<float2>(uint2(w[b * 32 + lane]) << 16) * y[b * 32 + lane];
-    threadgroup float2 part[32];
-    part[lane] = acc;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (lane == 0) {
-        float s = 0;
-        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
-        logits[row] = s;
-    }
+    if (2 * gid >= rows) return;
+    uint row = 2 * gid + tid / 16;
+    threadgroup float part[32];
+    float s = head_dot(W, y, min(row, rows - 1), a.cols, tid, part);
+    if (tid % 16 == 0 && row < rows) logits[row] = s;
 }
 
 // Pick token from candidates (normal path) or full logits (fallback); ties -> lower id.

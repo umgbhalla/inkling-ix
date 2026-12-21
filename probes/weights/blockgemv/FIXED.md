@@ -47,3 +47,30 @@ Negative indices in the logs mark the reference and warm-ups.
 |---|---:|---:|---:|---:|---:|
 | Dense | 144 | 261120 | 1288175616 | 1010296064 | 30394 |
 | Head | 1 | 201024 | 926318592 | 726176640 | 19454 |
+
+## Decision
+
+**Keep raw.** The paired raw path consistently reduced dense sweep time
+relative to the original kernel. Fixed width failed the repeated gate
+against paired raw. It won on the head in only one of the three clean
+sweeps [M]. None met the threshold on both workloads. This supersedes
+the promising result from the isolated head timing.
+
+Warm GPU median per complete pass in microseconds [M] on Mac16,6 [M],
+build 25F84 [M], Apple Metal 32023.883 [M]. All bit comparisons passed.
+Each row links to the full paired timings, including first-pass and wall
+times. Ratios use the faster raw median from that run.
+
+| Pass | Original raw | Paired raw | Fixed | Fixed / best raw |
+|---|---:|---:|---:|---:|
+| [Dense A](sweep-cold1.txt) | 3684.00 | 2969.29 | 2664.96 | 0.898 |
+| [Dense B](sweep-cold2.txt) | 4533.79 | 3440.50 | 3938.21 | 1.145 |
+| [Dense C](sweep-cold3.txt) | 5126.04 | 3723.79 | 4283.42 | 1.150 |
+| [Head A](sweep-cold1.txt) | 1805.50 | 1768.79 | 2026.50 | 1.146 |
+| [Head B](sweep-cold2.txt) | 1836.00 | 1792.75 | 2180.58 | 1.216 |
+| [Head C](sweep-cold3.txt) | 1773.83 | 1770.21 | 1426.38 | 0.806 |
+
+The harness permitted load averages up to 5 [S] for A and 4 [S] for B and C.
+All passed the original competing CPU and GPU checks. Absolute times varied
+substantially even on clean runs. This is a probe result only. No production
+plan or model execution changed.

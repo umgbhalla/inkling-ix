@@ -9,8 +9,13 @@ func source(_ file: String) throws -> String {
 let kernel = try source("moe.metal").replacingOccurrences(of: "#include \"common.h\"", with: source("common.h"))
 let check = """
 kernel void check(device const float2 *input [[buffer(0)]], device float *out [[buffer(1)]],
-                  uint i [[thread_position_in_grid]]) {
+                  device float2 *pair [[buffer(2)]], uint i [[thread_position_in_grid]]) {
     out[i] = scaled_e2m1(input[i].x, input[i].y);
+    if (i < 256) {
+        // Fill neighbouring nibbles with ones to expose any masking error.
+        uint word = 0xfff0fff0u | (i & 15) | ((i >> 4) << 16);
+        pair[i] = e2m1_pair(word);
+    }
 }
 """
 let device = MTLCreateSystemDefaultDevice()!
@@ -38,12 +43,14 @@ for b in 0...126 {
 }
 let input = device.makeBuffer(bytes: cases, length: cases.count * MemoryLayout<SIMD2<Float>>.stride, options: .storageModeShared)!
 let output = device.makeBuffer(length: cases.count * MemoryLayout<Float>.stride, options: .storageModeShared)!
+let pairs = device.makeBuffer(length: 256 * MemoryLayout<SIMD2<Float>>.stride, options: .storageModeShared)!
 let queue = device.makeCommandQueue()!
 let cb = queue.makeCommandBuffer()!
 let enc = cb.makeComputeCommandEncoder()!
 enc.setComputePipelineState(pipe)
 enc.setBuffer(input, offset: 0, index: 0)
 enc.setBuffer(output, offset: 0, index: 1)
+enc.setBuffer(pairs, offset: 0, index: 2)
 enc.dispatchThreads(MTLSize(width: cases.count, height: 1, depth: 1),
                     threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
 enc.endEncoding()
@@ -56,3 +63,11 @@ for i in cases.indices {
                  "input \(cases[i]) expected \(expected[i]) got \(result[i])")
 }
 print("\(cases.count) [M] midpoint and neighbour cases matched")
+let weights = pairs.contents().assumingMemoryBound(to: SIMD2<Float>.self)
+for b in 0..<256 {
+    for (lane, n) in [b & 15, b >> 4].enumerated() {
+        let value = n & 8 == 0 ? levels[n & 7] : -levels[n & 7]
+        precondition(weights[b][lane].bitPattern == value.bitPattern, "pair \(b) lane \(lane)")
+    }
+}
+print("256 [M] signed weight pairs matched")

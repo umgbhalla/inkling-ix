@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-hybrid-trace run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; /Users/umang/hub/umgbhalla/inkling-ix-attn9/engine/build/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hybrid.trace; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/h5_base.trace /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hybrid.trace; echo TRACE_IDENTICAL=$?
+wall_s=1.390
+pre_load=4.30 pre_gpu=0 post_load=4.04 post_gpu=0 max_other_cpu=50
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260987544 after=260917816

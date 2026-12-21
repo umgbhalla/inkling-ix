@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-kv-ring run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn9 && timeout 55 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/kv_ring engine/build/ix.metallib
+wall_s=0.426
+pre_load=1.98 pre_gpu=0 post_load=1.98 post_gpu=0 max_other_cpu=6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=261570092 after=261570032

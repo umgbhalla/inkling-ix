@@ -77,3 +77,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-EXPERT-SHX.md`: caching shared expert input x in 9KB threadgroup shared memory was
   trace-identical but much slower (expert_nvfp4 3.97->7.87ms, 52.2 vs65.6 tok/s) due occupancy
   loss; reverted. (One transient system GPU slowdown noted/discarded.)
+- `ENGINE-MERGE-VERIFY.md`: independent review/verification of int/startup-live (MAP_SHARED
+  weights, ixprobe exit/lease wake, bounded local KV rings 1.61GB->0.436GB at cap8192): trace
+  byte-identical, 128 IDs, check/loss unchanged; kv_layout + kv_ring tests pass; decode neutral.
+- `ENGINE-MERGE-VERIFY.md` extras: head_screen5f aligned-load and attention_all hybrid shared
+  score variants were trace-identical but not reproducible gains (hybrid kernel 43.12->44.25us);
+  reverted; merged-tree decode A/B from merge-ab remains authoritative (external direct-ix GPU
+  overlap noted for later runs).

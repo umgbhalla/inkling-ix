@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-ba77-profile run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn9 && timeout 55 engine/build/ix profile /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids 32
+wall_s=1.372
+pre_load=2.67 pre_gpu=0 post_load=2.69 post_gpu=0 max_other_cpu=36.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=261391628 after=261391616

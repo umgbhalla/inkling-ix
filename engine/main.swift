@@ -9,6 +9,7 @@ import Metal
 let args = CommandLine.arguments
 guard args.count == 5 else { print("usage: ix generate|profile|trace|features MODEL IDS_FILE COUNT|OUT"); exit(2) }
 let prompt = try! String(contentsOfFile: args[3], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
+guard !prompt.isEmpty else { print("no token ids in \(args[3])"); exit(2) }
 let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
 let count = ["trace", "features"].contains(args[1]) ? 0 : Int(args[4])!
 let engine = Engine(model: args[2], library: library, cap: max(prompt.count + count + 1, 64))

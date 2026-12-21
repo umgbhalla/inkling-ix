@@ -1,12 +1,22 @@
 # probes/speculation
 
-acceptance.py runs the published DFlash2 drafter (ref/ixref/dflash2.py) against the CPU reference and counts accepted drafts.
+acceptance.py runs the published DFlash2 drafter (ref/ixref/dflash2.py) on dumped features and counts accepted drafts.
+Features come from `engine/build/ix features`, or from ref/run.py --dump.
 
-Status 2026-12-22: **the drafter port is NOT validated.** On Base it drafts slot 1 fairly well and later slots badly
-(3 2 1 1 0 0 1 correct of 14 positions, story text). Two explanations are open:
-1. A bug in the port. Alternatives tried (theta 1e6, interleaved rotation, forward conv) were all worse.
-2. The drafter does not fit Base. Compared with Instruct [M]: layer 10 wq_du rows cos 0.827, embedding rows 0.948, output head rows 0.987.
-   The mask token row is the same up to scale, so it is not the cause.
+## Result, 2026-12-22 [M]
+Text written greedily by the model itself, 100 new tokens per prompt, tokens gained per target step (max 8):
 
-Decider: the same test on Instruct weights, where the publisher reports 3.9-5.0 tokens per step.
-Do not quote any acceptance number for Base until then.
+| Model | Code | Prose | Both |
+|---|---|---|---|
+| Instruct | 5.90 | 2.30 | 4.29 |
+| **Base** | **3.45** | **1.54** | **2.59** |
+
+- The port is validated: Instruct lands inside the publisher's 3.9-5.0 [S].
+- The drafter was made for Instruct. On Base the first slot is accepted 55% of the time, against 78%.
+- Human-written story text, not model output: Base 1.54, Instruct 2.07.
+- Small sample: two prompts per model, 234 positions.
+
+## What it means
+An 8-token step reads about 29 experts per layer instead of 8 [M, REAL-ACTIVATIONS.md], so it costs clearly more than one normal step.
+Base prose at 1.54 would probably lose time. Base code could gain. So drafting must switch itself on and off by recent acceptance,
+or the drafter must be fine-tuned on Base. Neither exists yet.

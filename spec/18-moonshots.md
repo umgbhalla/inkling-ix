@@ -75,3 +75,17 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 - M2: drafter-invariant speculative decoding with shared Gumbel noise (arXiv 2408.07978).
 - M4: DFloat11 (2504.11651), Unweight (Cloudflare), NyoomFloat12 (NeurIPS 2026). No Metal version found.
 - Bit-exactness: Certunda (arXiv 2612.12468) specifies each stored bf16 as the exact result rounded once, certifies the fast result, and recomputes the 2-8% it cannot certify. Its cost in small-batch decode is 1.6-2.2x the same kernel uncertified, on GPUs, not on Metal.
+
+## Measured on the real engine, 2026-12-22 [M]
+| What | tok/s |
+|---|---|
+| llama.cpp 1.2.0, NVFP4 GGUF with Q8 attention and head, same Mac | 42.0-43.1 |
+| engine/, first version, official weights | 32.4 |
+| + controllers, block mixing, bias (ix-lean) | 41.8 |
+| + SIMD router (ix-astra) | 53.3 |
+| + certified 5-bit head (ix-metal) | 56.7 |
+| + quantiser (ix-astra) | 61.4-62.4 (runs had CPU noise; ix-astra's clean pair 62.4-62.6) |
+
+Greedy, 26-token prompt, 127 tokens. Prompt reading is still one token at a time and far slower than llama.cpp's 145 tok/s.
+Router, head and quantiser kept all 128 tokens. The controller and block mixing change altered sum order: loss 2.088 against 2.130 for ref/, tokens differ.
+Drafting on Base: see probes/speculation/README.md. The published drafter gives 3.45 tokens per step on code and 1.54 on prose.

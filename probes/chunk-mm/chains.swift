@@ -324,6 +324,14 @@ let options = MTLCompileOptions()
 options.mathMode = .safe
 let lib = try! device.makeLibrary(source: source, options: options)
 let engine = try! device.makeLibrary(URL: URL(fileURLWithPath: CommandLine.arguments[1]))
+let paired = engine.functionNames.contains("gemm_32")
+let wide = engine.functionNames.contains("expert_nvfp4_16") ? "expert_nvfp4_16" : "expert_nvfp4_wide"
+let engineTile = paired ? (wide, 16, 16, true) : ("expert_nvfp4_tile", 4, 4, true)
+guard paired || engine.functionNames.contains("gemm"),
+      ["gemv", "expert_nvfp4", engineTile.0].allSatisfy(engine.functionNames.contains) else {
+    print("Unknown engine layout. Use the matching engine library.")
+    exit(2)
+}
 func make(_ n: Int) -> MTLBuffer { device.makeBuffer(length: n, options: .storageModeShared)! }
 func p<T>(_ b: MTLBuffer, _ t: T.Type) -> UnsafeMutablePointer<T> { b.contents().assumingMemoryBound(to: t) }
 var seed: UInt64 = 7
@@ -353,39 +361,78 @@ func time(_ name: String, _ fromEngine: Bool, _ jobs: [Job], reps: Int = 6) -> D
     }
     return best
 }
-func same(_ a: Data, _ b: Data) -> String { a == b ? "same bits" : "DIFFERENT bits" }
+var failed = false
+// Each copy has a private output region. Check every token, excluding stride padding.
+func compare(_ expected: Data, _ result: MTLBuffer, copies: Int, tokens: Int, pitch: Int, offset: Int) -> String {
+    let bytes = expected.count / tokens
+    return expected.withUnsafeBytes { want in
+        for c in 0..<copies {
+            for t in 0..<tokens {
+                let p = result.contents() + ((c * tokens + t) * pitch + offset) * 4
+                if memcmp(want.baseAddress! + t * bytes, p, bytes) != 0 {
+                    failed = true
+                    return "DIFFERENT bits in copy \(c), token \(t) [M]"
+                }
+            }
+        }
+        return "same bits"
+    }
+}
 
 do {  // dense
     let rows = 3072, cols = H, tokens = 128, copies = 24, n = rows * cols
-    let W = make(n * 2 * copies), x = make(tokens * cols * 4), y = make(tokens * rows * 4), y1 = make(rows * copies * 4)
+    let bytes = tokens * rows * 4
+    let W = make(n * 2 * copies), x = make(tokens * cols * 4), y = make(4 * bytes), y1 = make(rows * copies * 4)
+    func groups(_ name: String) -> MTLSize {
+        size(name == "gemv16" || (name == "gemv" && paired) ? rows / 2 : rows)
+    }
     for i in 0..<n { p(W, UInt16.self)[i] = UInt16(value(0x7f0000) >> 16) }
     for c in 1..<copies { memcpy(W.contents() + c * n * 2, W.contents(), n * 2) }
-    for i in 0..<tokens * cols { p(x, UInt32.self)[i] = value(0x7f0000) }
+    for i in 0..<tokens * cols { p(x, UInt32.self)[i] = value(0x7fffff) }
     for round in 0..<2 {
-        for (name, old) in round == 0 ? [("gemv", true), ("gemv8", false), ("gemv16", false)] : [("gemv16", false), ("gemv8", false), ("gemv", true)] {
-            let s = time(name, old, (0..<copies).map { c in ([(W, c * n * 2), (x, 0), (y1, c * rows * 4)], [UInt32(cols), UInt32(rows)], 3, size(name == "gemv16" ? rows / 2 : rows)) }) / Double(copies)
+        for (name, production) in round == 0 ? [("gemv", true), ("gemv8", false), ("gemv16", false)] : [("gemv16", false), ("gemv8", false), ("gemv", true)] {
+            let s = time(name, production, (0..<copies).map { c in ([(W, c * n * 2), (x, 0), (y1, c * rows * 4)], [UInt32(cols), production ? 0 : UInt32(rows)], 3, groups(name)) }) / Double(copies)
             print(String(format: "dense  one token   %@  %.1f us  %.0f GB/s", name.padding(toLength: 18, withPad: " ", startingAt: 0), s * 1e6, Double(n * 2) / s / 1e9))
         }
     }
-    func single(_ name: String) -> Data {
+    func single(_ name: String, engineKernel: Bool = false) -> Data {
         var out = Data()
         for t in 0..<tokens {
-            _ = time(name, false, [([(W, 0), (x, t * cols * 4), (y1, 0)], [UInt32(cols), UInt32(rows)], 3, size(rows))], reps: 1)
+            let args = [UInt32(cols), engineKernel ? 0 : UInt32(rows)]
+            _ = time(name, engineKernel, [([(W, 0), (x, t * cols * 4), (y1, 0)], args, 3, groups(name))], reps: 1)
             out += Data(bytes: y1.contents(), count: rows * 4)
         }
         return out
     }
+    // Production gemm uses a common pitch in floats for input and output.
+    let padded = make(bytes), denseTile = paired ? ("gemm_32", 32, 16) : ("gemm", 4, 4)
+    for t in 0..<tokens {
+        memcpy(padded.contents() + t * rows * 4, x.contents() + t * cols * 4, cols * 4)
+    }
+    let baseline = single("gemv", engineKernel: true)
     let ones = ["gemm8": single("gemv8"), "gemmL": single("gemv16")]
-    for (name, r, t) in [("gemm2_16x16_1", 16, 16), ("gemm8_32x16", 32, 16), ("gemmL_16x16", 16, 16), ("gemmL_32x16", 32, 16), ("gemm2_16x16_1", 16, 16)] {
-        let s = time(name, false, (0..<4).map { c in ([(W, c * n * 2), (x, 0), (y, 0)], [UInt32(cols), UInt32(rows), 0, 0], 3, size(rows / r, tokens / t)) }) / 4
+    let cases = [denseTile, ("gemm2_16x16_1", 16, 16), ("gemm8_32x16", 32, 16), ("gemmL_16x16", 16, 16),
+                 ("gemmL_32x16", 32, 16), ("gemm2_16x16_1", 16, 16), denseTile]
+    for (name, r, t) in cases {
+        let production = name == denseTile.0
+        let args: [UInt32] = production ? [UInt32(cols), 0, UInt32(rows), UInt32(tokens)] : [UInt32(cols), UInt32(rows), 0, 0]
+        let jobs: [Job] = (0..<4).map { c in
+            ([(W, c * n * 2), (production ? padded : x, 0), (y, c * bytes)], args, 3, size(rows / r, tokens / t))
+        }
+        let s = time(name, production, jobs) / 4
+        var result = "speed control"
+        if !name.hasSuffix("_1") {
+            let want = production ? baseline : ones[String(name.prefix(5))]!
+            result = compare(want, y, copies: 4, tokens: tokens, pitch: rows, offset: 0)
+        }
         print(String(format: "dense  128 tokens  %@  %.3f ms  %.2f TFLOPS  ", name.padding(toLength: 18, withPad: " ", startingAt: 0), s * 1e3, 2 * Double(n * tokens) / s / 1e12)
-              + (name.hasSuffix("_1") ? "speed control" : same(ones[String(name.prefix(5))]!, Data(bytes: y.contents(), count: y.length))))
+              + result)
     }
 }
 for cols in [H, H / 2] {  // experts: 32 of them, 64 tokens, 16 users each
     let experts = 32, tokens = 64, perSlot = cols != H, inputs = perSlot ? 8 * cols : cols, stride = inputs + 8 * H
     let codes = make(experts * H * cols / 2), scales = make(experts * H * cols / 16), amax = make(experts * 4), denom = make(4), fp8 = make(1024)
-    let work = make(tokens * stride * 4), ids = make(experts * 4), y1 = make(8 * H * 4 * 4)
+    let work = make(2 * tokens * stride * 4), ids = make(experts * 4), y1 = make(8 * H * 4 * 4)
     for i in 0..<codes.length / 4 { p(codes, UInt32.self)[i] = bits() }
     for i in 0..<scales.length { p(scales, UInt8.self)[i] = UInt8(40 + bits() % 60) }
     for i in 0..<256 { let e = (i >> 3) & 15, m = Float(i & 7), v = e == 0 ? m * 0x1p-9 : (8 + m) * Float(sign: .plus, exponent: e - 10, significand: 1); p(fp8, Float.self)[i] = i & 128 != 0 ? -v : v }
@@ -394,32 +441,39 @@ for cols in [H, H / 2] {  // experts: 32 of them, 64 tokens, 16 users each
     for t in 0..<tokens { for c in 0..<inputs { p(work, UInt32.self)[t * stride + c] = value(0x7fffff) } }
     // Token t, slot s uses expert (t % 4) * 8 + s.
     for round in 0..<2 {
-        for (name, old) in round == 0 ? [("expert_nvfp4", true), ("expert8", false), ("expert16", false)] : [("expert16", false), ("expert8", false), ("expert_nvfp4", true)] {
-            let s = time(name, old, (0..<4).map { q in ([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (ids, q * 32), (work, 0), (y1, q * 8 * H * 4), (fp8, 0)], [UInt32(cols), perSlot ? 1 : 0], 7, size(2 * H)) }) / 4
+        for (name, production) in round == 0 ? [("expert_nvfp4", true), ("expert8", false), ("expert16", false)] : [("expert16", false), ("expert8", false), ("expert_nvfp4", true)] {
+            let s = time(name, production, (0..<4).map { q in ([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (ids, q * 32), (work, 0), (y1, q * 8 * H * 4), (fp8, 0)], [UInt32(cols), perSlot ? 1 : 0], 7, size(2 * H)) }) / 4
             print(String(format: "expert %d one token   %@  %.1f us  %.0f GB/s", cols, name.padding(toLength: 18, withPad: " ", startingAt: 0), s * 1e6, Double(8 * H * cols) * 0.5625 / s / 1e9))
         }
     }
-    func single(_ name: String) -> Data {
+    func single(_ name: String, engineKernel: Bool = false) -> Data {
         var one = Data()
         for t in 0..<tokens {
-        _ = time(name, false, [([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (ids, t % 4 * 32), (work, t * stride * 4), (y1, 0), (fp8, 0)], [UInt32(cols), perSlot ? 1 : 0], 7, size(2 * H))], reps: 1)
-        one += Data(bytes: y1.contents(), count: 8 * H * 4)
+            _ = time(name, engineKernel, [([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (ids, t % 4 * 32), (work, t * stride * 4), (y1, 0), (fp8, 0)], [UInt32(cols), perSlot ? 1 : 0], 7, size(2 * H))], reps: 1)
+            one += Data(bytes: y1.contents(), count: 8 * H * 4)
         }
         return one
     }
     let ones = ["expert_mm": single("expert8"), "expert_mL": single("expert16")]
-    for (name, r, users, old) in [("expert_nvfp4_tile", 4, 4, true), ("expert_mm_16x16", 16, 16, false), ("expert_mL_16x8", 16, 8, false), ("expert_mL_32x8", 32, 8, false), ("expert_mL_16x16", 16, 16, false), ("expert_nvfp4_tile", 4, 4, true)] {
+    let baseline = single("expert_nvfp4", engineKernel: true)
+    for (name, r, users, production) in [engineTile, ("expert_mm_16x16", 16, 16, false), ("expert_mL_16x8", 16, 8, false), ("expert_mL_32x8", 32, 8, false), ("expert_mL_16x16", 16, 16, false), engineTile] {
         var plan: [UInt32] = []
         for e in 0..<experts { for part in 0..<16 / users {
             plan += [UInt32(e), UInt32(users)] + (0..<users).map { UInt32(((part * users + $0) * 4 + e / 8) * 8 + e % 8) }
         } }
         let tiles = make(plan.count * 4)
         memcpy(tiles.contents(), plan, plan.count * 4)
-        for t in 0..<tokens { memset(work.contents() + (t * stride + inputs) * 4, 0, 8 * H * 4) }
-        let job: Job = ([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (tiles, 0), (work, 0), (work, inputs * 4), (fp8, 0)], [UInt32(cols), perSlot ? 1 : 0, UInt32(stride)], 7, size(H / r, experts * 16 / users))
-        let s = time(name, old, [job, job]) / 2
-        var got = Data()
-        for t in 0..<tokens { got += Data(bytes: work.contents() + (t * stride + inputs) * 4, count: 8 * H * 4) }
-        print(String(format: "expert %d 512 items  %@  %.3f ms  %.2f TFLOPS  ", cols, name.padding(toLength: 18, withPad: " ", startingAt: 0), s * 1e3, 2 * Double(512 * H * cols) / s / 1e12) + (old ? "old order" : same(ones[String(name.prefix(9))]!, got)))
+        // The encoder is concurrent. Inputs are shared, each copy writes a separate slab.
+        let jobs: [Job] = (0..<2).map { copy in
+            let offset = (copy * tokens * stride + inputs) * 4
+            for t in 0..<tokens { memset(work.contents() + offset + t * stride * 4, 0, 8 * H * 4) }
+            return ([(codes, 0), (scales, 0), (amax, 0), (denom, 0), (tiles, 0), (work, 0), (work, offset), (fp8, 0)],
+                    [UInt32(cols), perSlot ? 1 : 0, UInt32(stride)], 7, size(H / r, experts * 16 / users))
+        }
+        let s = time(name, production, jobs) / 2
+        let want = production ? baseline : ones[String(name.prefix(9))]!
+        let result = compare(want, work, copies: 2, tokens: tokens, pitch: stride, offset: inputs)
+        print(String(format: "expert %d 512 items  %@  %.3f ms  %.2f TFLOPS  ", cols, name.padding(toLength: 18, withPad: " ", startingAt: 0), s * 1e3, 2 * Double(512 * H * cols) / s / 1e12) + result)
     }
 }
+if failed { exit(1) }

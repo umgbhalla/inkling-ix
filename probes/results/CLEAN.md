@@ -65,6 +65,11 @@ The clean commit→complete latency is about 35% higher than the earlier figure.
 ## CPU↔GPU shared-event round trip (sync, 3 clean of 5) [M]
 p50 = 83, 96, 105 µs across clean runs (mean 95 µs). Earlier: 71 µs. Same caveat as above.
 
+## Exp vs matmul throughput (sfu_tput, 3 clean of 3) [M]
+fast::exp, fast::exp2, precise::exp2, half exp, fast divide: 1.94 T op/s each. precise::exp: 1.21 T op/s. fma fp32: 3.97 T op/s. fma fp16: 5.1–7.1 T op/s (noisy).
+Matrix units are 15.6 TFLOPS, so exp costs ~1.6% of the MMA time per attention score (H100: ~50%). See spec/14.
+The probe's own MMA kernels reported > 100 TFLOPS: the compiler removed work. Untrusted, disabled.
+
 ## Harness notes
 - First version flagged GPU-busy after our own runs because ioreg's "Device Utilization %" is a lagging average. Fixed: the post-check now waits up to 15 s for it to settle. Runs flagged before the fix are kept but not used.
 - One latency run was genuinely contaminated (another process at 1195% CPU) and was discarded.

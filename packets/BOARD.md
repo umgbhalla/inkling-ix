@@ -14,3 +14,8 @@
 | B2-LLAMACPP | T-BENCH | ready | C-MANIFEST | — |
 | B2-MLX | T-BENCH | ready | C-MANIFEST | — |
 | PV-DISCOVER | T-PRIV | ready | — | — |
+| K-ATTN-DECODE | T-KERN | draft | C-OP, C-NUM | — |
+| K-ATTN-PREFILL | T-KERN | draft | C-OP, C-NUM | — |
+| K-RELBIAS | T-KERN | draft | C-OP | — |
+| L-ATTN | T-LEAN | draft | C-NUM | — |
+| P-ATTN-PROBES | T-HW | ready | — | — |

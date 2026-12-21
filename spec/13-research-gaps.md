@@ -1576,3 +1576,61 @@ Deduplicated across reader families. Source family notes: docs/research/notes/<f
 - **How to close:** Browser tool or an HF dataset of LocalLLaMA posts.
 - **Source:** papers-community
 - **Status:** open
+
+## Q. Attention kernels (spec/14)
+
+### GAP-ATT-01 (P1)
+- **Question:** How often does bounded-max softmax (AT-01) need its fallback on real activations?
+- **Why it matters:** Decides whether one-pass, no-rescale attention is the default.
+- **Known now:** Bound |s| ≤ 61.3τ [M weights]; GPU flushes fp32 denormals [M].
+- **How to close:** Run ix-ref on a prompt set, log M_t − rowmax per (layer,head,token).
+- **Done when:** Fallback rate per layer [M].
+- **Status:** open
+
+### GAP-ATT-02 (P1)
+- **Question:** Best attention tile (Br, Bc, simdgroups) and achieved MMA utilisation for d=128 on M4 Max.
+- **Why it matters:** Prefill attention is MMA-bound.
+- **Known now:** MMA peak 15.6 TFLOPS [M]; threadgroup memory 32 KB [S].
+- **How to close:** Sweep tiles with a prototype kernel under ixprobe.
+- **Done when:** TFLOPS per tile shape [M].
+- **Status:** open
+
+### GAP-ATT-03 (P1)
+- **Question:** Accuracy (ulp vs correctly rounded) of precise::exp2, fast::exp2, fast::exp on M4.
+- **Why it matters:** AT-12 and cspec exp definition.
+- **Known now:** Rates measured: exp2 precise = fast = 1.94 T/s [M].
+- **How to close:** Exhaustive or dense sweep over the softmax input range vs CPU mpfr/double.
+- **Done when:** ulp table [M].
+- **Status:** open
+
+### GAP-ATT-04 (P2)
+- **Question:** Is any async global→threadgroup copy (simdgroup_async_copy or private equivalent) usable on M4?
+- **Why it matters:** The only way to get FA3-style load/compute overlap.
+- **Known now:** Undocumented.
+- **How to close:** Check MSL headers and the metal compiler; probe in ix-apple-private if private.
+- **Done when:** yes/no + speedup [M].
+- **Status:** open
+
+### GAP-ATT-05 (P2)
+- **Question:** Does the M4 GPU have int8 or fp8 matrix multiply exposed anywhere?
+- **Why it matters:** FA3 FP8 path analogue (L4 only).
+- **Known now:** No fp8 in MSL simdgroup types [S].
+- **How to close:** MSL 4 tensor ops / MPP docs + probe.
+- **Done when:** Table [M].
+- **Status:** open
+
+### GAP-ATT-06 (P2)
+- **Question:** bf16 simdgroup MMA throughput vs fp16.
+- **Why it matters:** bf16 KV and weights could skip conversion.
+- **Known now:** bf16 MMA exists [M]; first throughput probe was optimised away by the compiler (>100 TFLOPS, untrusted).
+- **How to close:** Use the loads-from-device pattern of probes/mma.swift with bfloat.
+- **Done when:** TFLOPS [M].
+- **Status:** open
+
+### GAP-ATT-07 (P2)
+- **Question:** Split-KV crossover: at which context and batch does split decode beat one threadgroup per (head, row)?
+- **Why it matters:** Plan table entry for decode.
+- **Known now:** Commit latency ~98 µs, dispatch 1.2 µs [M].
+- **How to close:** Prototype sweep.
+- **Done when:** Crossover table [M].
+- **Status:** open

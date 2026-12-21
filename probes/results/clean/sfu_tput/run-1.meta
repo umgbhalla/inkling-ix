@@ -1,0 +1,6 @@
+probe=sfu_tput run=1 clean=1 reasons=none
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/sfu_tput
+wall_s=0.770
+pre_load=1.82 pre_gpu=0 post_load=1.75 post_gpu=0 max_other_cpu=33
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311718080 after=311722160

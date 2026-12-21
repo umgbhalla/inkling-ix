@@ -14,3 +14,5 @@ import IxSpec
 #print axioms IxSpec.BlockCode.decode_encode
 #print axioms IxSpec.BlockCode.encode_lt
 #print axioms IxSpec.NoLoss.zero_skip_float
+#print axioms IxSpec.SumError.Tree.error_bound
+#print axioms IxSpec.SumError.certified_head

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkling engine architecture</title>
+<meta name="claude:search" content="Technical architecture of an inference engine for the Inkling-2-Mini-Base language model. A numbered 3D drawing follows one token through 24 layers and three loop passes, and opens up one layer. Labelled bars show where the bytes sit on SSD, in memory and per token. Also the software parts, speed ceilings, proofs, rejected ideas and hardware measurements, updated live.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: full-width orthographic drawing on top, its controls directly under it, then schematic and ledgers. Single dark theme by choice. */
+:root{color-scheme:dark;--plate:#12161b;--raise:#1a2027;--ink:#e4e8ec;--ink-2:#98a3ae;--rule:#303a45;--signal:#f0a35e;--memory:#4d9d95;
+--display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;margin:0}html{background:var(--plate);-webkit-text-size-adjust:100%}
+body{background:var(--plate);color:var(--ink);font:400 16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:600;text-wrap:balance;line-height:1.12}
+button{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px}
+.top{padding-top:30px;padding-bottom:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46ch);gap:12px 48px;align-items:end}
+.top h1{font-size:clamp(30px,3.6vw,46px)}.top p{color:var(--ink-2)}
+#glbox{position:relative;height:clamp(440px,66svh,720px);border-block:1px solid var(--rule);background:#0e1216;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}#gl:active{cursor:grabbing}
+.tag{position:absolute;left:0;top:0;font:400 12px/1.3 var(--mono);white-space:nowrap;pointer-events:none;color:var(--ink);background:rgba(14,18,22,.82);padding:1px 5px;border-left:2px solid var(--ink-2)}
+.nogl{display:none;position:absolute;inset:0;place-items:center;text-align:center;padding:40px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 372px;border-block:1px solid var(--rule);background:#0e1216}
+.hero #glbox{border:0;height:auto;min-height:640px}
+.guide{border-left:1px solid var(--rule);background:var(--plate);display:flex;flex-direction:column}
+.modes{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule)}
+.modes button{background:none;border:0;padding:13px 10px;cursor:pointer;color:var(--ink-2)}.modes button+button{border-left:1px solid var(--rule)}
+.modes button:hover{color:var(--ink)}.modes button[aria-pressed=true]{background:var(--ink);color:#12161b;font-weight:600}
+.guide ol{list-style:none;padding:0;flex:1;display:flex;flex-direction:column}
+.guide li{flex:1;border-bottom:1px solid var(--rule)}
+.guide li[hidden]{display:none}.guide li button,.guide .row{width:100%;height:100%;text-align:left;background:none;border:0;padding:11px 18px 11px 14px;display:grid;grid-template-columns:28px 1fr;gap:0 10px;align-items:start;font-size:14.5px;line-height:1.42;color:var(--ink-2)}
+.guide li button{cursor:pointer}.guide li button:hover{background:var(--raise)}.guide li button[aria-pressed=true]{background:var(--raise);box-shadow:inset 3px 0 var(--signal)}
+.guide li b{color:var(--ink);font-size:16px;display:block}.no{font:500 14px/24px var(--mono);width:26px;height:26px;border:1px solid var(--ink-2);color:var(--ink);text-align:center}
+.now{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;font:400 13px/1.4 var(--mono);color:var(--ink-2)}
+#play{background:none;border:1px solid var(--ink-2);padding:5px 13px;cursor:pointer;font-family:var(--body);font-size:15px;color:var(--ink)}#play:hover{border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 26px;padding-top:14px;font-size:14px;color:var(--ink-2)}.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:14px;height:14px;flex:none}.legend i.l{height:0;width:22px;border-top:3px solid #b4bec8}.legend i.d{height:0;width:22px;border-top:3px dashed #d9793f}
+.tag.num{border:0;background:var(--ink);color:#12161b;font-weight:500;padding:2px 7px}.tag.tick{background:none;border:0;padding:0;color:var(--ink-2);font-size:11px}.tag.tip{background:var(--ink);color:#12161b;border:0;padding:4px 8px;z-index:3;white-space:normal;max-width:270px}
+.mem{display:grid;gap:40px;margin-top:28px}.mem h3{font-size:20px}.mem p{color:var(--ink-2);max-width:74ch;margin-top:3px}
+.parts{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:3px 34px;margin-top:12px;font-size:15px}
+.parts li{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;border-bottom:1px solid var(--rule);padding:4px 0}.parts b{font:400 14px var(--mono)}
+.ax span{position:absolute;white-space:nowrap}.ax{position:relative;height:18px;font:400 12px var(--mono);color:var(--ink-2);margin-top:5px}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 36px;margin-top:16px;border:1px solid var(--rule);padding:16px 18px;background:var(--raise)}
+.set label{display:block}.set input[type=range]{width:100%;accent-color:var(--signal);height:30px}.chk{display:grid!important;grid-template-columns:auto 1fr;gap:10px}.chk input{accent-color:var(--signal);width:18px;height:18px;margin-top:3px}.chk small{display:block;color:var(--ink-2);font-size:13.5px;line-height:1.4}
+.sum{display:flex;flex-wrap:wrap;gap:8px 44px;margin-top:24px}.sum span{color:var(--ink-2)}.sum b{font:600 26px/1.2 var(--display);color:var(--ink);display:block}
+#stack td:first-child{font-weight:600}#stack code{display:block;font:400 12.5px var(--mono);color:var(--ink-2)}
+section{padding:76px 0 0}section h2{font-size:clamp(26px,3vw,36px)}
+.lede{max-width:66ch;margin-top:10px;color:var(--ink-2)}
+.scroll{overflow-x:auto;margin-top:22px}#visit{display:block;min-width:1080px;width:100%;height:auto}
+.key{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:18px;font-size:14px}
+.m{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.m::before{content:"";width:12px;height:12px;flex:none;border:2px solid var(--ink)}
+.m.M::before{background:var(--ink)}.m.S::before{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}.m.E::before{border-style:dashed;border-width:1.5px}
+#hill{display:block;width:100%;margin-top:24px;overflow:visible}
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(236px,1fr));gap:24px 28px;margin-top:20px}
+.steps li{border-top:1px solid var(--ink-2);padding-top:10px}
+.steps .n{font:600 28px/1.1 var(--display);display:block}.steps .n small{font:400 14px var(--body);color:var(--ink-2);margin-left:6px}
+.steps strong{display:block;font-weight:600;margin-top:6px;line-height:1.35}.sub,.src{color:var(--ink-2);font-size:14px}
+.src{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}.steps .m{font-size:13px;margin-top:8px}
+.bar{position:relative;display:flex;height:34px;margin-top:12px;background:#1a2027}.bar .mk{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}.bar span{display:block;min-width:2px}
+.barname{display:flex;justify-content:space-between;gap:16px;margin-top:22px;align-items:baseline}.barname b{font:600 22px/1 var(--display);white-space:nowrap}
+table{border-collapse:collapse;width:100%}th{font-weight:400;color:var(--ink-2);font-size:14px;text-align:left}
+th,td{padding:9px 18px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}td.num,th.num{text-align:right}td.num{font-family:var(--mono)}
+.sw{display:inline-block;width:12px;height:12px;margin-right:9px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 56px}.two section{min-width:0}
+.led{list-style:none;padding:0;margin-top:18px}
+.led li{border-top:1px solid var(--rule);padding:11px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 18px}
+.led strong{font-weight:600;line-height:1.35}.led .v{font:500 18px/1.2 var(--mono);white-space:nowrap;text-align:right}.led .v small{font-size:13px;margin-left:5px;color:var(--ink-2)}
+.led .src,.led .sub{grid-column:1/-1}.dead strong{color:var(--ink-2)}
+footer{padding:76px 0 56px;color:var(--ink-2);font-size:14px}footer p{border-top:1px solid var(--rule);padding-top:14px}.empty{color:var(--ink-2)}
+@media (max-width:1000px){.hero{grid-template-columns:minmax(0,1fr)}.hero #glbox{min-height:0;height:min(112vw,600px)}.guide{border-left:0;border-top:1px solid var(--rule)}.set{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.wrap{padding:0 18px}.top,.two{grid-template-columns:minmax(0,1fr)}.top{padding-top:22px}
+ #stack thead{display:none}#stack tr{display:block;border-bottom:1px solid var(--rule);padding:10px 0}#stack td{display:block;border:0;padding:1px 0}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="wrap top"><h1>Inkling-2-Mini-Base inference engine</h1>
+<p>How one token is computed on one M4 Max. A slow CPU reference runs the real model. The fast GPU engine is still a design, so every speed of ours is a ceiling, not a result.</p></header>
+<div class="hero"><div id="glbox"><canvas id="gl" role="img" aria-label="Drawing of the model: embedding, 24 layers with layers 6 to 17 repeated on three tiers, and output head, numbered in the order a token passes through"></canvas><div id="tags" aria-hidden="true"></div><div class="nogl" id="nogl">The 3D drawing could not start in this browser. The steps beside it and everything below still work.</div></div>
+<div class="guide"><div class="modes" role="group" aria-label="Drawing"><button type="button" id="m0">Whole model</button><button type="button" id="m1">Inside one layer</button></div><ol id="guide"></ol><div class="now"><span id="r4"></span><button type="button" id="play">Pause</button></div></div></div>
+<div class="wrap"><div class="legend"><span><i style="background:#7298c2"></i>Projections</span><span><i style="background:#4d9d95"></i>Attention, and its memory behind the layer</span><span><i style="background:#4a5663"></i>Router and mixing</span><span><i style="background:#d9793f"></i>Experts in use, 8 of 128 (picks are illustrative)</span><span><i style="background:#c9b46a"></i>Embedding and output head</span><span><i class="l"></i>Path of the token</span><span><i class="d"></i>Messages to the next pass</span></div></div>
+<main class="wrap">
+<section><h2>Where the bytes sit</h2><p class="lede">The same weights seen in three places. Each bar has its own scale. Speed is set by the last one.</p>
+<div class="set"><label for="ctx">Context length: <b id="cv"></b><input type="range" id="ctx" min="0" max="128" step="1" value="32"></label>
+<label class="chk" for="cutA"><input type="checkbox" id="cutA"><span>Lossless weight packing<small>Fewer bytes, but every GPU version measured so far is 1.1 to 3.6 times slower than reading raw. Not a win yet.</small></span></label>
+<label class="chk" for="cutB"><input type="checkbox" id="cutB"><span>Certified output head<small>Read a 5-bit copy, then only the rows that could still win. On real text a median of 5 of 200,058 rows were left. A test kernel ran 2.54 times faster than reading the full head and kept the right token at all 151 positions tried.</small></span></label></div>
+<div class="mem"><div><h3>1. On the SSD: the weight file, 19.53 GB</h3><p>Loaded once at start. Sizes come from the file itself.</p><div id="bFile"></div></div>
+<div><h3>2. In unified memory: 64 GiB shared by CPU and GPU</h3><p>What stays loaded while the engine runs. The white line is the most macOS recommends the GPU use, 55.7 GB.</p><div id="bMem"></div></div>
+<div><h3>3. Read by the GPU for every token</h3><p>Dense layers are 1.37 GB on disk but 2.73 GB here, because the middle layers run three times. Only 8 of 128 experts are read per visit.</p><div id="bRead"></div>
+<div class="sum"><span><b id="r1"></b>read per token, estimate</span><span><b id="r2"></b>ceiling at 500 GB/s, counting bytes only</span></div></div></div></section>
+<section><h2>Inside one layer visit</h2><p class="lede">This runs 48 times per token. Shapes are per token. Dashed boxes run only in layers 6 to 17 on passes 2 and 3.</p><div class="scroll" tabindex="0" role="group" aria-label="Layer diagram, scrolls sideways"><svg id="visit" viewBox="0 0 1240 430" role="img" aria-label="Dataflow of one layer visit: residual blocks feed attention and then a mixture of experts, both followed by a short convolution"></svg></div></section>
+<section><h2>The software around it</h2><p class="lede">Every planned part, from your prompt down to the disk.</p><div class="scroll"><table id="stack"><thead><tr><th>Part</th><th>Job</th><th>Runs on</th><th>State</th></tr></thead><tbody><tr><td>Command line and Python<code>ix-cli, ix-py</code></td><td>Start a run, a benchmark or a capture</td><td class="sub">CPU</td><td class="sub">Specified</td></tr><tr><td>Tokenizer<code>ix-tokenizer</code></td><td>Turn text into token numbers and back</td><td class="sub">CPU</td><td class="sub">Specified</td></tr><tr><td>Planner<code>ix-hwmodel, ix-plan, ix-search</code></td><td>Choose kernel settings from the prompt length, output length and batch size, using measured hardware costs</td><td class="sub">CPU, before the run</td><td class="sub">Specified; hardware probes measured</td></tr><tr><td>Runtime<code>ix-runtime</code></td><td>Batch requests, propose draft tokens, check them, stop at the right place</td><td class="sub">CPU; sampling on the GPU</td><td class="sub">Specified</td></tr><tr><td>Model executor<code>ix-model, ix-spec</code></td><td>Run the 48 layer visits in order</td><td class="sub">CPU submits, GPU computes</td><td class="sub">Specified</td></tr><tr><td>GPU kernels<code>ix-kernels, ix-metal, ix-numerics</code></td><td>Do the arithmetic, with every rounding step fixed</td><td class="sub">GPU</td><td class="sub">Specified; separate test kernels measured</td></tr><tr><td>Attention memory<code>ix-kv</code></td><td>Hold 40 fixed rings and 8 growing caches; undo rejected drafts; save prefixes</td><td class="sub">Unified memory, then SSD</td><td class="sub">Specified; ring and slot rules proved</td></tr><tr><td>Weights<code>ix-weights, ix-tensor</code></td><td>Map the 19.5 GB file into memory without copying it</td><td class="sub">SSD to unified memory</td><td class="sub">Specified</td></tr><tr><td>Reference<code>ix-ref</code></td><td>A slow, readable CPU version that every GPU kernel must match bit for bit</td><td class="sub">CPU</td><td class="sub">First version runs the real weights; not yet compared with another engine</td></tr><tr><td>Proofs<code>lean/</code></td><td>Show that a shortcut cannot change the output</td><td class="sub">Offline</td><td class="sub">Started, see below</td></tr><tr><td>Microscope<code>ix-interp, ix-trace, ix-monitor</code></td><td>Name, record or change any value inside the model</td><td class="sub">GPU, recorded to SSD</td><td class="sub">Specified</td></tr><tr><td>Neural Engine<code>ix-apple-private</code></td><td>Not in the main design. Studied as a possible home for a drafter</td><td class="sub">Neural Engine</td><td class="sub">Research only</td></tr></tbody></table></div></section>
+<section><h2>Speed ceilings</h2><p class="lede">Target: 100 tokens per second on ordinary text with exact output. Hatched means estimated. A real run will be drawn solid. Context memory is not included here.</p>
+<div class="key"><span class="m M">Measured here</span><span class="m S">Someone else’s number</span><span class="m E">Estimate</span></div>
+<svg id="hill" role="img" aria-label="Speed ceilings by step, against other engines and the target of 100 tokens per second"></svg><ol class="steps" id="steps"></ol></section>
+<div class="two"><section><h2>Proofs</h2><p class="lede">Checked by the Lean proof assistant.</p><ul class="led" id="proofs"></ul></section>
+<section><h2>Rejected ideas</h2><p class="lede">Dropped because the numbers did not work.</p><ul class="led dead" id="killed"></ul></section></div>
+<section><h2>Measurements</h2><p class="lede">Hardware tests and runs of the real model, all on the target M4 Max.</p><ul class="led" id="hw"></ul></section>
+</main><footer class="wrap"><p id="status"></p></footer>
+<script type="application/json" id="saved">[{"t":"2026-12-21T20:11:24Z","id":"plan-raw","title":"Plan: official weights, raw reads","kind":"ceiling","label":"E","value":88,"unit":"tok/s","exactness":"L1","note":"5.66 GB per token at 500 GB/s","source":"spec/17-strategy.md","n":0},{"t":"2026-12-21T20:33:09Z","id":"lossless-bf16","title":"Lossless weights + certified head","kind":"ceiling","label":"E","value":113,"unit":"tok/s","exactness":"L1","note":"Not a speedup yet: decoding is still slower than raw on the GPU. Fixed 12-bit code is next.","source":"spec/18-moonshots.md","n":1},{"t":"2026-12-21T20:33:09Z","id":"certified-head","title":"Certified output head, 5 bits: 0.93 → 0.30 GB per token","kind":"ceiling","label":"E","value":99,"unit":"tok/s","exactness":"token-exact","note":"Pruning measured on 471 real positions: median 5 of 200,058 rows left. No kernel yet.","source":"probes/results/REAL-ACTIVATIONS.md","n":2},{"t":"2026-12-21T20:33:09Z","id":"drafting-8","title":"Certified head + 8-token drafting, 3.84 accepted","kind":"ceiling","label":"E","value":184,"unit":"tok/s","exactness":"token-exact","note":"Expert sharing measured (28.8 for 8 tokens). Acceptance on Base is unknown.","source":"spec/18-moonshots.md","n":3},{"t":"2026-12-21T20:33:09Z","id":"copy-16","title":"Certified head + copy mode, 16 tokens per step, all accepted","kind":"ceiling","label":"E","value":633,"unit":"tok/s","exactness":"token-exact","note":"Best case only. GPU arithmetic not modelled.","source":"spec/18-moonshots.md","n":4},{"t":"2026-12-21T20:11:24Z","id":"bar-mlx","title":"MLX, official weights, M4 Max","kind":"bar","label":"S","value":39.3,"unit":"tok/s","exactness":"","note":"Other people's number.","source":"spec/18-moonshots.md","n":5},{"t":"2026-12-21T20:11:24Z","id":"bar-reflexivity","title":"reflexivity engine, lossy IQ4_NL","kind":"bar","label":"S","value":65.8,"unit":"tok/s","exactness":"L4","note":"Their claim, unverified.","source":"docs/research/notes/hf-discussions.md","n":6},{"t":"2026-12-21T20:11:24Z","id":"dram","title":"DRAM read bandwidth","kind":"hardware","label":"M","value":510,"unit":"GB/s","exactness":"","note":"","source":"probes/results/CLEAN.md","n":7},{"t":"2026-12-21T20:11:24Z","id":"mma-fp16","title":"GPU matrix multiply, fp16","kind":"hardware","label":"M","value":15.6,"unit":"TFLOPS","exactness":"","note":"","source":"probes/results/CLEAN.md","n":8},{"t":"2026-12-21T20:11:24Z","id":"mtl4","title":"8-dispatch step on a Metal 4 queue: 142.1 → 71.0 µs","kind":"hardware","label":"M","value":71,"unit":"µs","exactness":"","note":"2× faster submission","source":"probes/results/METAL-UNDOC.md","n":9},{"t":"2026-12-21T20:11:24Z","id":"mtlio","title":"MTLIO batched loads (warm cache)","kind":"hardware","label":"M","value":79.37,"unit":"GB/s","exactness":"","note":"9.7× faster than read + copy","source":"probes/results/METAL-UNDOC.md","n":10},{"t":"2026-12-21T20:11:24Z","id":"proof-slots","title":"Cache slot mapping is a bijection","kind":"proof","label":"M","value":1,"unit":"proved","exactness":"","note":"Lean, S1","source":"lean/spec/IxSpec/Slots.lean","n":11},{"t":"2026-12-21T20:11:24Z","id":"proof-ring","title":"Ring buffer sizing is safe","kind":"proof","label":"M","value":1,"unit":"proved","exactness":"","note":"Lean, S2","source":"lean/spec/IxSpec/Ring.lean","n":12},{"t":"2026-12-21T20:11:24Z","id":"proof-softmax","title":"Softmax shift invariance and sink identity","kind":"proof","label":"M","value":1,"unit":"proved","exactness":"","note":"Lean, A3 and A4","source":"lean/spec/IxSpec/Softmax.lean","n":13},{"t":"2026-12-21T20:11:24Z","id":"kill-selfdraft","title":"1-pass self-draft","kind":"killed","label":"E","value":0,"unit":"","exactness":"","note":"Costs 0.58 of a full step per draft","source":"spec/17-strategy.md","n":14},{"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-rejection","title":"Rejection sampling keeps the exact distribution","note":"Lean, L2, by ix-metal","source":"lean/spec/IxSpec/Speculation.lean","n":15},{"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-screen","title":"Certified head: skipped rows cannot win","note":"Lean, M1. The kernel must still supply a sound error bound.","source":"lean/spec/IxSpec/NoLoss.lean","n":16},{"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-spec","title":"Drafting gives the same tokens as no drafting","note":"Lean, M2. Batched and single-token steps must give identical bits.","source":"lean/spec/IxSpec/NoLoss.lean","n":17},{"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-zeroskip","title":"Skipping zero columns changes nothing","note":"Lean, M3, over exact reals.","source":"lean/spec/IxSpec/NoLoss.lean","n":18},{"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-blockcode","title":"Compressed weights decode to identical bits","note":"Lean, M4, for every 16-bit value.","source":"lean/spec/IxSpec/BlockCode.lean","n":19},{"t":"2026-12-21T20:14:38Z","id":"metal-fusion","title":"MPP cooperative-tensor epilogue fusion (1024³): 1.17×","kind":"hardware","label":"M","value":1.17,"unit":"×","exactness":"bit-exact","note":"Fused matmul+epilogue maxDiff=0; 1.03–1.17× vs plain+separate epilogue across 7 shapes","source":"probes/results/METAL-PERF2.md","n":20},{"t":"2026-12-21T20:14:38Z","id":"metal-mtl4-ring","title":"Metal 4 pipelined ring: 8-dispatch step 82.0 → 28.4 µs","kind":"hardware","label":"M","value":28.4,"unit":"µs","exactness":"","note":"2.89× host throughput over sync MTL4 (4 allocators/buffers in flight, 200 steps)","source":"probes/results/METAL-PERF2.md","n":21},{"t":"2026-12-21T20:14:38Z","id":"metal-int4b-pack","title":"MPP int4b: low-nibble-first signed int4 verified","kind":"hardware","label":"M","value":1,"unit":"verified","exactness":"L4","note":"C[0,0]=16.0 matches 8×(-1)+24×(+1); stride 128 B padded planes; macOS 26.4+ MTLTensor int4","source":"probes/results/METAL-PERF2.md","n":22},{"t":"2026-12-21T20:14:38Z","id":"metal-bf16-accum","title":"MPP bf16→f32 accumulates in fp32","kind":"hardware","label":"M","value":1,"unit":"verified","exactness":"L4","note":"Crafted 2048+255×1 gives 2303.0 exactly; no bf16 accumulation loss","source":"probes/results/METAL-PERF2.md","n":23},{"t":"2026-12-21T20:14:38Z","id":"metal-mmap","title":"bytesNoCopy mmap weights: no copy, same read BW","kind":"hardware","label":"M","value":451.4,"unit":"GB/s","exactness":"","note":"Warm read 451.4 vs 445.7 GB/s copied; avoids 11.51 ms/128 MB copy; prefault needed","source":"probes/results/METAL-PERF2.md","n":24},{"t":"2026-12-21T20:14:38Z","id":"metal-exact-tax","title":"Precise math exactness tax: tanh 3.28× slower","kind":"hardware","label":"M","value":3.28,"unit":"×","exactness":"L1","note":"fast 100.51→precise 30.64 Gelem/s; tanh ULP 403→1; exp 1.29×, rsqrt 2.29×, log 1.73×, sigmoid 1.23×","source":"probes/results/METAL-PERF2.md","n":25},{"t":"2026-12-21T20:22:33Z","id":"metal-blockcode-gemv","title":"Lossless bf16 block-code GEMV: bit-exact but 2.3–3.6× slower","kind":"hardware","label":"M","value":2.02,"unit":"×","exactness":"bit-exact","note":"Codec bit-exact (w=0 all patterns, w=0..8 mixed spans, 6 GEMV shapes); naive decode 2.0–3.6× slower at 27% fewer bytes, ALU-bound, fails keep gate","source":"probes/results/METAL-PERF2-BLOCKCODE.md","n":26},{"t":"2026-12-21T20:33:09Z","id":"ref-model","title":"CPU reference runs the official weights","kind":"measured","label":"M","value":2.13,"unit":"nats","exactness":"","note":"Loss on 151 tokens of a fresh story. Paper 2.20, code 1.77. Not yet compared with SGLang.","source":"probes/results/REAL-ACTIVATIONS.md","n":27},{"t":"2026-12-21T20:33:09Z","id":"expert-share","title":"Different experts used by 8 neighbouring tokens (of 128)","kind":"measured","label":"M","value":28.8,"unit":"experts","exactness":"","note":"Random routing would give 51.6","source":"probes/results/REAL-ACTIVATIONS.md","n":28},{"t":"2026-12-21T20:33:09Z","id":"kill-zeroskip","title":"Skip expert columns under zero inputs","kind":"killed","label":"M","value":12.7,"unit":"% of bytes","exactness":"","note":"Proved exact, but below our 15% line. Parked.","source":"probes/results/REAL-ACTIVATIONS.md","n":29}]</script>
+<script>
+/* ---------- ledgers: fed by the live store, with the saved copy as a starting point ---------- */
+const BYTES=[ // GB per token. raw = as shipped; cut = lossless bf16 code + certified head (spec/18)
+  {k:'dense',name:'Dense layers',raw:2.7306,cut:2.107,c:'#7298c2',how:'Losslessly packed weights, unpacked on the GPU'},
+  {k:'experts',name:'Experts, 8 of 128 per visit',raw:1.8394,cut:1.8394,c:'#d9793f',how:'Unchanged, already 4-bit in most layers'},
+  {k:'head',name:'Output head',raw:0.9263,cut:0.302,c:'#c9b46a',how:'Read a 6-bit copy, then only the rows that could still win'},
+  {k:'kv',name:'Local attention memory',raw:0.16,cut:0.16,c:'#4d9d95',how:'Unchanged'}];
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
+const $=i=>document.getElementById(i);
+const LAB={M:'Measured here',S:'Someone else’s number',E:'Estimate'};
+const mark=l=>el('span','m '+(LAB[l]?l:'E'),LAB[l]||'Estimate');
+const fmt=v=>typeof v==='number'?(Math.round(v*100)/100).toLocaleString('en-US'):String(v??'');
+const isCopy=r=>String(r.id).startsWith('copy');
+let ROWS=[];
+function draw(rows,live){
+  ROWS=rows;
+  const by=k=>rows.filter(r=>r.kind===k);
+  const steps=[...by('ceiling').sort((a,b)=>a.value-b.value),...by('measured').filter(r=>r.unit==='tok/s')];
+  const ol=$('steps');ol.replaceChildren();
+  steps.forEach((r,i)=>{const li=el('li');const n=el('span','n',fmt(r.value));n.append(el('small','',(r.unit||'')+(r.kind==='ceiling'?' at most':'')));
+    li.append(n,el('strong','',(i+1)+'. '+r.title),el('span','sub',r.note||''),el('br'),mark(r.label));ol.append(li)});
+  const list=(id,items,none,val)=>{const u=$(id);u.replaceChildren();if(!items.length)u.append(el('li','empty',none));
+    items.forEach(r=>{const li=el('li');li.append(el('strong','',r.title));
+      if(r.label!=='M')r={...r,note:(LAB[r.label]||'Estimate')+'. '+(r.note||'')};
+      if(val){const word=/^(verified|proved|pass(ed)?)$/i.test(r.unit||'');const v=el('span','v',word?'':fmt(r.value));v.append(el('small','',r.unit||''));li.append(v)}else li.append(el('span'));
+      if(r.note)li.append(el('span','sub',r.note));li.append(el('span','src',r.source||''));u.append(li)})};
+  list('proofs',by('proof'),'Nothing proved yet.');
+  list('killed',by('killed'),'Nothing dropped yet.');
+  list('hw',[...by('hardware'),...by('measured').filter(r=>r.unit!=='tok/s')],'No measurements yet.',true);
+  hill();
+  const last=rows.map(r=>r.t).filter(Boolean).sort().pop();
+  const d=last?new Date(last):null;
+  $('status').textContent=(live?'Live. New results appear here as they are logged.':'Showing the copy saved with this page.')+(d&&!isNaN(d)?' Latest entry '+d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+'.':'');
+}
+/* hill drawing */
+const NS='http://www.w3.org/2000/svg';
+const sv=(t,a,s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;return e};
+function hill(){
+  const svg=$('hill'),W=Math.max(300,svg.clientWidth||svg.parentNode.clientWidth||900),small=W<620,H=small?330:430;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.style.height=H+'px';svg.replaceChildren();
+  const all=[...ROWS.filter(r=>r.kind==='ceiling').sort((a,b)=>a.value-b.value),...ROWS.filter(r=>r.kind==='measured'&&r.unit==='tok/s')];
+  const main=all.filter(r=>!isCopy(r)).sort((a,b)=>a.value-b.value),bars=ROWS.filter(r=>r.kind==='bar');
+  if(!main.length)return;
+  const top=Math.max(140,...main.map(r=>r.value*1.12)),y=v=>H-26-(H-62)*v/top;
+  const x0=small?6:10,x1=W-(small?6:10),w=(x1-x0)/main.length;
+  const defs=sv('defs',{});const p=sv('pattern',{id:'hatch',width:7,height:7,patternUnits:'userSpaceOnUse',patternTransform:'rotate(58)'});
+  p.append(sv('line',{x1:0,y1:0,x2:0,y2:7,stroke:'#e4e8ec','stroke-width':1.1,opacity:.42}));defs.append(p);svg.append(defs);
+  // terraces joined by soft shoulders
+  let prev=y(main[0].value),d='M'+x0+' '+prev;const s=Math.min(26,w*.22);
+  main.forEach((r,i)=>{const a=x0+i*w,t=y(r.value);d+=' L'+a+' '+prev+' C'+(a+s*.6)+' '+prev+' '+(a+s*.4)+' '+t+' '+(a+s)+' '+t+' L'+(a+w)+' '+t;prev=t});
+  svg.append(sv('path',{d:d+' L'+x1+' '+y(0)+' L'+x0+' '+y(0)+' Z',fill:'url(#hatch)'}),sv('path',{d,fill:'none',stroke:'#e4e8ec','stroke-width':2,'stroke-dasharray':'7 5'}));
+  main.forEach((r,i)=>{const cx=x0+(i+.5)*w+s*.3;
+    if(r.kind==='measured')svg.append(sv('rect',{x:x0+i*w+s,y:y(r.value),width:w-s,height:y(0)-y(r.value),fill:'#e4e8ec'}));
+    const under=y(r.value)-y(100)>-2&&y(r.value)-y(100)<(small?30:48);
+    svg.append(sv('text',{stroke:'#12161b','stroke-width':under?6:0,'paint-order':'stroke',x:cx,y:under?y(r.value)+(small?28:44):y(r.value)-12,'text-anchor':'middle','font-family':'IBM Plex Sans Condensed, sans-serif','font-size':small?27:44,fill:'#e4e8ec'},fmt(r.value)),
+      sv('text',{x:cx,y:H-6,'text-anchor':'middle','font-size':14,fill:'#98a3ae'},String(all.indexOf(r)+1)))});
+  const line=(v,t,c,dash)=>{const end=dash;svg.append(sv('line',{x1:x0,x2:x1,y1:y(v),y2:y(v),stroke:c,'stroke-width':dash?1.2:2,...(dash?{'stroke-dasharray':'2 4'}:{})}));
+    const tx=sv('text',{x:end?x1-4:x0+4,'text-anchor':end?'end':'start',y:y(v)-6,'font-size':small?12:13.5,'font-weight':600,fill:c,stroke:'#12161b','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},t);svg.append(tx)};
+  bars.forEach(r=>line(r.value,fmt(r.value)+'  '+(small?String(r.title).split(',')[0]:r.title+(r.exactness==='L4'?' (their claim)':'')),'#98a3ae',true));
+  line(100,'100  target','#f0a35e',false);
+  svg.append(sv('line',{x1:x0,x2:x1,y1:y(0),y2:y(0),stroke:'#e4e8ec'}));
+}
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(hill,120)});
+/* where the bytes sit: three bars, every part named */
+const FILE_=[['Experts, layers 0–19 (4-bit)',11.466,'#d9793f'],['Experts, layers 20–23 (8-bit)',4.204,'#a85a2c'],['Dense layers (16-bit)',1.366,'#7298c2'],['Output head',.926,'#c9b46a'],['Embedding',.926,'#8f8455'],['Vision part, not used for text',.637,'#5b6773']];
+function bar3(id,parts,scale,mark){const b=$(id);b.replaceChildren();const bar=el('div','bar');parts.forEach(([n,v,c])=>{const s=el('span');s.style.width=100*v/scale+'%';s.style.background=c;s.title=n+' '+v.toFixed(2)+' GB';bar.append(s)});
+  if(mark){const k=el('i','mk');k.style.left=100*mark/scale+'%';bar.append(k)}
+  const ax=el('div','ax'),st=scale>50?20:scale>10?5:2;for(let v=0;v<=scale;v+=st){const q=el('span','',v+(v?' GB':''));q.style.left=100*v/scale+'%';if(v/scale>.97)q.style.transform='translateX(-100%)';else if(v)q.style.transform='translateX(-50%)';ax.append(q)}
+  const ul=el('ul','parts');parts.forEach(([n,v,c])=>{const li=el('li');const q=el('i','sw');q.style.background=c;li.append(q,el('span','',n),el('b','',v.toFixed(2)+' GB'));ul.append(li)});b.append(bar,ax,ul)}
+const ctx=$('ctx'),cutA=$('cutA'),cutB=$('cutB');let fig={n:0},onFig=()=>{};
+function figures(){const n=ctx.value*1024,g=32768*n/1e9;const d=cutA.checked?BYTES[0].cut:BYTES[0].raw,h=cutB.checked?BYTES[2].cut:BYTES[2].raw;const t=d+BYTES[1].raw+h+.16+g;fig={n,g};
+  $('cv').textContent=ctx.value+'K tokens';$('r1').textContent=t.toFixed(2)+' GB';$('r2').textContent=Math.round(500/t)+' tok/s';
+  bar3('bRead',[['Dense layers',d,'#7298c2'],['Experts, 8 per visit',BYTES[1].raw,'#d9793f'],['Output head',h,'#c9b46a'],['Local KV, last 1,024 tokens',.16,'#4d9d95'],['Global KV, whole context',g,'#2f6b66']],10);
+  const w=[['Experts',15.67,'#d9793f'],['Dense layers',1.366,'#7298c2'],['Output head and embedding',1.853,'#c9b46a'],['KV memory',.168+g,'#4d9d95']];bar3('bMem',[...w,['Everything else on the Mac, or free',64*1.073741824-w.reduce((a,b)=>a+b[1],0),'#262e37']],68.7,55.66);onFig()}
+bar3('bFile',FILE_,20);[ctx,cutA,cutB].forEach(e=>e.addEventListener('input',figures));figures();
+const SAVED=JSON.parse($('saved').textContent);
+draw(SAVED,false);
+document.fonts?.ready.then(hill);
+(async()=>{try{const db=await window.claude?.use?.('db');if(!db)return;
+  db.collection('climb').onSnapshot(s=>{const rows=s.docs.map(d=>d.data()).filter(r=>r&&r.id&&r.kind).sort((a,b)=>(a.n??0)-(b.n??0));
+    if(rows.length)draw(rows,!s.metadata?.fromCache)},()=>{})}catch(e){console.warn('live data unavailable',e)}})();
+</script>
+
+<script>
+/* one layer visit, drawn from data */
+(()=>{const s=$('visit'),A=(t,a,x)=>{const e=sv(t,a,x);s.append(e);return e};
+const d=sv('defs',{}),m=sv('marker',{id:'ar',viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:7,markerHeight:7,orient:'auto'});m.append(sv('path',{d:'M0 0L8 4L0 8z',fill:'#98a3ae'}));d.append(m);s.append(d);
+const C={d:'#7298c2',e:'#d9793f',k:'#4d9d95',n:'#98a3ae'};
+const box=(x,y,w,h,t,l,c,dash)=>{A('rect',{x,y,width:w,height:h,fill:'#1a2027',stroke:c,'stroke-width':1.4,...(dash?{'stroke-dasharray':'5 4'}:{})});A('text',{x:x+10,y:y+20,'font-size':14,'font-weight':600,fill:'#e4e8ec'},t);l.forEach((q,i)=>A('text',{x:x+10,y:y+38+i*16,'font-size':12,'font-family':'IBM Plex Mono, monospace',fill:'#98a3ae'},q))};
+const ln=(p,dash)=>A('path',{d:p,fill:'none',stroke:'#98a3ae','stroke-width':1.3,'marker-end':'url(#ar)',...(dash?{'stroke-dasharray':'5 4'}:{})});
+const lab=(x,y,t)=>A('text',{x,y,'font-size':13,fill:'#98a3ae'},t);
+lab(20,24,'Attention half');
+box(20,40,150,72,'AttnRes mix',['softmax over','stored blocks'],C.n);box(196,40,140,72,'Controller',['adds messages','rank 64'],C.n,true);box(362,40,170,92,'Projections',['Q 24×128  K 8×128','V 8×128  bias 24×16','gate 24×128  sink 24'],C.d);
+box(558,40,142,72,'Short conv',['K and V','last 4 tokens'],C.d);box(726,40,176,72,'Attention',['no RoPE, L2 clips','1,024 or all tokens'],C.k);box(928,40,136,72,'Gate, output',['3072 → 2304'],C.d);box(1090,40,130,72,'Short conv',['last 4 tokens'],C.d);
+[[170,196],[336,362],[532,558],[700,726],[902,928],[1064,1090]].forEach(([a,b])=>ln('M'+a+' 76H'+(b-2)));
+box(726,156,176,56,'KV memory',['16-bit, clipped'],C.k);ln('M814 156V114');lab(912,182,'read every token');
+lab(20,262,'Expert half');ln('M1155 112V238H95V276');
+box(20,278,150,72,'AttnRes mix',['blocks + attention'],C.n);box(196,278,140,72,'Controller',['adds messages'],C.n,true);box(362,278,170,72,'Router',['2304 → 128 scores','keep top 8'],C.e);
+box(558,278,282,92,'8 of 128 experts, SwiGLU',['2304 → 2×1152 → 2304','4-bit in layers 0–19','8-bit in layers 20–23'],C.e);box(866,278,110,72,'Sum',['8 → 1'],C.n);box(1002,278,140,72,'Short conv',['last 4 tokens'],C.d);
+[[170,196],[336,362],[532,558],[840,866],[976,1002]].forEach(([a,b])=>ln('M'+a+' 314H'+(b-2)));
+ln('M1142 314H1180V404H24');lab(420,396,'residual: previous + attention + experts, rounded to bf16 → next visit');
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=i=>document.getElementById(i),box=$('glbox'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let R;try{R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'low-power'})}catch(e){$('nogl').style.display='grid'}
+if(R)start();
+function start(){
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setClearColor(0x0e1216);
+const S=new THREE.Scene(),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+S.add(new THREE.HemisphereLight(0xffffff,0x39434e,1.9));const L=new THREE.DirectionalLight(0xffffff,1.7);L.position.set(-6,14,9);S.add(L);
+const cam=new THREE.OrthographicCamera(-1,1,1,-1,-200,200),oc=new OrbitControls(cam,$('gl'));oc.enableDamping=false;oc.enablePan=false;oc.enableZoom=false;oc.minPolarAngle=.25;oc.maxPolarAngle=1.5;$('gl').style.touchAction='pan-y';
+const mat=(c,o)=>new THREE.MeshLambertMaterial({color:c,...o}),COL={d:0x7298c2,e:0xd9793f,h:0xc9b46a,k:0x4d9d95,n:0x4a5663,a:0x2a333d};
+const X=l=>(l-11.5)*1.2,TY=2.9,W=.84,DZ=1.68;
+const unit=new THREE.BoxGeometry(1,1,1),D=new THREE.Object3D();
+const slab=(x,y,z,w,h,d,m)=>{const q=new THREE.Mesh(unit,m);q.position.set(x,y,z);q.scale.set(w,h,d);S.add(q);return q};
+/* execution order */
+const vis=[];for(let l=0;l<6;l++)vis.push({l,p:0});for(let p=0;p<3;p++)for(let l=6;l<18;l++)vis.push({l,p});for(let l=18;l<24;l++)vis.push({l,p:2});
+const G=new Set([5,11,17,23]);vis.forEach(v=>{v.x=X(v.l);v.y=v.p*TY;v.g=G.has(v.l)});
+const inst=(n,m)=>{const q=new THREE.InstancedMesh(unit,m,n);q.frustumCulled=false;S.add(q);return q};
+const put=(q,i,x,y,z,w,h,d)=>{D.position.set(x,y,z);D.scale.set(w,h,d);D.updateMatrix();q.setMatrixAt(i,D.matrix)};
+/* each visit: base (norms, projections), attention, router, 128 expert cells */
+const base=inst(48,mat(COL.d)),att=inst(48,mat(0xffffff)),rt=inst(48,mat(COL.n)),cells=inst(48*128,mat(0xffffff)),kv=inst(48,mat(COL.k));
+const c0=new THREE.Color(0x4b4038),c1=new THREE.Color(COL.e),cl=new THREE.Color(0x35706b),cg=new THREE.Color(COL.k);
+vis.forEach((v,i)=>{put(base,i,v.x,v.y+.09,0,W,.18,DZ);put(att,i,v.x,v.y+.32,0,W,.2,DZ);att.setColorAt(i,v.g?cg:cl);put(rt,i,v.x,v.y+.51,0,W,.08,DZ);
+ for(let e=0;e<128;e++){put(cells,i*128+e,v.x-W/2+(e%8+.5)*W/8,v.y+.63,-DZ/2+((e>>3)+.5)*DZ/16,W/8*.8,.12,DZ/16*.8);cells.setColorAt(i*128+e,c0)}});
+/* illustrative expert picks, one fixed set per visit */
+let seed=11;const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);const picks=vis.map(()=>{const s=new Set();while(s.size<8)s.add((rnd()*128)|0);return[...s]});
+/* KV: depth is proportional to bytes. 4 KiB per token per visit; 128K tokens = 7 units */
+const KU=7/(128*1024);
+/* wiring */
+const wire=mat(0xb4bec8),msg=mat(COL.e);const seg=(a,b,m,t=.045)=>slab((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,Math.abs(a.x-b.x)+t,Math.abs(a.y-b.y)+t,Math.abs(a.z-b.z)+t,m);
+const dash=(a,b,m)=>{const n=Math.max(1,Math.round(a.distanceTo(b)/.34));for(let i=0;i<n;i++)seg(a.clone().lerp(b,i/n),a.clone().lerp(b,(i+.55)/n),m)};
+const ZF=DZ/2+.3,yl=t=>t*TY+.09,xa=X(5)+.6,xb=X(17)+.6;
+seg(V(X(-1),yl(0),ZF),V(xb,yl(0),ZF),wire);seg(V(xa,yl(0),ZF),V(xa,yl(2),ZF),wire);seg(V(xa,yl(1),ZF),V(xb,yl(1),ZF),wire);seg(V(xa,yl(2),ZF),V(X(24)+.2,yl(2),ZF),wire);
+vis.forEach(v=>seg(V(v.x,v.y+.09,ZF),V(v.x,v.y+.09,DZ/2),wire,.035));
+for(const t of[0,1]){const y=t*TY+1.75,z=ZF+.25;dash(V(xb,yl(t),z),V(xb,y,z),msg);dash(V(xb,y,z),V(xa-.2,y,z),msg);dash(V(xa-.2,y,z),V(xa-.2,yl(t+1),z),msg)}
+/* same weights on each pass */
+for(let l=6;l<18;l++)seg(V(X(l),.7,-DZ/2+.05),V(X(l),2*TY,-DZ/2+.05),mat(0x56626e),.02);
+/* embedding and output head */
+slab(X(-1)-.1,.5,0,.16,1,DZ,mat(COL.h));const head=slab(X(24)+.35,2*TY+.75,0,.16,1.5,DZ*1.5,mat(COL.h));
+/* 6: the chosen token goes back to the start */
+const yr=-.95,xh=X(24)+.35,xe=X(-1)-.1;seg(V(xh,yl(2),ZF),V(xh,yr,ZF),wire,.03);seg(V(xh,yr,ZF),V(xe,yr,ZF),wire,.03);seg(V(xe,yr,ZF),V(xe,yl(0),ZF),wire,.03);
+/* one layer, opened up, drawn well away from the model */
+const EY=-60,PL=[['a',COL.n,'Mix earlier outputs','AttnRes. Weighs the stored blocks; on passes 2 and 3 also adds messages'],['b',COL.d,'Make Q, K and V','24 query heads, 8 key and value heads, 128 numbers each; short conv over 4 tokens'],['c',COL.k,'Attention','Compares with earlier tokens: all of them here, the last 1,024 in most layers'],['d',COL.d,'Gate and output','3,072 numbers back to 2,304; short conv'],['e',COL.n,'Router','Scores 128 experts and keeps the best 8'],['f',COL.e,'Experts','8 of 128 small networks run; which 8 is illustrative here'],['g',COL.n,'Add to the running result','Sum of 8, short conv, then on to the next visit']];
+const EH=1.02,ET={};PL.forEach(([k,c,t,s],i)=>{const y=EY+i*EH;if(k!=='f')slab(0,y,0,3,.16,3.6,mat(c));else{const q=inst(128,mat(0xffffff));for(let e=0;e<128;e++){put(q,e,-1.5+(e%8+.5)*.375,y,-1.8+((e>>3)+.5)*.225,.32,.16,.185);q.setColorAt(e,picks[35].includes(e)?c1:c0)}}
+ if(i)seg(V(0,y-EH+.08,0),V(0,y-.08,0),wire,.05);ET[k]=V(1.5,y,1.8)});
+slab(0,EY+2*EH,-3.6,2.2,.16,3.2,mat(0x35706b));ET.kv=V(-1.1,EY+2*EH,-3.6);
+/* highlighted visit */
+const hi=new THREE.LineSegments(new THREE.EdgesGeometry(unit),new THREE.LineBasicMaterial({color:0xffffff}));hi.scale.set(W+.14,.86,DZ+.14);S.add(hi);
+const kvDraw=()=>{vis.forEach((v,i)=>{const n=v.g?fig.n:Math.min(1024,fig.n),d=Math.max(.02,n*KU);put(kv,i,v.x,v.y+.32,-DZ/2-.14-d/2,W*.7,.2,d)});kv.instanceMatrix.needsUpdate=true};
+/* guide: numbers match the drawing */
+const top=2*TY,WD=[-.42,.62,1];
+const ST=[
+ ['Embedding','Looks up the last token and turns it into 2,304 numbers.',[-16,-.6,-2,-9,2.4,2]],
+ ['Layers 0–5','Run once. Their result starts every pass of the loop.',[-14.6,-.8,-4,-6.4,2.4,2]],
+ ['Layers 6–17, three passes','The same 12 layers run three times, drawn as three tiers. Weights are shared. Each pass keeps its own memory and sends messages to the next.',[-7.6,-.2,-4,8,7,2]],
+ ['Layers 18–23','Run once, using the result of pass 3.',[7,5,-4,15.4,8.6,2]],
+ ['Output head','Scores 200,058 possible next tokens.',[11.5,4.6,-2,17,8.8,2]],
+ ['Pick one token','The sampler chooses, and the token goes back to step 1.',[-16,-1.3,-3,15.8,7.4,2]]];
+const VW={all:{b:[-15.8,-1.2,-3.4,15.8,7.4,2],d:WD},one:{b:[-1.6,EY-.3,-5.2,1.6,EY+6.5,1.9],d:[-.62,.62,1],one:1}};ST.forEach((s,i)=>VW[i]={b:s[2],d:WD});
+const TG={n1:['1  Embedding',V(xe,1.15,0),'num'],n2:['2  Layers 0–5',V(X(1),1.25,-DZ/2),'num'],n3:['3  Pass 1',V(X(18)-.3,.5,0),'num'],n3b:['3  Pass 2',V(X(18)-.3,TY+.5,0),'num'],n3c:['3  Pass 3',V(X(6)-2.6,top+.5,0),'num'],n4:['4  Layers 18–23',V(X(20),top+1.4,-DZ/2),'num'],n5:['5  Output head',V(xh-.6,top+2.1,0),'num'],n6:['6  Chosen token returns',V(X(9),yr,ZF),'num'],kv:['Memory of earlier tokens',V(X(11)-.4,top+.4,-DZ/2-1.5),''],mg:['Messages',V(X(13),TY+1.75,ZF+.25),'']};
+for(let l=0;l<24;l++)TG['t'+l]=[String(l),V(X(l),(l<18?0:top)-.12,ZF+.12),'tick'];
+PL.forEach(([k,,t,s],i)=>TG['p'+k]=[(i+1)+'  '+t,ET[k],'pl']);TG.pkv=['Memory of earlier tokens',ET.kv,'pl'];
+const el2={};for(const k in TG){const e=document.createElement('div');e.className='tag '+(TG[k][2]==='pl'?(k==='pkv'?'':'num'):TG[k][2]);e.textContent=TG[k][0];$('tags').append(e);el2[k]=e}
+const tip=document.createElement('div');tip.className='tag tip';tip.style.display='none';$('tags').append(tip);
+let view=VW.all,w=1,h=1;
+function fit(){const small=w<620,dir=V(...view.d).normalize();if(small&&!view.one)dir.set(-1,.85,.62).normalize();const b=view.b,c=V((b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2);oc.target.copy(c);cam.position.copy(c).addScaledVector(dir,60);cam.lookAt(c);cam.updateMatrixWorld();
+ const q=V(),lo=[1e9,1e9],up=[-1e9,-1e9];for(let i=0;i<8;i++){q.set(b[i&1?3:0],b[i&2?4:1],b[i&4?5:2]).applyMatrix4(cam.matrixWorldInverse);lo[0]=Math.min(lo[0],q.x);up[0]=Math.max(up[0],q.x);lo[1]=Math.min(lo[1],q.y);up[1]=Math.max(up[1],q.y)}
+ const room=view.one?(small?.62:.74):1,hh=Math.max((up[1]-lo[1])/2,(up[0]-lo[0])/2*h/w/room)*1.08,cx=(lo[0]+up[0])/2,cy=(lo[1]+up[1])/2,hw=hh*w/h,off=view.one?hw*(1-room):0;cam.top=cy+hh;cam.bottom=cy-hh;cam.left=cx-hw+off;cam.right=cx+hw+off;cam.updateProjectionMatrix();oc.update()}
+function tags(){const used=[],q=V(),small=w<620;for(const k in TG){const e=el2[k],one=TG[k][2]==='pl',tick=TG[k][2]==='tick';let on=one===!!view.one;if(small&&(tick||k==='kv'||k==='mg'))on=false;if(on){q.copy(TG[k][1]).project(cam);if(Math.abs(q.x)>1.02||Math.abs(q.y)>1.02)on=false}
+ if(!on){e.style.display='none';continue}e.style.display='';if(one){e.style.whiteSpace='normal';e.style.maxWidth=Math.round(w*(small?.46:.42))+'px'}
+ const ew=e.offsetWidth,eh=e.offsetHeight,px=(q.x+1)/2*w;let x=tick?px-ew/2:Math.max(6,Math.min(w-ew-6,k==='pkv'?px-ew:px+(one?8:0))),y=Math.max(4,Math.min(h-eh-4,(1-q.y)/2*h-(tick?0:eh/2)));
+ if(!tick)for(let r=0;r<6;r++)for(const o of used)if(y<o.y+o.h+3&&o.y<y+eh+3&&x<o.x+o.w+4&&o.x<x+ew+4)y=o.y+o.h+4;if(!tick)used.push({x,y,w:ew,h:eh});e.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'}}
+let req=0;const paint=()=>{if(!req&&!document.hidden)req=requestAnimationFrame(()=>{req=0;R.render(S,cam);tags()})};
+let cur=0;function mark(i){for(const e of picks[cur])cells.setColorAt(cur*128+e,c0);cur=i;for(const e of picks[i])cells.setColorAt(i*128+e,c1);cells.instanceColor.needsUpdate=true;
+ const v=vis[i];hi.position.set(v.x,v.y+.36,0);$('r4').textContent='Now at visit '+(i+1)+' of 48: layer '+v.l+(v.l>5&&v.l<18?', pass '+(v.p+1):'')}
+let playing=!still.matches,seen=true,tm=0;const loop=()=>{clearTimeout(tm);if(!playing||!seen||document.hidden)return;tm=setTimeout(()=>{mark((cur+1)%48);if(!view.one)paint();loop()},420)};
+const pb=$('play'),lab=()=>pb.textContent=playing?'Pause':'Play';pb.onclick=()=>{playing=!playing;lab();loop()};lab();
+const gb=ST.map((s,i)=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),d=document.createElement('span'),t=document.createElement('b');b.type='button';n.className='no';n.textContent=i+1;t.textContent=s[0];d.append(t,s[1]);b.append(n,d);b.onclick=()=>go(view===VW[i]?'all':i);li.append(b);$('guide').append(li);return b});
+const lb=PL.map(([k,,t,s],i)=>{const li=document.createElement('li'),b=document.createElement('div'),n=document.createElement('span'),d=document.createElement('span'),h=document.createElement('b');b.className='row';n.className='no';n.textContent=i+1;h.textContent=t;d.append(h,s+'.');b.append(n,d);li.append(b);$('guide').append(li);return li});
+function go(k){view=VW[k];gb.forEach(b=>b.parentNode.hidden=k==='one');lb.forEach(b=>b.hidden=k!=='one');$('m0').setAttribute('aria-pressed',k!=='one');$('m1').setAttribute('aria-pressed',k==='one');gb.forEach((b,i)=>b.setAttribute('aria-pressed',i===k));tip.style.display='none';fit();paint()}
+$('m0').onclick=()=>go('all');$('m1').onclick=()=>go('one');
+/* point at a layer to name it */
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();$('gl').addEventListener('pointermove',e=>{if(view.one||e.buttons)return;const r=$('gl').getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(mp,cam);const q=ray.intersectObjects([base,att,rt,kv])[0];if(!q){tip.style.display='none';return}const v=vis[q.instanceId];
+ tip.textContent=q.object===kv?'Memory for layer '+v.l+(v.l>5&&v.l<18?', pass '+(v.p+1):'')+': '+(v.g?(4*fig.n/1024).toFixed(0)+' MiB, grows with context':'at most 4 MiB'):'Layer '+v.l+(v.l>5&&v.l<18?', pass '+(v.p+1)+' of 3':'')+'. Attention sees '+(v.g?'every earlier token':'the last 1,024 tokens')+'. Experts are '+(v.l<20?'4':'8')+'-bit.';
+ tip.style.display='';tip.style.transform='translate('+Math.round(Math.max(4,Math.min(w-276,e.clientX-r.left+14)))+'px,'+Math.round(Math.min(h-60,e.clientY-r.top+16))+'px)'});$('gl').addEventListener('pointerleave',()=>tip.style.display='none');
+onFig=()=>{kvDraw();paint()};oc.addEventListener('change',paint);
+document.addEventListener('visibilitychange',()=>{paint();loop()});new IntersectionObserver(e=>{seen=e[0].isIntersecting;loop()}).observe(box);
+new ResizeObserver(()=>{const r=box.getBoundingClientRect();w=r.width;h=r.height;R.setSize(w,h,false);fit();paint()}).observe(box);
+kvDraw();mark(20);go('all');loop();document.fonts?.ready.then(paint);
+}
+</script>
+</body>
+</html>

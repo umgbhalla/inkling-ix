@@ -4,3 +4,4 @@ import IxSpec.Softmax
 import IxSpec.Speculation
 import IxSpec.NoLoss
 import IxSpec.BlockCode
+import IxSpec.SumError

@@ -59,12 +59,14 @@ Draft acceptance on Base with the three published drafters. It is now the larges
 
 | Idea | Theorem | What the engine still owes |
 |---|---|---|
-| M1 | NoLoss.screen_sound, bounds_transfer, screen_error | Row error norms rounded up; a proved bound on the screen's own float error; the final cap, temperature and noise computed monotonically |
+| M1 | NoLoss.screen_sound, bounds_transfer, SumError.error_bound, SumError.certified_head | Row error norms, |h| and the radius computed with upward rounding, rounding margin included; the final cap, temperature and noise computed monotonically; NaN or Inf -> full head |
 | M2 | NoLoss.spec_bit_identical | Same bits for a token whether run alone or in a batch |
 | M3 | NoLoss.zero_skip (reals), zero_skip_float (any rounding, fixed order) | Hardware fact: fma(w, 0, acc) = acc for finite w and acc other than -0. Columns must stay in their original SIMD lane |
 | M4 | BlockCode.decode_encode, encode_lt | The packer checks exponent <= top and the width for every block |
 
-These prove the ideas. They do not prove any kernel: none exists yet.
+These prove the ideas. No kernel is proved yet. The first real one is ix-metal's 5-bit head: 1788 -> 704 us per token (2.54x), same bits as the ordinary head on 151 of 151 real positions [M, probes/results/METAL-PERF2-HEADSCREEN.md]. It still lacks the rounding margin below.
+
+**Rounding margin for M1.** For a kernel whose additions form a tree of depth d with n additions: error <= ((1+u)^d - 1) * sum|h_k q_k| + (1+u)^d * n * eta, with u = 2^-24 and eta = 2^-126. By Cauchy-Schwarz sum|h_k q_k| <= |h| |q|. For d = 48 and |h| = 183 that is about 0.0005 per kernel, against a 5-bit radius of about 8, so the margin costs nothing.
 
 ## Prior art (found by search 2026-12-22)
 - M1: CSV-Decode (arXiv 2511.21702) and certhead (PyPI) already do certified heads. certhead reports a 2-bit first stage pruned nothing, which fits our 3-bit result.

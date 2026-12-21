@@ -24,6 +24,8 @@ Requirements:
 - [x] bf16 numerics: MPP bf16→f32 accumulates fp32 (2303 exact); web cast-bug caveat.
 - [x] G16/static: metal-objdump only AIR; air-nt/applegpu-nt fail locally; function constants/static extents AIR findings; web agx-disassembler recipe.
 - [x] MTL4CounterHeap/commit feedback documented from sources (web/static); runtime lower priority.
+- [x] Ix-lean requested kernel 1: lossless bf16 block-code GEMV vs raw bf16 GEMV — codec bit-exact, naive GPU decode 2.3–3.6× slower (fails keep gate); `METAL-PERF2-BLOCKCODE.md`.
+- [ ] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe (needs real activation dump; design + hazards in `PERF2-IXLEAN-KERNELS.md`; queued).
 - [ ] MTL4PipelineDataSetSerializer/MTL4Archive runtime (optional; classic archive already 162x).
 
 ## Acceptance

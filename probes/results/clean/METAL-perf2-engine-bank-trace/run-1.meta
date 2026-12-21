@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-bank-trace run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_bank/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bank_base.trace; /Users/umang/hub/umgbhalla/inkling-ix-attn6/engine/build/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bank_new.trace; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bank_base.trace /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bank_new.trace; echo TRACE_IDENTICAL=$?
+wall_s=5.252
+pre_load=1.64 pre_gpu=0 post_load=1.66 post_gpu=0 max_other_cpu=97.5
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=262045404 after=261907356

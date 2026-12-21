@@ -1,0 +1,1 @@
+prompt 26 tokens in 1.80 s | decode 127 tokens: 65.8 tok/s, 15.20 ms wall, 15.19 ms GPU per token

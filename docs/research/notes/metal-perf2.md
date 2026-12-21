@@ -69,3 +69,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-ATTN-OPT.md`: profile of edb400b (expert_nvfp4 3.96, dense 3.46+0.64, wo_conv 1.57,
   attention_all 1.10 ms); attention_all parallel KV/Q halves + guarded rel/bias bit-identical,
   stage 1.103->1.060 ms (e2e neutral); wo_conv2 rejected neutral.
+- `ENGINE-BANKRES.md`: fused bank attn_res pair rejected (64.8-65.1 vs 65.5-65.8 tok/s;
+  attn_res total 0.648->0.736ms, trace identical); wo_conv unroll6 neutral.

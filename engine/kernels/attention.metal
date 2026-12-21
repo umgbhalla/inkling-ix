@@ -37,13 +37,15 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
     V[a.pos * 1024 + c] = bf_bits(y.y * (1.0f / sqrt(s.y / 128 + EPS)));
 }
 
-// (L9, L10, L13, L14) One threadgroup per query head, 128 threads.
+// (L9, L10, L13, L14) One threadgroup per query head, 128 threads. Only distances up to pos exist.
+struct QueryArgs { float tau; uint pos; };
 kernel void query(device const float *qraw [[buffer(0)]], device const float *rel [[buffer(1)]],
                   device const ushort *qscale [[buffer(2)]], device const ushort *rscale [[buffer(3)]],
                   device const ushort *proj [[buffer(4)]], device float *q [[buffer(5)]],
-                  device float *bias [[buffer(6)]], constant float &tau [[buffer(7)]],
+                  device float *bias [[buffer(6)]], constant QueryArgs &a [[buffer(7)]],
                   uint head [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                   uint sg [[simdgroup_index_in_threadgroup]]) {
+    float tau = a.tau;
     uint c = head * 128 + tid;
     float x = qraw[c] * widen(qscale[c]);
     threadgroup float part[4];
@@ -59,7 +61,7 @@ kernel void query(device const float *qraw [[buffer(0)]], device const float *re
     for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); s += r[d] * r[d]; }
     float gain = clip_gain(s, REL_LIMIT);
     for (uint d = 0; d < 16; d++) { r[d] = bf(r[d] * gain); r[d] = tau > 0 ? bf(r[d] * tau) : r[d]; }
-    for (uint dist = tid; dist < 1024; dist += 128) {
+    for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 128) {
         float b = 0;
         for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
         bias[head * 1024 + dist] = bf(b);

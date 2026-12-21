@@ -51,7 +51,7 @@ final class Engine {
         }
         let regions: [(String, Int)] = [
             ("R", 8 * H),  // residual slots, see step()
-            ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("ctl", 4 * 64),
+            ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
             ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
@@ -166,7 +166,7 @@ final class Engine {
         let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
         let a = Args(nsrc: UInt32(sources.count), nq: UInt32(queries), add: Int32(plus ?? -1),
                      src: (s[0], s[1], s[2], s[3], s[4], s[5]))
-        groups("attn_res", [at("R"), query, out], a, 1, by: 256)
+        groups("attn_res", [at("R"), query, out], a, 1, by: 768)
     }
 
     // MARK: the model
@@ -222,7 +222,7 @@ final class Engine {
                SIMD2<UInt32>(p, isGlobal ? 1 : 0), 8, by: 128)
         let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
         groups("query", [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
-                         weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], tau, 24, by: 128)
+                         weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], (tau, p), 24, by: 128)
         then()
         let first = isGlobal ? 0 : max(0, pos - 1023)
         groups("attention", [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"),
@@ -270,8 +270,12 @@ final class Engine {
     private func control(_ L: String, _ which: [(name: String, message: Int)], _ streams: [Ref]) -> [Ref] {
         let out = which.map { at("mixed", $0.message * H) }
         for (i, c) in which.enumerated() {
-            groups("controller_down", [streams[i], at("msg", c.message * H), weight(L + "controllers.\(c.name).down_weight"),
-                                       at("ctl", c.message * 64)], none, 1, by: 256)
+            groups("pair_norm", [streams[i], at("msg", c.message * H), at("pair", c.message * 2 * H)], none, 1, by: 256)
+        }
+        then()
+        for c in which {
+            gemv(L + "controllers.\(c.name).down_weight", at("pair", c.message * 2 * H), at("ctl", c.message * 64),
+                 rows: 64, cols: 2 * H)
         }
         then()
         for (i, c) in which.enumerated() {

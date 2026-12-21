@@ -1,5 +1,10 @@
 # Goal PERF2: deeper undocumented Metal performance research (M4 Max, Inkling inference)
 
+Status: **COMPLETE (2026-12-22)** — evidence commits `d628690`, `bc7dc0b`, `77dbf75`, `0283679`,
+`d40bb18`, `00dbfc7`, `fcc9edc`, `d55441b`, `7d0ac7f`, `5f3bdb2`; GPU lease free, scratch cleaned,
+no kernel panic/GPU reset. Head-screen GPU probe remains queued as a follow-up packet pending a real
+activation dump (design/hazards complete in `PERF2-IXLEAN-KERNELS.md`).
+
 Date: 2026-12-22. Owner: ix-metal. Predecessor: `probes/metal-undoc/GOAL.md` (complete, commit 73bc133).
 Requirements:
 1. Extend the prior Metal investigation into deeper performance-relevant, poorly documented/untested
@@ -25,7 +30,7 @@ Requirements:
 - [x] G16/static: metal-objdump only AIR; air-nt/applegpu-nt fail locally; function constants/static extents AIR findings; web agx-disassembler recipe.
 - [x] MTL4CounterHeap/commit feedback documented from sources (web/static); runtime lower priority.
 - [x] Ix-lean requested kernel 1: lossless bf16 block-code GEMV vs raw bf16 GEMV — codec bit-exact, naive GPU decode 2.3–3.6× slower (fails keep gate); `METAL-PERF2-BLOCKCODE.md`.
-- [ ] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe (needs real activation dump; design + hazards in `PERF2-IXLEAN-KERNELS.md`; queued).
+- [ ] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe (queued follow-up; needs real activation dump; design + hazards in `PERF2-IXLEAN-KERNELS.md`).
 - [ ] MTL4PipelineDataSetSerializer/MTL4Archive runtime (optional; classic archive already 162x).
 
 ## Acceptance

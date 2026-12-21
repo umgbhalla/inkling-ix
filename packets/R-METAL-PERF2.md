@@ -1,0 +1,43 @@
+```text
+id:         R-METAL-PERF2
+level:      L4
+module:     ix-hwmodel / ix-metal
+status:     closed (research campaign; results + clear gains)
+owner:      ix-metal
+depends:    R-METAL-UNDOC (complete)
+produces:   probes/results/METAL-PERF2.md, METAL-PERF2-WEB.md, METAL-PERF2-STATIC.md, probes/metal-undoc/*
+acceptance: clear measured gains/verdicts with [M]/[S] evidence; no kernel panic; ixprobe runs clean
+branch:     —
+```
+
+# R-METAL-PERF2 — deeper Metal performance research (M4 Max)
+
+Full detail: `probes/results/METAL-PERF2.md` (+ `METAL-PERF2-WEB.md`, `METAL-PERF2-STATIC.md`),
+sources `probes/metal-undoc/` (`GOAL-PERF2.md`, `mpp_fusion*`, `math_tax.swift`, `mmap_probe.swift`,
+`ring_probe.swift`, `bf16_num_probe.swift`). All runtime probes via `probes/harness/ixprobe` GPU lease;
+no kernel panic/GPU reset; lease free.
+
+## Clear measured gains [M]
+1. **MPP cooperative-tensor epilogue fusion**: fused matmul+epilogue is bit-exact (maxDiff=0) and removes
+   the separate epilogue read/write: (plain+epilogue)/fused = 1.059× (4096³), 1.112× (2048³), 1.170×
+   (1024³), 1.145× (2304×1152×2304), 1.115× (512×3072×2304), 1.152× (128×3072×2304), 1.032×
+   (64×1152×2304). Fused cost ≈ plain matmul. Matches Rigel [S] +6.5–12.9%.
+2. **Metal 4 pipelined ring**: 8-dispatch sync p50 82.0 µs/step vs ring-of-4 28.4 µs/step (2.89× host
+   throughput over 200 steps); builds on PERF1 sync gain (classic 142.1 → MTL4 71.0 µs, 2.00×).
+3. **Exact-mode op tax table**: fast→precise cost = exp 1.29×, tanh 3.28×, rsqrt 2.29×, log 1.73×,
+   sigmoid 1.23×; `metal::precise::tanh` per-op equals global precise cost (30.7 Gelem/s) and cuts max
+   ULP 24→2 on grid; selective precision is viable.
+4. **Zero-copy mmap weights**: copying 128 MB to shared MTLBuffer = 11.51 ms (11.66 GB/s); `bytesNoCopy`
+   avoids copy with equal warm read bandwidth (451.4 vs 445.7 GB/s) and near cold pass (0.71 vs 0.57 ms);
+   prefault required (web cold mmap fault trap).
+5. **MPP bf16 accumulates fp32**: crafted 2048+255×1 → 2303.0 exact (bf16 accum would lose units).
+   Native bf16 is accurate enough for L4; web warns of implicit float→bfloat cast miscompiles [S].
+
+## Interesting/failed
+- Attention fusion via cooperative tensor: web reports 3.6–9× loss [S]; not attempted.
+- MPP int4b: right-operand-only, low-nibble-first, N%128/K%32 alignment; no native M4 throughput win
+  and M4 Pro int8 accumulator >2^24 float-rounding hazard [S]; compile-only verified but not runtime promoted.
+- Fences do not order dispatches inside one encoder; independent dispatches overlap ~7× [S]; visibility
+  None vs Device safety tradeoff. Function constants/static extents help codegen but static slice on partial
+  edge page-faults [S]. G16 disassembly practical with agx-disassembler [S].
+- Queued from ix-lean: bf16 block-code unpack+gemv vs raw bf16 gemv; 6-bit head screen (design agent).

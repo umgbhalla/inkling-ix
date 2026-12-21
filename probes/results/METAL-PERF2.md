@@ -1,0 +1,110 @@
+# METAL-PERF2 — deeper undocumented Metal performance research (M4 Max)
+
+Date: 2026-12-22. Machine: Mac16,6 Apple M4 Max 64 GB, macOS 26.5.2 (25F84), Xcode 26.6, Metal 4.
+Owner: ix-metal. Goal: `probes/metal-undoc/GOAL-PERF2.md`. Predecessor: `METAL-UNDOC.md` (73bc133).
+Subagent research: `METAL-PERF2-STATIC.md` (compile-only API probes), `METAL-PERF2-WEB.md` (web/primary sources).
+All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic; short walls.
+
+## Clear gains [M]
+### 1. MPP cooperative-tensor epilogue fusion — bit-exact, +3–15% on real and square shapes
+Raw: `METAL-PERF2-fusion-shapes.txt`, `METAL-PERF2-suite.txt`. Kernel: `probes/metal-undoc/mpp_fusion.metal`
+(plain MPP matmul vs MPP matmul + fused `max(cT+0.5,0)` in the destination cooperative tensor; separate
+epilogue kernel `epilogue_relu_add` for comparison). Timing interleaved in one process; maxDiff vs unfused
+path = 0.0 on every shape.
+
+| Shape M×N×K | plain | fused | epilogue alone | (plain+epi)/fused | verdict |
+|---|---:|---:|---:|---:|---|
+| 1024³ | 1.035 ms | 1.086 ms | 0.236 ms | 1.170× | gain |
+| 2048³ | 3.106 ms | 3.095 ms | 0.336 ms | 1.112× | gain |
+| 4096³ | 9.018 ms | 9.099 ms | 0.616 ms | 1.059× | gain |
+| 2304×1152×2304 | 1.731 ms | 1.738 ms | 0.259 ms | 1.145× | gain |
+| 512×3072×2304 | 2.487 ms | 2.487 ms | 0.287 ms | 1.115× | gain |
+| 128×3072×2304 | 2.158 ms | 2.088 ms | 0.247 ms | 1.152× | gain |
+| 64×1152×2304 | 2.364 ms | 2.506 ms | 0.223 ms | 1.032× | gain |
+
+- Fused is equal-or-slightly-faster than plain matmul; the epilogue costs essentially **zero** (no extra
+  read/write of the C matrix, no extra kernel/commit). Matches Rigel's independent M4 Max result
+  (+6.5–12.9% at 1024³/2048³ [S], METAL-PERF2-WEB.md). One earlier M=128 run showed 2.4× (plain cold-clock
+  anomaly); repeated run gave 1.152× — treat 2.4× as non-reproducible.
+- Verdict: **clear gain**; adopt cooperative-tensor epilogue fusion for bias/activation/clip/softcap-style
+  ops (not attention fusion: web reports attention fusions lose 3.6–9× [S]).
+
+### 2. Metal 4 pipelined submission ring — 2.89× higher host step throughput
+Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/ring_probe.swift`: 8 empty dispatches per step, 200 steps.
+- Synchronous MTL4 commit+event-wait p50 **82.0 µs/step**; ring of 4 command allocators/buffers/events with
+  up to 4 steps in flight: **28.4 µs/step** → **2.89×** host submission throughput.
+- This builds on PERF1's sync gain (classic 142.1 µs → MTL4 71.0 µs = 2.00×). Requires one allocator per
+  open command buffer, reset only after GPU completion, and residency sets; ordering for dependent decode
+  work must be preserved via events/barriers (see web pitfalls).
+- Verdict: **clear host/launch gain** for multi-step decode pipelining.
+
+### 3. Exact-mode op tax table — selective `metal::precise::*` gives the same precision at per-op cost
+Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/math_tax.swift`, 16384 threads × 512 iterations, GPU.
+| Op | fast Gelem/s | precise Gelem/s | cost |
+|---|---:|---:|---:|
+| exp | 137.01 | 105.98 | 1.29× |
+| tanh | 100.51 | 30.64 | 3.28× |
+| rsqrt | 147.49 | 64.49 | 2.29× |
+| log | 148.14 | 85.64 | 1.73× |
+| sigmoid (1/(1+exp(-x))) | 102.68 | 83.54 | 1.23× |
+| `metal::precise::tanh` under default fast options | — | 30.71 | same as global precise for that op |
+- ULP on this grid (x=0.001..10.24): fast tanh max **24 ULP**, mean 0.45; explicit `metal::precise::tanh`
+  max **2 ULP**, mean 0.38 (earlier grid saw fast max 403 vs precise 1). Selective per-op precision works.
+- Verdict: **clear exactness/perf design table**; keep `mathFloatingPointFunctions=.precise` only where
+  cspec needs it, or use `metal::precise::*` per op; avoid global precise tanh/rsqrt where cspec allows fast.
+
+### 4. Zero-copy mmap weights via `makeBuffer(bytesNoCopy:)` — removes load copy
+Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/mmap_probe.swift`, 128 MB file, GPU read kernel.
+- Copy into shared MTLBuffer: **11.51 ms (11.66 GB/s)**; wrapping page-aligned mmap with `bytesNoCopy` avoids
+  the copy entirely. Warm GPU read bandwidth: mmap **451.4 GB/s** vs copied shared **445.7 GB/s**
+  (+1.3%, parity). Cold first GPU pass: mmap 0.71 ms vs shared 0.57 ms (page-fault overhead).
+- Verdict: **clear load/startup gain** (saves ~11.5 ms per 128 MB; extrapolated ~1.7 s per 19.5 GB at this
+  copy rate) with equal steady bandwidth; **must prefault/prefetch** because web reports cold mmap pages
+  serialized GPU page faults hurting real prefill badly (2.82 vs 17.5 tok/s on M4 Max [S]) and AGX caches
+  are not coherent across two MTLBuffer VAs aliasing one physical slab — wrap each slab once.
+
+### 5. MPP bf16 accumulation precision — fp32 confirmed
+Raw: `METAL-PERF2-suite.txt`. `probes/metal-undoc/bf16_num_probe.swift`, crafted M=64,N=32,K=256 bf16
+matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16→float output **C[0,0]=2303.0**
+(bf16 accumulation would lose the 1s → ~2048): accumulation is fp32/wide, consistent with Rigel [S].
+- Note web pitfall: implicit float→bfloat casts were miscompiled in some fragment kernels per Helion
+  (#4878/#4714) [S]; use explicit integer RTNE cast where correctness matters.
+- Verdict: **clear capability/accuracy data**; native bf16 is usable with fp32 accumulation (L4/precision
+  analysis still required).
+
+## Static/compile-only + web findings (full detail: METAL-PERF2-STATIC.md / METAL-PERF2-WEB.md)
+- MPP int4b/uint4b matmul: right-operand-only, packed 2 codes/byte low-nibble-first, block 32, N%128/K%32
+  alignment for implied-stride tensors; M4 correctness reported cos-sim 1.0 [S]; **no native M4 low-precision
+  throughput win** and M4 Pro int8 accumulator >2^24 rounds through float hazard [S]. Treat FAST/L4 only.
+- Metal 4 synchronization: fences do **not** order dispatches inside one encoder; use encoder/queue barriers
+  across encoder boundaries; `MTL4VisibilityOptionNone` vs `Device` is a safety/perf tradeoff; independent
+  no-barrier dispatches overlap ~7× on M5/M4 Max reports [S] — must prove determinism.
+- Function constants/static extents/`requiredThreadsPerThreadgroup` can trim bounds checks/codegen [S], but
+  static slice on partial edge treats out-of-bounds as in-bounds and can page-fault [S] — use dynamic_extent
+  on partial edges.
+- G16 disassembly: `xLPMG/agx-disassembler` pure-Python AGX3/G16 disassembler verified on M4 Max incl. MPP
+  kernels [S]; `metal-objdump` shows AIR; `metal-tt` emits offline slices; LLVM IR/AIR inspection already
+  available. Good next tool for instruction/register analysis.
+- `MTL4CounterHeap` timestamp paths: precise adds ~4.1 µs/sample [S]; legacy MTLCounterSampleBuffer zeros/race
+  on macOS 26; use MTL4CounterHeap relaxed for profiling.
+- Metal 4.1 (fp8/fp4/int2, E8M0 scales, persistent kernels) is macOS 27/Xcode 27 only; fp8 MPP emulated at
+  0.87–0.94× fp16 on M4 Max [S].
+- Stock llama.cpp disables Tensor API on M4 (no significant difference in their test); its M4 win is few-row
+  8×8 simdgroup MMA batching (PR #29869, 2.59× 8-stream on M4 mini) [S].
+- Pitfalls: concurrent MTL4Compiler heap corruption macOS 26.5; pipeline archive >2 GiB wrap / archive mapped
+  in RAM; implicit bf16 casts; mmap-past-EOF GPU aborts; cold mmap page faults; aliased MTLBuffer caches.
+- Queued from ix-lean (.comms): (1) bf16 block-code unpack+gemv vs raw bf16 gemv (WEIGHT-ENTROPY.md);
+  (2) 6-bit head screen (HEAD-SCREEN.md). Not in this pass; tracked as next GPU probe candidates.
+
+## No clear gain / cautions
+- Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
+- MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only
+  verified by static agent.
+- Cold `bytesNoCopy` without prefault can be slower (web 2.82 vs 17.5 tok/s [S]); our warm/cold microbench is
+  only a page-fault lower bound, not a real long-context workload.
+- MPP relaxed_precision / shared-vs-private had no gain in PERF1; unchanged.
+
+## Safety
+- All GPU runs via `probes/harness/ixprobe` (GPU lease, timeout, trace); `METAL-perf2-suite` wall 2.857 s
+  (meta clean=0 only due to other_cpu=185.6% from concurrent ix-lean build, not GPU/contention; relative
+  interleaved comparisons), `METAL-perf2-fusion-shapes` run 2 clean=1. No kernel panic/GPU reset; GPU lease free.

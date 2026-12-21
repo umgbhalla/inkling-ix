@@ -1,0 +1,7 @@
+FUSION M=64 N=1152 K=2304 reps=20 maxDiff=0 plain_ms=2.364 fused_ms=2.506 epi_ms=0.223 plain+epi/fused=1.032x
+FUSION M=128 N=3072 K=2304 reps=10 maxDiff=0 plain_ms=2.158 fused_ms=2.088 epi_ms=0.247 plain+epi/fused=1.152x
+FUSION M=512 N=3072 K=2304 reps=5 maxDiff=0 plain_ms=2.487 fused_ms=2.487 epi_ms=0.287 plain+epi/fused=1.115x
+FUSION M=2304 N=1152 K=2304 reps=2 maxDiff=0 plain_ms=1.731 fused_ms=1.738 epi_ms=0.259 plain+epi/fused=1.145x
+FUSION M=1024 N=1024 K=1024 reps=5 maxDiff=0 plain_ms=0.830 fused_ms=0.838 epi_ms=0.252 plain+epi/fused=1.291x
+FUSION M=2048 N=2048 K=2048 reps=2 maxDiff=0 plain_ms=2.375 fused_ms=2.392 epi_ms=0.331 plain+epi/fused=1.131x
+FUSION M=4096 N=4096 K=4096 reps=1 maxDiff=0 plain_ms=9.036 fused_ms=9.078 epi_ms=0.603 plain+epi/fused=1.062x

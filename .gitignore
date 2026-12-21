@@ -1,2 +1,4 @@
 probes/.bin/
 probes/.lease/
+.comms/
+lean/**/.lake/

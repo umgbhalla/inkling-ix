@@ -1625,7 +1625,9 @@ Deduplicated across reader families. Source family notes: docs/research/notes/<f
 - **Known now:** bf16 MMA exists [M]; first throughput probe was optimised away by the compiler (>100 TFLOPS, untrusted).
 - **How to close:** Use the loads-from-device pattern of probes/mma.swift with bfloat.
 - **Done when:** TFLOPS [M].
-- **Status:** open
+- **Status:** closed
+- **Findings:**
+  - [M] ix-metal: simdgroup_matrix<bfloat> 12.95 TFLOPS vs half 15.61 (−17%); MPP matmul2d bf16 15.16 vs fp16 15.24 TFLOPS at 4096³ (probes/results/METAL-UNDOC.md).
 
 ### GAP-ATT-07 (P2)
 - **Question:** Split-KV crossover: at which context and batch does split decode beat one threadgroup per (head, row)?

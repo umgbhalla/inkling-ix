@@ -1,7 +1,9 @@
 # 16 · Formal verification of the whole system (literal, machine-checked)
 
 spec/04 lists theorems. This file states the ONE end-to-end theorem they must add up to, the proof chain,
-and exactly what stays trusted. Status today: **nothing is machine-checked yet** (no lean/ project, no Lean toolchain installed).
+and exactly what stays trusted. Status (2026-12-22): **first proofs machine-checked** in lean/spec (Lean v4.37.0, Mathlib b19a33db), only the standard axioms propext / Classical.choice / Quot.sound, no sorry:
+S1 slot_lt / slot_injective / slot_surjective (bijection onto Fin(12+12T)), S2 window_safe + ring_tight, A4 sink_denominator, A3 shift_invariant.
+Check: `cd lean/spec && lake build && lake env lean scripts/axioms.lean`.
 
 ## 1. The end-to-end theorem
 

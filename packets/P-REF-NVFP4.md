@@ -6,7 +6,7 @@ status:     built
 owner:      ix-astra
 depends:    none
 produces:   reuse the unpacked NVFP4 lookup allocation
-ladder:     L1 [S] storage change only. Test against existing CPU arithmetic.
+ladder:     L4 [S] numerical reference. Preserve existing arithmetic. No C-mode proof claimed.
 acceptance: Paired decode time, bitwise tests, identical reference y and loss on France fixture.
 branch:     pk/P-REF-NVFP4
 ~~~
@@ -48,3 +48,5 @@ The 26-token [M] France run reproduced loss 1.114 [M] and top-1 [S]
 accuracy 0.840 [M]. All 6 [M] saved reference arrays matched byte for
 byte, including y, loss, ids, zero_in, zero_mid and tokens. The full
 run had competing CPU work. Its time is excluded.
+
+Run `python3 ref/tests/nvfp4_lookup.py` for the model-free regression.

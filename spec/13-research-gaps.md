@@ -1640,7 +1640,7 @@ Deduplicated across reader families. Source family notes: docs/research/notes/<f
 ## R. Performance search (spec/15)
 
 ### GAP-PS-01 (P1)
-- **Question:** Acceptance rate of 1-pass self-draft and prompt-lookup drafts on the base model?
+- **Question:** Acceptance rate of prompt-lookup, Instruct DSpark and DFlash2 drafts on the base model?
 - **Why it matters:** Spec decode is the only way past the bandwidth ceiling in EXACT mode; MoE makes verification expensive.
 - **Known now:** Verify of k tokens costs like batch k [E].
 - **How to close:** Run ix-ref on a prompt set.

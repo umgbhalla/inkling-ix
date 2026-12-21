@@ -34,6 +34,7 @@ Status: specification. No engine code yet.
 - spec/14-attention.md — FlashAttention 1/2/3/4 mapped to Inkling + M4 Max; attention shortcuts
 - spec/15-perf-search.md — self-improving search for max prefill/decode across token ranges
 - spec/16-formal-system.md — end-to-end correctness theorem, proof chain, trusted base
+- spec/17-strategy.md — weight format, lossless compression, drafters, build order
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
 | [docs/research/notes/metal-undoc.md](docs/research/notes/metal-undoc.md) | Metal undocumented-feature notes and measured gains (evidence: probes/results/METAL-UNDOC.md) |

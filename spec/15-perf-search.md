@@ -80,11 +80,12 @@ The transform library grows, and the archive becomes the prior for the next prop
 | S3 memory | weight layout and repack (expert-contiguous, interleaved scales), KV page layout, residency sets, wired memory (needs approval), SLC-aware ordering | L1 |
 | S4 placement | GPU vs SME2 per op (exact for fp32/f16 paths); ANE only in FAST | L1 / L4 |
 | S5 chunking | prefill chunk size per P; chunked prefill interleaved with decode; split-KV threshold per C | L1 |
-| S6 algorithmic | spec decode drafters: prompt lookup / n-gram (free), 1-pass loop self-draft (24 of 48 visits), small external drafter; tree width per C and B | L2 |
+| S6 algorithmic | spec decode drafters: prompt lookup / n-gram (free), Instruct DSpark / DFlash2 heads, small external drafter; tree width per C and B | L2 |
 | S7 lossy | Q8/Q4 dense + unembed, KV quant, far-key retrieval, fewer loop passes, expert skipping | L4, quality-gated |
 
 Domain-specific candidates the search must try:
-- 1-pass self-draft: run only pass 0 of the loop as a drafter; verify with the full 3-pass model (L2 exact). Acceptance rate unknown (GAP-PS-01).
+- Lossless bf16 block code for dense + unembed weights (L1), see spec/17.
+- Drafters: n-gram, then Instruct DSpark / DFlash2 heads on Base (GAP-PS-01). 1-pass self-draft is dropped: too expensive per draft (spec/17).
 - Unembed is 0.93 GB/token = 17% of decode bytes: exact top-k bound with a low-rank screen is not exact; only partial-vocab tricks with proof (GAP-PS-02).
 - Expert-order scheduling so that consecutive visits reuse SLC-resident experts (loop layers 6–17 run 3×; same physical weights per pass).
 
@@ -110,7 +111,7 @@ done         = every cell ≥ 75% of ceiling in EXACT, or its gap waterfall has 
 - A result above its ceiling is a bug until the ceiling is explained.
 
 ## 7. Open gaps
-- GAP-PS-01 acceptance rate of 1-pass self-draft and prompt-lookup drafts on the base model.
+- GAP-PS-01 acceptance rate of prompt-lookup, DSpark and DFlash2 drafts on the base model.
 - GAP-PS-02 any exact shortcut for the 0.93 GB unembed read at B=1.
 - GAP-PS-03 simulator error after calibration (target ±10% ranking).
 - GAP-PS-04 SLC reuse across the 3 loop passes (is any pass-2/3 weight read served from cache?).

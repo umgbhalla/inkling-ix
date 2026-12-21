@@ -35,31 +35,38 @@ inline float e4m3(float x) {  // nearest-even, saturating at 448
     float step = ldexp(1.0f, max(ex - 1, -6) - 3);
     return copysign(min(rint(a / step) * step, 448.0f), x);
 }
-inline float e2m1(float x) {  // {0,.5,1,1.5,2,3,4,6}, nearest-even
-    float a = min(abs(x), 6.0f);
-    float step = a < 2 ? 0.5f : (a < 4 ? 1.0f : 2.0f);
-    return copysign(rint(a / step) * step, x);
+// Round v to the nearest scaled E2M1 value. Even codes win midpoint ties.
+// E4M3 scales times these dyadic midpoints are exactly representable in f32.
+inline float scaled_e2m1(float v, float s) {
+    float a = abs(v);
+    float low = a < 0.75f * s ? (a > 0.25f * s ? 0.5f : 0.0f)
+                              : (a > 1.25f * s ? 1.5f : 1.0f);
+    float high = a < 3.5f * s ? (a > 2.5f * s ? 3.0f : 2.0f)
+                             : (a > 5.0f * s ? 6.0f : 4.0f);
+    return s > 0 ? copysign((a < 1.75f * s ? low : high) * s, v) : 0.0f;
 }
 
 // (Q2) NVFP4 fake quantisation. One threadgroup per row, one thread per block of 16.
 kernel void quant_nvfp4(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
                         uint row [[threadgroup_position_in_grid]], uint b [[thread_position_in_threadgroup]],
-                        uint blocks [[threads_per_threadgroup]]) {
-    threadgroup float peaks[144];
+                        uint blocks [[threads_per_threadgroup]], uint lane [[thread_index_in_simdgroup]],
+                        uint group [[simdgroup_index_in_threadgroup]], uint groups [[simdgroups_per_threadgroup]]) {
+    // The 72- and 144-block rows end in 8 and 16 lanes. Both cover all group peaks.
+    threadgroup float peaks[5];
     device const float *in = x + (row * blocks + b) * 16;
     float peak = 0;
     for (uint i = 0; i < 16; i++) peak = max(peak, abs(in[i]));
-    peaks[b] = peak;
+    float groupPeak = simd_max(peak);
+    if (lane == 0) peaks[group] = groupPeak;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float amax = 0;
-    for (uint i = 0; i < blocks; i++) amax = max(amax, peaks[i]);
+    float amax = simd_max(lane < groups ? peaks[lane] : 0.0f);
     float enc = amax > 0 ? 1536.0f / amax : 0.0f;
     float s6 = e4m3(min(peak * enc / 6.0f, 448.0f)), s4 = e4m3(min(peak * enc / 4.0f, 448.0f));
     float q6[16], q4[16], err6 = 0, err4 = 0;
     for (uint i = 0; i < 16; i++) {
         float v = in[i] * enc;
-        q6[i] = s6 > 0 ? e2m1(v / s6) * s6 : 0.0f;
-        q4[i] = s4 > 0 ? e2m1(v / s4) * s4 : 0.0f;
+        q6[i] = scaled_e2m1(v, s6);
+        q4[i] = scaled_e2m1(v, s4);
         err6 += abs(q6[i] - v);
         err4 += abs(q4[i] - v);
     }

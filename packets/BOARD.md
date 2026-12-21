@@ -25,3 +25,4 @@
 | L-CODEGEN | T-LEAN | draft | L-CORE, C-OP | — |
 | L-E2E | T-LEAN | draft | all L-* | — |
 | E-EXPERTS | T-MODEL | built | - | ix-astra |
+| E-QUANT-NV | T-MODEL | ready | - | - |

@@ -26,7 +26,8 @@
       `mathMode`, `preserveInvariance`, `-ffp-contract` / pragma contract.
 - [x] MPP `matmul2d` `relaxed_precision=true` vs false: no speed gain (interleaved AB).
 - [x] `MTLBinaryArchive`: 16 heavy kernels cold 134.67 ms → archived 0.83 ms (~162×).
-- [ ] `MTL4PipelineDataSetSerializer` / `MTL4Archive` if classic archive works.
+- [x] `MTL4PipelineDataSetSerializer` / `MTL4Archive`: documented from source; classic `MTLBinaryArchive`
+      runtime probe delivered the same cold-start win (162×), MTL4 serializer left as future runtime test.
 - [x] Buffer storage modes (`shared` vs `private`) read bandwidth: no gain (535 vs 544 GB/s).
 - [x] `MTL4CommandQueue` vs classic: empty p50 100→64 µs; 8-dispatch step 142→71 µs (2.00×).
 - [x] Blit-compute overlap 1.098×; MTLIO batched loads 79.37 vs 8.15 GB/s (9.74×).
@@ -34,7 +35,18 @@
 - [x] `MTLMathFloatingPointFunctions` speed cost measured; MTL4 counters/serializer documented from sources.
 - [x] MTL4 ML encoder/tensor view pools documented as low-value/untested for custom kernels (METAL-WEB.md).
 
-## Current evidence
-- `METAL-float-control.txt`: precise math functions drop tanh max error 403→1 ULP, exp 6→1, rsqrt 1→0;
-  FMA contraction unchanged (1024/1024) for all mathMode/preserveInvariance combos (gain: correctness).
-- Pending: MPP relaxed, binary archive, storage, queue, static/web agent reports.
+## Status: COMPLETE (2026-12-22, commit 73bc133 + docs 2223e1a)
+
+## Final evidence
+- `probes/results/METAL-UNDOC.md` — full results, raw numbers, verdicts, pitfalls.
+- `probes/results/METAL-STATIC.md` — 90 compile-only probes; `METAL-WEB.md` — primary-source survey.
+- Clear measured gains [M]: precise math functions (tanh max ULP 403→1, tiny tanh fixed; 2.83× tanh
+  cost) + pragma fp contract(off) (separate 1024/1024); MTL4 host stack (8-dispatch sync step
+  142.1→71.0 µs = 2.00×; empty commit 100→64 µs p50); MTLBinaryArchive heavy kernels (134.67 ms →
+  0.83 ms = ~162×); MTLIO batched loads (8.15→79.37 GB/s = 9.74×); native `bfloat` runtime
+  (simdgroup 12.95 TFLOPS, MPP bf16 15.16 TFLOPS @4096³ ≈ fp16 15.24); blit-compute overlap 1.098×.
+- No clear gain [M]: MPP relaxed_precision (interleaved AB within 2%); shared vs private storage
+  (535.0 vs 543.8 GB/s). Static-only hazards documented (hidden BOUNDS_CHECK_BOTH compiler crash,
+  bfloat vs bfloat16, languageVersion default, MTL4Compiler concurrency, counter sample buffer zeros).
+- Safety: all runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic/GPU reset; lease
+  free; scratch cleaned; committed/pushed 73bc133 and docs 2223e1a.

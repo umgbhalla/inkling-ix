@@ -33,6 +33,11 @@ no kernel panic/GPU reset; lease free.
 5. **MPP bf16 accumulates fp32**: crafted 2048+255×1 → 2303.0 exact (bf16 accum would lose units).
    Native bf16 is accurate enough for L4; web warns of implicit float→bfloat cast miscompiles [S].
 
+## Additional runtime verification [M]
+- **MPP int4b host runtime**: `MTLTensorDataType.int4` works (macOS 26.4+); 128 B padded k-plane stride
+  `[1,256]` for N=32; crafted signed low-nibble test returned C[0,0]=16.0 (8×-1 + 24×+1), ruling out
+  unsigned/high-nibble → low-nibble-first signed int4 confirmed on M4 Max.
+
 ## Interesting/failed
 - Attention fusion via cooperative tensor: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b: right-operand-only, low-nibble-first, N%128/K%32 alignment; no native M4 throughput win

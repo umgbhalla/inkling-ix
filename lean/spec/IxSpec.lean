@@ -2,3 +2,5 @@ import IxSpec.Slots
 import IxSpec.Ring
 import IxSpec.Softmax
 import IxSpec.Speculation
+import IxSpec.NoLoss
+import IxSpec.BlockCode

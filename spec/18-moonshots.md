@@ -51,3 +51,20 @@ Goal: **>= 100 tok/s exact on ordinary text, >= 300 in copy mode.**
 
 ## First experiment
 One instrumented run of the official weights, dumping final hidden states, expert picks and expert inputs. It decides M1, M3 and M5.
+
+## Proof status (lean/spec, no sorry, standard axioms only)
+
+| Idea | Theorem | What the engine still owes |
+|---|---|---|
+| M1 | NoLoss.screen_sound, bounds_transfer, screen_error | Row error norms rounded up; a proved bound on the screen's own float error; the final cap, temperature and noise computed monotonically |
+| M2 | NoLoss.spec_bit_identical | Same bits for a token whether run alone or in a batch |
+| M3 | NoLoss.zero_skip (over the reals) | Float version: a fixed-order chain starting at +0 is unchanged by adding a zero product. To be proved. Repacking columns into other SIMD lanes breaks this |
+| M4 | BlockCode.decode_encode, encode_lt | The packer checks exponent <= top and the width for every block |
+
+These prove the ideas. They do not prove any kernel: none exists yet.
+
+## Prior art (found by search 2026-12-22)
+- M1: CSV-Decode (arXiv 2511.21702) and certhead (PyPI) already do certified heads. certhead reports a 2-bit first stage pruned nothing, which fits our 3-bit result.
+- M2: drafter-invariant speculative decoding with shared Gumbel noise (arXiv 2408.07978).
+- M4: DFloat11 (2504.11651), Unweight (Cloudflare), NyoomFloat12 (NeurIPS 2026). No Metal version found.
+- Bit-exactness: Certunda (arXiv 2612.12468) specifies each stored bf16 as the exact result rounded once, certifies the fast result, and recomputes the 2-8% it cannot certify. Its cost in small-batch decode is 1.6-2.2x the same kernel uncertified, on GPUs, not on Metal.

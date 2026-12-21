@@ -88,7 +88,25 @@ wait_ready() {
 monitor() { # t, load1, gpu util, top other process cpu%
   local self="$1"
   while :; do
-    other=$(ps -Ao pid,ppid,pcpu,comm | awk -v s="$self" 'NR>1 && $1!=s && $2!=s {print $3, $4}' | sort -rn | head -1)
+    # Another ix can saturate the GPU while using little CPU. The benchmark
+    # may itself run ix through a shell, so follow parents in this snapshot.
+    other=$(ps -Ao pid,ppid,pcpu,comm | awk -v self="$self" '
+      NR > 1 {
+        parent[$1] = $2
+        if ($NF ~ /(^|\/)ix$/) engines[$1] = 1
+        if ($1 != self && $2 != self && (top == "" || $3 + 0 > high)) {
+          high = $3 + 0
+          top = $3 " " $4
+        }
+      }
+      END {
+        printf "%s", top
+        for (pid in engines) {
+          p = pid
+          for (n = 0; n < NR && p != self && p > 1 && p in parent; n++) p = parent[p]
+          if (p != self) printf " other_engine=%s", pid
+        }
+      }')
     printf "%s %s %s %s\n" "$(date +%s.%N 2>/dev/null || date +%s)" "$(load1)" "$(gpu_util)" "$other"
     sleep 0.5
   done
@@ -120,7 +138,13 @@ for k in $(seq 1 "$REPEAT"); do
   rm -rf "$SCRATCH"; SCRATCH=""
   free1=$(df_free)
   maxother=$(awk '{print $4+0}' "$OUT/run-$k.trace" | sort -rn | head -1)
+  overlap=$(awk -v lease="$LEASE" -v idle="$GPU_IDLE_MAX" '
+    $6 ~ /^other_engine=/ && (lease == "gpu" || $3 > idle) {print $6; exit}
+  ' "$OUT/run-$k.trace")
   clean=1; why=""
+  if [ -n "$overlap" ]; then
+    clean=0; why="$why $overlap"
+  fi
   if [ "$rc" -ne 0 ]; then
     clean=0; why="$why exit=$rc"
     if [ "$status" -eq 0 ]; then status=$rc; fi

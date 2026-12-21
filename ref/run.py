@@ -19,7 +19,7 @@ args = ap.parse_args()
 tok = Tokenizer.from_file(str(args.model / "tokenizer.json"))
 ids = np.array(tok.encode(args.text.read_text(), add_special_tokens=False).ids[: args.max_tokens])
 model = Model(args.model / "model-00001-of-00001.safetensors", print if args.verbose else lambda *_: None)
-stats = {"zero_in": [], "zero_mid": [], "ids": []}
+stats = {"zero_in": [], "zero_mid": [], "ids": [], "features": []}
 t0 = time.time()
 y = model.hidden(ids, stats)
 logits = model.logits(y).astype(np.float64)

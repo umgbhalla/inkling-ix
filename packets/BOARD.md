@@ -30,4 +30,4 @@
 | P-BF16-BLOCK | T-WEIGHTS | ready | - | - |
 | P-HEAD-SWEEP | T-WEIGHTS | ready | - | - |
 | P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |
-| P-BLOCK-GEMV | T-WEIGHTS | claimed | - | ix-astra |
+| P-BLOCK-GEMV | T-WEIGHTS | built | - | ix-astra |

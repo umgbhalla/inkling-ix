@@ -2,7 +2,7 @@
 id:         P-BLOCK-GEMV
 track:      T-WEIGHTS
 module:     probes/weights
-status:     claimed
+status:     built
 owner:      ix-astra
 depends:    none
 produces:   a faster Metal decoder for the existing packed layout
@@ -13,3 +13,9 @@ branch:     pk/P-BLOCK-GEMV
 
 Use the [prior gate](../probes/results/PERF2-IXLEAN-KERNELS.md) for adoption.
 Report speed versus both baselines, including losses. No change to the model.
+
+CPU cancellation check, exhaustive and mixed-width GPU unpack, and all
+raw comparisons passed. Both paired runs had external CPU load. The
+[results and logs](../probes/weights/blockgemv/README.md) show a faster
+decoder than the previous packed kernel, but the estimated weighted time
+still exceeds raw. Do not adopt for the default path.

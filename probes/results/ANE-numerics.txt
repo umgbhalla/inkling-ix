@@ -1,0 +1,11 @@
+ACC units=all col0[0]=3200.0 bits=0x45480000 unique=[3200.]
+ACC units=cpuAndNe col0[0]=3200.0 bits=0x45480000 unique=[3200.]
+ACC units=cpuOnly col0[0]=3200.0 bits=0x45480000 unique=[3200.]
+ref fp32 col0[0]= 4351.0 -> fp16 4.35e+03
+RANDOM max_abs_diff(ALL,CPU_ONLY)= 0.0
+RANDOM max_abs_err(ALL,fp32ref)= 39.81591796875
+RANDOM max_abs_err(CPU_ONLY,fp32ref)= 39.81591796875
+RANDOM exact_bits(ALL==fp16(fp32ref))= 772 / 16384
+RANDOM exact_bits(CPU_ONLY==fp16(fp32ref))= 772 / 16384
+SMALLK units=all max_abs_err=0.0216265 exact_fp16_bits=3366/16384
+SMALLK units=cpuOnly max_abs_err=0.0216265 exact_fp16_bits=3366/16384

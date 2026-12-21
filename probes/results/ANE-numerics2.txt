@@ -1,0 +1,10 @@
+K=512 model=2048.0 unique=[2048.] seq_fp16=2048.0 tree_fp16=2558.0 fp32=2559.0 chunk1152=2048.0
+K=1024 model=2560.0 unique=[2560.] seq_fp16=2048.0 tree_fp16=3070.0 fp32=3071.0 chunk1152=2048.0
+K=1152 model=2624.0 unique=[2624.] seq_fp16=2048.0 tree_fp16=3198.0 fp32=3199.0 chunk1152=2048.0
+K=1536 model=2816.0 unique=[2816.] seq_fp16=2048.0 tree_fp16=3582.0 fp32=3583.0 chunk1152=2432.0
+K=2048 model=3072.0 unique=[3072.] seq_fp16=2048.0 tree_fp16=4094.0 fp32=4095.0 chunk1152=2944.0
+K=2304 model=3200.0 unique=[3200.] seq_fp16=2048.0 tree_fp16=4352.0 fp32=4351.0 chunk1152=3200.0
+K=3072 model=3584.0 unique=[3584.] seq_fp16=2048.0 tree_fp16=5120.0 fp32=5119.0 chunk1152=3968.0
+K=4608 model=4096.0 unique=[4096.] seq_fp16=2048.0 tree_fp16=6656.0 fp32=6655.0 chunk1152=5504.0
+random ALL==CPU_ONLY exact: 16384 / 16384
+first8 rows exact vs fp32ref: 47 / 1024

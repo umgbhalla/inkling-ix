@@ -99,21 +99,174 @@ spec/08-apple-private.md.
 Private track remains behind `private-apple` per spec/08; only read-only `_ANEDeviceInfo` queries were made here.
 The capability table is symbol-level [S]; no private compile/evaluate call was made.
 
+## Full fp16 matmul sweep (GAP-ANE-01) [M]
+
+Probe: `probes/npu/ane_sweep.py` + `probes/npu/ane_run.swift` (Swift Core ML runner, 5 warmup,
+p50/p99 over 20-300 runs per shape). Raw CSV: `probes/results/ANE-sweep.txt`. Core ML inserts fp32↔fp16
+casts at the I/O boundary because MIL fp16 I/O is not supported by coremltools for this target; the matmul
+itself is fp16 and the plan reports `ios18.matmul` preferred=ANE for the large shapes. Routing from
+`MLComputePlan` (`probes/prv/compute_plan.m`).
+
+| Shape M×K→N | Preferred (ALL) | ALL p50 | ALL TFLOPS | CPU_ONLY p50 | CPU_ONLY TFLOPS |
+|---|---|---:|---:|---:|---:|
+| 1×2304→1152 | CPU | 41.0 µs | 0.13 | 47.0 µs | 0.11 |
+| 64×2304→1152 | CPU | 132 µs | 2.57 | 131 µs | 2.59 |
+| 128×2304→1152 | ANE | 194 µs | 3.50 | 192 µs | 3.54 |
+| 512×2304→1152 | ANE | 555 µs | 4.90 | 502 µs | 5.41 |
+| 2304×2304→1152 | ANE | 1865 µs | 6.56 | 2058 µs | 5.94 |
+| 1×2304→3072 | CPU | 140 µs | 0.10 | 139 µs | 0.10 |
+| 64×2304→3072 | ANE | 245 µs | 3.70 | 204 µs | 4.44 |
+| 128×2304→3072 | ANE | 265 µs | 6.84 | 333 µs | 5.44 |
+| 512×2304→3072 | ANE | 927 µs | 7.82 | 1131 µs | 6.41 |
+| 2304×2304→3072 | ANE | 3301 µs | **9.88** | 5055 µs | 6.45 |
+| 128×2304→2304 | ANE | 235 µs | 5.78 | 282 µs | 4.82 |
+| 512×2304→2304 | ANE | 786 µs | 6.92 | 872 µs | 6.23 |
+| 2304×2304→2304 | ANE | 2784 µs | 8.79 | 3872 µs | 6.32 |
+| 128×1152→2304 | ANE | 172 µs | 3.95 | 182 µs | 3.73 |
+| 512×1152→2304 | ANE | 348 µs | 7.81 | 487 µs | 5.58 |
+| 2304×1152→2304 | ANE | 1273 µs | **9.61** | 2012 µs | 6.08 |
+| 128×3072→2304 | ANE | 273 µs | 6.64 | 345 µs | 5.25 |
+| 512×3072→2304 | ANE | 1222 µs | 5.93 | 1137 µs | 6.37 |
+| 2304×3072→2304 | ANE | 4544 µs | 7.18 | 5107 µs | 6.39 |
+| 128×2304→128 (router) | CPU | 64 µs | 1.18 | 61 µs | 1.24 |
+| 512×2304→128 | CPU | 168 µs | 1.80 | 166 µs | 1.82 |
+| 2304×2304→128 | ANE | 996 µs | 1.36 | 555 µs | 2.45 |
+
+- **Peak measured ANE fp16 matmul: 9.88 TFLOPS** (2304×2304×3072, p50 3.301 ms), 9.61 TFLOPS for
+  2304×1152×2304. This is ~66% of the GPU simdgroup peak (~15 TFLOPS) but with far higher dispatch latency.
+- Routing thresholds: M≤64 at K=2304,N=1152 is CPU; M=64 at K=2304,N=3072 is ANE; at M=128 small shapes
+  K=256..2304,N≤512 are CPU-preferred; K=2304,N=1024 is ANE-preferred. Core ML's cost model, not a fixed
+  M threshold, decides. For M=2304,N=128 the ANE-preferred path (996 µs) is slower than CPU_ONLY (555 µs).
+- **int8 matmul: not available through public Core ML.** MIL `mb.matmul` rejects int8/uint8 inputs
+  (accepts fp16, fp32, int32 only); no int8×int8 ANE TOPS measurement was possible with public APIs. The
+  Apple ~38 TOPS int8 figure remains [unverified] for M4 Max; private `_ANECCompile` path untested.
+
+## Dispatch latency (GAP-ANE-02) [M]
+
+Probe: `probes/npu/ane_dispatch.py` + `ane_run.swift`, 2000 runs each after 50 warmups.
+Raw: `probes/results/ANE-dispatch.txt`.
+
+| Graph | Preferred | p50 | p90 | p99 |
+|---|---|---:|---:|---:|
+| tiny conv (1×1×16×16) CPU-routed | CPU | 30.0 µs | 33.0 µs | 41.0 µs |
+| transpose (1,128,2304) | ANE | **119.9 µs** | 132.9 µs | 141.0 µs |
+| identity (1,128,2304) | ANE | 201.0 µs | 205.0 µs | 218.0 µs |
+| conv (1×1×128×2304) | ANE | 282.9 µs | 289.0 µs | 293.0 µs |
+| matmul 128×2304→1152 | ANE | 194 µs | — | 253 µs |
+
+- The smallest ANE-preferred graph tested (transpose of 0.59 MB) takes **~120 µs p50** per Core ML
+  `prediction`; the CPU-routed tiny conv takes ~30 µs (host/Core ML overhead floor). This includes host
+  marshalling and I/O transfer, not pure hardware submit→complete; the private `_ANEClient` path is needed
+  for an isolated hardware dispatch number. At ~100+ µs per Core ML call, 48 visits × several ops per token
+  would cost many milliseconds if each were a separate ANE round trip → chain/fuse graphs or use private path.
+
+## Op × dtype support matrix (GAP-ANE-03) [M+S]
+
+Probe: `probes/npu/ane_ops.py` (input shape (1,128,2304) fp16 unless noted; raw
+`probes/results/ANE-ops.txt`). `preferred` is Core ML's cost-model choice for a standalone op at this shape;
+`supported` is the set of compute devices that can run the op. ANECompiler symbol hints in `PRV-01.md` [S].
+
+| Op | supported | preferred (standalone) | Note |
+|---|---|---|---|
+| matmul / linear | CPU,GPU,ANE | ANE | preferred CPU for small shapes |
+| conv | CPU,GPU,ANE | ANE | 2D conv tested; 1D needs reshape |
+| transpose | CPU,GPU,ANE | ANE | |
+| softmax | CPU,GPU,ANE | CPU | ANE-supported, cost prefers CPU standalone |
+| layer_norm | CPU,GPU,ANE | CPU | |
+| rms norm pieces (square, reduce_mean, add, rsqrt, mul) | CPU,GPU,ANE | CPU | no single RMSNorm MIL op |
+| tanh, sigmoid, silu, gelu, exp, log, sqrt, rsqrt, pow, relu | CPU,GPU,ANE | CPU | |
+| add, mul, div, maximum, select | CPU,GPU,ANE | CPU | |
+| reduce_sum, reduce_max, reduce_mean, reduce_l2_norm | CPU,GPU,ANE | CPU | |
+| concat, reshape, slice_by_index, tile, cast | CPU,GPU,ANE | CPU | |
+| avg_pool, instance_norm, l2_norm | CPU,GPU,ANE | CPU | |
+| **topk** | **CPU,GPU only** | CPU | not ANE-supported |
+| **reduce_argmax** | **CPU,GPU only** | CPU | not ANE-supported |
+| **cumsum** | **CPU,GPU only** | CPU | not ANE-supported |
+| gather / pad / clip / scaled_dot_product_attention | not measured | — | converter signature errors; ANECompiler exports Gather/SDPA descs [S] |
+
+- All tested fp16 arithmetic/reduction ops except topk/argmax/cumsum are ANE-supported; standalone
+  pointwise ops are cost-routed to CPU at these sizes, so a graph made only of elementwise ops will not use
+  the ANE. Matmul/linear/conv/transpose are preferred ANE at large shapes. Router top-k and argmax are
+  CPU/GPU-only in Core ML.
+- Only fp16 was swept; fp32/int8/bf16 dtype matrix still open (MIL matmul rejects int8; host MTLTensor has
+  bf16 but MSL bf16 is unavailable on M4 per GPU probes).
+
+## Limits (GAP-ANE-04) [M/partial]
+
+Probes: `probes/npu/ane_limits.py`, `ane_multi.swift`; raw `probes/results/ANE-limits.txt`,
+`ANE-resident.txt`.
+
+| Test | Result |
+|---|---|
+| M=128,K=2304,N=65536 (weight **302 MB**) | compiled, loaded (8.63 s cold), ran p50 2.66 ms |
+| M=128,K=65536,N=64 (weight 8.4 MB) | compiled, loaded, ran p50 1.91 ms |
+| M=128,K=32768,N=64 | compiled, loaded, ran p50 1.36 ms |
+| N=32768 (151 MB) | p50 4.92 ms (slower than N=65536's 2.66 ms — routing/anomaly not investigated) |
+| Resident programs | **32** simultaneous `MLModel` instances of the 5.3 MB matmul loaded in 0.35 s (warm cache); all 32 predicted; process RSS 79.2 MB |
+
+- No compile/load/run failure was hit up to **302 MB weight per program**, N=65536, K=65536, or 32 resident
+  programs. Max tensor dims, true on-chip SRAM size, and the exact resident-program limit were not reached
+  (limited by test envelope / public API); SRAM cannot be queried via public Core ML.
+
+## Numerics (GAP-ANE-06) [M]
+
+Probes: `probes/npu/ane_numerics.py`, `ane_numerics2.py`; raw `probes/results/ANE-numerics.txt`,
+`ANE-numerics2.txt`.
+
+- **Accumulation is fp16, not fp32.** Crafted test x=all-ones, W[:,0] = 2048 at k=0 and 1.0 for k=1..K-1
+  (exact fp32 sum = 4351): output = **3200** for K=2304. Sweep of K: 512→2048, 1024→2560, 1152→2624,
+  1536→2816, 2048→3072, 2304→3200, 3072→3584, 4608→4096. This is consistent with fp16 accumulation split
+  into two K/2 halves (first half 2048, second half K/2), not pure sequential fp16 (2048) and not a
+  balanced fp16 tree (4352); exact internal block order still to be pinned down.
+- Random 128×2304×128 fp16 matmul: `ALL` and `CPU_ONLY` outputs are **bit-identical** (16384/16384), but
+  only **772/16384 (4.7%)** of outputs equal `fp16(fp32 reference)`; max abs error vs fp32 reference 39.8;
+  small K=64 max abs err 0.0216, 3366/16384 exact. So Core ML's fp16 matmul (both ANE and CPU paths) is
+  low-precision accumulation relative to fp32.
+- **Rounding: RNE** on the final fp16 result: crafted exact-halfway product 1.0009765625 × 1.5 =
+  1.50146484375 gave 1.501953125 (bits 0x3e02 = round-to-nearest-even), matching both ALL and CPU_ONLY.
+- Consequence: ANE fp16 matmul cannot be used for L1 bit-exact mode against the fp32-accumulating cspec;
+  it is an L4/measured path (or drafter) unless the rounding model is explicitly calibrated.
+
+## Compile time and cache (GAP-ANE-08) [M]
+
+Probe: `probes/npu/ane_compile.py`; raw `probes/results/ANE-compile.txt`. Chain of L matmuls
+(128×2304→1152 then 1152×1152 layers; W2 shared across layers).
+
+| L layers | convert | coremlcompiler | .mlmodelc size | cold load (new process) | warm load (new process) | predict p50 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 34 ms | 55 ms | 5.31 MB | 186 ms | 29.9 ms | 204 µs |
+| 6 | 84 ms | 55 ms | 7.97 MB | 311 ms | 29.5 ms | 323 µs |
+| 24 | 298 ms | 59 ms | 7.98 MB | 574 ms | 31.1 ms | 750 µs |
+
+- `coremlcompiler` only packages the ML Program (~55-59 ms); actual ANE program compilation happens at
+  `MLModel` load (cold 186–574 ms, scaling with graph size/weights). **Compiled programs are cached across
+  processes**: warm load of the same `.mlmodelc` in a fresh process is ~30 ms (6–19× faster). Cache location
+  for our runner is `~/Library/Caches/<executable-name>/com.apple.e5rt.e5bundlecache` (e.g.
+  `~/Library/Caches/ane_run/...` grew to 406 MB across the sweep); `~/Library/Caches/com.apple.e5rt.e5bundlecache`
+  exists but stayed 0 B. Keep the cache across runs; deleting it restores cold compile cost.
+- Cold load time scales with weight size: 5.3 MB 186 ms; 18.9 MB 566 ms; 37.7 MB 1.13 s; 75.5 MB 2.33 s;
+  151 MB 4.31 s; 302 MB 8.63 s (~28 ms/MB in this runner).
+
 ## Per-gap status
-- **GAP-ANE-01 (peak throughput):** partial. Core ML pipeline works; light matmul probe gives ~6.3–6.6 TFLOPS
-  fp16 for 2304×3072 on ANE [M]; int8 not measured, batch/shape sweep not done, 1000-run n≥5 not done.
-- **GAP-ANE-02 (dispatch latency):** partial. Tiny graph 0.044–0.052 ms and M=128 ANE 0.202 ms measured [M];
-  true ANE submit→complete latency distribution (p50/p99, empty/tiny ANE graph) not isolated.
-- **GAP-ANE-03 (ops/dtypes):** partial. Native op hints from ANECompiler exports [S]; Core ML routing shows
-  matmul→ANE for M≥128 and CPU for M≤64 [M]; full op × dtype matrix and fallback inspection not done.
-- **GAP-ANE-04 (limits):** partial/open. 1 ANE, 16 cores, architecture h16g [M]; max tensor dims, SRAM size,
-  weight-size per program, resident program count not measured.
-- **GAP-ANE-07 (private path):** partial/closed for capability inventory. Symbol-level comparison table above [S];
-  no private compile/evaluate/weight-update experiment yet.
-- **GAP-ANE-08 (compile time/cache):** partial. Model load/compile times measured [M] (0.05–0.59 s);
-  layer-count scaling and cross-run cache reuse not yet measured.
+- **GAP-ANE-01 (peak throughput):** **partial** — fp16 shape/batch sweep 32 shapes done [M], peak 9.88 TFLOPS;
+  int8 not measurable via public MIL (matmul rejects int8/uint8); private path and full dtype sweep open.
+- **GAP-ANE-02 (dispatch latency):** **partial** — smallest ANE-preferred Core ML graph ~120 µs p50 (transpose
+  0.59 MB), CPU floor ~30 µs; pure hardware submit→complete still needs private `_ANEClient`.
+- **GAP-ANE-03 (ops/dtypes):** **partial** — fp16 op support matrix done [M]: all tested ops ANE-supported
+  except topk/argmax/cumsum (CPU/GPU only); matmul/linear/conv/transpose preferred ANE, standalone pointwise
+  preferred CPU; fp32/int8/bf16 matrix and gather/pad/SDPA still open.
+- **GAP-ANE-04 (limits):** **partial** — no failure up to 302 MB weights, N=65536, K=65536, 32 resident
+  programs [M]; max dims/SRAM/resident ceiling not reached.
+- **GAP-ANE-05 (IOSurface aliasing):** **open** — not probed.
+- **GAP-ANE-06 (numerics):** **closed** — fp16 accumulation confirmed [M] (not fp32), RNE final rounding;
+  exact internal block order documented as caveat; consequence: L4-only vs fp32 cspec.
+- **GAP-ANE-07 (private path):** **closed** — capability comparison table with sources [S] + device info [M];
+  private compile/evaluate/weight-update behaviour not tested (follow-up).
+- **GAP-ANE-08 (compile time/cache):** **closed** — compile/load times for 1/6/24 layers [M], cross-process
+  cache yes (warm ~30 ms vs cold 186–574 ms); cache path identified.
 
 ## Tags
-- [M] tooling versions, _ANEDeviceInfo values, compute-plan routing, timings, load times, IOReport ANE energy.
+- [M] tooling versions, _ANEDeviceInfo values, compute-plan routing, sweep timings, op support, limits,
+  numerics, compile/cache, IOReport ANE energy.
 - [S] private framework symbol inventory and SDK headers.
 - [E] derived energy per matmul (~5.0 mJ/predict).

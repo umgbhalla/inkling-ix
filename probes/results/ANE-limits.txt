@@ -1,0 +1,10 @@
+N1152 M=128 K=2304 N=1152 weight_MB=5.3 conv_ms=44 comp_ms=55 mlmodelc_MB=5.3 load_ms=185.62 TIMING us p50=213.03 p90=262.98 p99=262.98 min=197.89 max=262.98 mean=217.58
+N4096 M=128 K=2304 N=4096 weight_MB=18.9 conv_ms=61 comp_ms=56 mlmodelc_MB=18.9 load_ms=565.91 TIMING us p50=326.99 p90=365.02 p99=365.02 min=317.93 max=365.02 mean=333.70
+N8192 M=128 K=2304 N=8192 weight_MB=37.7 conv_ms=107 comp_ms=57 mlmodelc_MB=37.8 load_ms=1129.07 TIMING us p50=495.08 p90=520.11 p99=520.11 min=450.02 max=520.11 mean=491.40
+N16384 M=128 K=2304 N=16384 weight_MB=75.5 conv_ms=217 comp_ms=56 mlmodelc_MB=75.5 load_ms=2334.03 TIMING us p50=895.02 p90=1556.04 p99=1556.04 min=797.03 max=1556.04 mean=1001.11
+N32768 M=128 K=2304 N=32768 weight_MB=151.0 conv_ms=408 comp_ms=57 mlmodelc_MB=151.0 load_ms=4310.68 TIMING us p50=4917.98 p90=5688.07 p99=5688.07 min=4695.06 max=5688.07 mean=5073.92
+N65536 M=128 K=2304 N=65536 weight_MB=302.0 conv_ms=831 comp_ms=58 mlmodelc_MB=302.0 load_ms=8634.84 TIMING us p50=2663.02 p90=2747.89 p99=2747.89 min=2599.95 max=2747.89 mean=2669.51
+K8192 M=128 K=8192 N=64 weight_MB=1.0 conv_ms=18 comp_ms=57 mlmodelc_MB=1.1 load_ms=37.0 TIMING us p50=132.08 p90=144.00 p99=144.00 min=125.05 max=144.00 mean=134.41
+K16384 M=128 K=16384 N=64 weight_MB=2.1 conv_ms=21 comp_ms=56 mlmodelc_MB=2.1 load_ms=49.05 TIMING us p50=290.04 p90=303.98 p99=303.98 min=288.01 max=303.98 mean=292.10
+K32768 M=128 K=32768 N=64 weight_MB=4.2 conv_ms=28 comp_ms=57 mlmodelc_MB=4.2 load_ms=None TIMING us p50=1364.95 p90=1383.07 p99=1383.07 min=1299.02 max=1383.07 mean=1357.09
+K65536 M=128 K=65536 N=64 weight_MB=8.4 conv_ms=37 comp_ms=57 mlmodelc_MB=8.4 load_ms=None TIMING us p50=1910.92 p90=2002.00 p99=2002.00 min=1820.92 max=2002.00 mean=1914.58

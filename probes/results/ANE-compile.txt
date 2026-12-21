@@ -1,0 +1,5 @@
+cache_before e5rt_bytes= 0 CoreML_bytes= 0
+L=1 convert_ms=34 coremlcompiler_ms=55 mlmodelc_bytes=5311955 load1_ms=186.19 load2_ms=29.91 TIMING us p50=203.97 p90=227.09 p99=236.99 min=199.08 max=236.99 mean=207.56
+L=6 convert_ms=84 coremlcompiler_ms=55 mlmodelc_bytes=7968265 load1_ms=311.24 load2_ms=29.52 TIMING us p50=323.06 p90=338.08 p99=346.90 min=311.02 max=346.90 mean=322.96
+L=24 convert_ms=298 coremlcompiler_ms=59 mlmodelc_bytes=7975003 load1_ms=573.96 load2_ms=31.13 TIMING us p50=749.95 p90=774.98 p99=797.99 min=720.02 max=797.99 mean=746.80
+cache_after e5rt_bytes= 0 CoreML_bytes= 0

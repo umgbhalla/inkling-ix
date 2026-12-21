@@ -1,0 +1,18 @@
+mm128_256_256: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+mm128_512_512: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+mm128_1024_256: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+mm128_2304_256: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+mm128_2304_512: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+mm128_2304_1024: ios18.cast:ANE[CPU,GPU,ANE] ios18.matmul:ANE[CPU,GPU,ANE] ios18.cast:ANE[CPU,GPU,ANE]
+mm128_1152_1152: ios18.cast:CPU[CPU,GPU,ANE] ios18.matmul:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+identity: ios18.cast:nil[] identity:ANE[CPU,GPU,ANE] ios18.cast:nil[]
+   TIMING us p50=200.99 p90=205.04 p99=218.03 min=178.93 max=232.93 mean=200.48
+transpose: ios18.cast:ANE[CPU,GPU,ANE] ios18.transpose:ANE[CPU,GPU,ANE] ios18.cast:ANE[CPU,GPU,ANE]
+   LOAD_MS 46.82
+   TIMING us p50=119.92 p90=132.92 p99=141.02 min=109.91 max=146.03 mean=121.47
+conv_small: ios18.cast:ANE[CPU,GPU,ANE] ios18.conv:ANE[CPU,GPU,ANE] ios18.cast:ANE[CPU,GPU,ANE]
+   LOAD_MS 55.67
+   TIMING us p50=282.88 p90=288.96 p99=293.02 min=252.96 max=326.04 mean=282.15
+conv_tiny: ios18.cast:CPU[CPU,GPU,ANE] ios18.conv:CPU[CPU,GPU,ANE] ios18.cast:CPU[CPU,GPU,ANE]
+   LOAD_MS 19.44
+   TIMING us p50=30.04 p90=33.02 p99=41.01 min=20.98 max=84.04 mean=30.93

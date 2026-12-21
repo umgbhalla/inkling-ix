@@ -1,18 +1,20 @@
 ```text
 id:         R-ANE-03
 level:      L4
-module:     ix-apple-private
+module:     ix-apple-private (ANE probes)
 status:     partial
-owner:      —
+owner:      coordinator (NPU probe run)
 depends:    —
-produces:   ANE op/dtype hints from ANECompiler exports and Core ML routing observations
-acceptance: Op × dtype support matrix with source per cell; fallback check via compute plan/compiler output
-branch:     pk/R-ANE-03
+produces:   probes/npu/ane_*.py + probes/results/ANE-*.txt
+acceptance: findings recorded with [M]/[S]/[E] tags; status updated in spec/13
+branch:     —
 ```
 
-## Findings
-- ANECompiler exports validators/descriptors for Conv, MatrixMult, Linear, Softmax, LayerNorm, InstanceNorm, L2Norm, LRN, MinMaxNorm, Reduction, Gather, TopK, Sort, NMS, SDPA, ElementWise/ScaledElementWise, Neuron, Pool, Pad, Reshape, Transpose, Flatten, Tile, Concat, Resize/CropResize, SpaceToBatch/Channel, PixelShuffle/Unshuffle, GOC/DynamicGOC, DynamicSlice, RingBufferWriter, Random, Dropout, AffineTransform, ArgMinMax, Broadcast, CrossProduct, GlobalArgMinMax, InputView, Shape, ResizeAs [S inventory].
-- No explicit RMSNorm/tanh/sigmoid descriptor names; may map to Norm/Neuron/ElementWise; requires compile/plan tests [E].
-- Core ML compute plan on this build routes fp16 matmul to ANE at M≥128 and CPU at M≤64/M=1 (K=2304,N=1152) [M].
-- Full op × dtype support matrix (gather, softmax, RMSNorm, tanh, sigmoid, conv1d, top-k; fp16/int8/fp32) not yet tested.
-- Details: `probes/results/ANE.md`, `probes/results/private/ANECompiler.txt`, `AppleNeuralEngine.txt`.
+# GAP-ANE-03 — findings
+
+Status: **partial**. Full details: `probes/results/ANE.md`; raw data in `probes/results/ANE-*.txt`.
+
+fp16 op support matrix [M]: ANE-supported for matmul/linear/conv/transpose/softmax/layer_norm/tanh/sigmoid/silu/gelu/exp/log/sqrt/rsqrt/pow/relu/add/mul/div/maximum/select/reduces/concat/reshape/slice/tile/cast/avg_pool/instance_norm/l2_norm; NOT ANE-supported: topk, reduce_argmax, cumsum (CPU/GPU only). Preferred ANE standalone: matmul/linear/conv/transpose; standalone pointwise preferred CPU. fp32/int8/bf16 and gather/pad/SDPA untested. See probes/results/ANE.md, ANE-ops.txt.
+
+All measured numbers are [M] on Mac16,6 (Apple M4 Max, 64 GB, macOS 26.5.2 25F84, Xcode 26.6,
+coremltools 9.0) unless tagged [S]/[E]. Probe sources: `probes/npu/`.

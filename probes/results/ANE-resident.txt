@@ -1,0 +1,4 @@
+loaded=1 rss_mb=19.3 elapsed_s=0.21
+loaded=32 rss_mb=19.8 elapsed_s=0.35
+loaded_total=32 rss_mb=19.8 load_s=0.35
+predict_ok=32/32 predict_s=0.01 rss_mb=79.2

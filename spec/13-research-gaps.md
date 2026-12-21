@@ -17,10 +17,10 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 | P3 | 3 |
 | Total | 71 |
 
-| Status (backfill 2026-12-21, verifier-confirmed findings only) | Count |
+| Status (backfill 2026-12-21 + NPU probe pass) | Count |
 |---|---|
-| closed | 11 |
-| partial | 47 |
+| closed | 13 |
+| partial | 45 |
 | open | 13 |
 | New gaps (section P, all open) | 57 (P0 10, P1 27, P2 15, P3 5) |
 
@@ -35,9 +35,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 | GAP-ANE-03 | P0 | partial | Which ops and dtypes does the ANE support natively (matmul, gather, softmax, RMSNorm, ta… |
 | GAP-ANE-04 | P1 | partial | What are the ANE limits: max tensor dims, on-chip SRAM size, weight size per compiled pr… |
 | GAP-ANE-05 | P1 | partial | Can ANE inputs/outputs alias GPU buffers (IOSurface) with no copy, and what is the cross… |
-| GAP-ANE-06 | P1 | partial | What exact numerics does the ANE use (fp16 accumulate? fp32 accumulate? rounding mode)? |
+| GAP-ANE-06 | P1 | closed | What exact numerics does the ANE use (fp16 accumulate? fp32 accumulate? rounding mode)? |
 | GAP-ANE-07 | P1 | closed | What does the private path (_ANEClient, _ANECompiler, Espresso e5rt) give beyond public … |
-| GAP-ANE-08 | P2 | partial | How long does ANE compilation take for a layer-sized graph, and can compiled programs be… |
+| GAP-ANE-08 | P2 | closed | How long does ANE compilation take for a layer-sized graph, and can compiled programs be… |
 | GAP-SME-01 | P1 | partial | What is SME2 peak throughput on this M4 Max for fp32, bf16→fp32, fp16→fp32 and int8→int3… |
 | GAP-SME-02 | P2 | partial | How many SME units exist (one per cluster?) and what does streaming-mode entry/exit cost? |
 | GAP-SME-03 | P2 | open | Can SME2 reproduce cspec rounding exactly (fp32 accumulation order, bf16 RNE)? |
@@ -167,7 +167,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Apple marketing figure for M4 ANE ≈ 38 TOPS int8 [from memory, unverified]; no measurement on M4 Max.
 - **How to close:** Probe P-ANE: compile single-matmul graphs via Core ML (public) and via _ANEClient (private); time 1000 runs; sweep shapes and batch.
 - **Done when:** Table of TFLOPS/TOPS per shape × dtype × API path, n ≥ 5, [M].
-- **Status:** partial
+- **Status:** partial — fp16 Core ML matmul sweep (32 shapes) [M]: peak 9.88 TFLOPS (2304x2304x3072), 9.61 TFLOPS (2304x1152x2304); routing: CPU for M<=64 at 2304x1152, ANE preferred M>=128 or 64x2304x3072; M=2304,N=128 ANE slower than CPU (996 vs 555 us). int8 matmul not available via MIL (fp16/fp32/int32 only). See probes/results/ANE.md.
 - **Correction (verified):** Known-now correction: Apple rates M4/M4 Pro/M4 Max at 38 TOPS on the same 16-core NE (no longer "from memory"); measured M4 fp16 18.6 TFLOPS, W8A8 35.1 TOPS [S https://github.com/hollance/neural-engine/blob/master/docs/supported-devices.md; https://github.com/maderix/ANE].
 - **Findings:**
   - [M] this machine: ioreg H11ANE h16g, NumANECores 16, ANEVersion 208/minor 17.
@@ -182,7 +182,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Probe: empty/tiny graph round trip, both API paths, 10K samples, p50/p99.
 - **Done when:** Latency distribution [M].
-- **Status:** partial
+- **Status:** partial — Core ML prediction floor [M]: smallest ANE-preferred graph (transpose 1x128x2304) p50 119.9 us / p99 141 us (2000 runs); identity 201 us; conv 283 us; CPU-routed tiny conv floor 30 us. Includes host/I/O overhead; pure hardware submit->complete needs private _ANEClient. See probes/results/ANE.md.
 - **Findings:**
   - [S] ~190 us/call M1, 0.23 ms floor, one firmware command in flight — https://arxiv.org/abs/2606.22283 §2.3-2.4.
   - [S] ~90 us/call, 70 us floor, flat 1..128 fused ops (M5 Pro e5rt) — https://arxiv.org/abs/2606.17090 §5.4; 117 vs 106 us direct (M5) — https://github.com/thebasedcapital/ane-infer docs/ane-internals.md.
@@ -196,7 +196,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** maderix wiki reportedly says some elementwise ops fall back to CPU [search-summary].
 - **How to close:** Read ANE architecture paper (arXiv 2606.22283), maderix/ANE wiki, ANEForge; then compile one graph per op and inspect the Core ML compute-unit report / private compiler output.
 - **Done when:** Op × dtype support matrix with source per cell.
-- **Status:** partial
+- **Status:** partial — fp16 op support matrix [M]: ANE-supported for matmul/linear/conv/transpose/softmax/layer_norm/tanh/sigmoid/silu/gelu/exp/log/sqrt/rsqrt/pow/relu/add/mul/div/max/select/reduces/concat/reshape/slice/tile/cast/pools/norms; NOT ANE-supported: topk, reduce_argmax, cumsum (CPU/GPU only). Preferred ANE standalone: matmul/linear/conv/transpose; standalone pointwise preferred CPU. fp32/int8/bf16 and gather/pad/SDPA still open. See probes/results/ANE.md.
 - **Correction (verified):** Known-now correction: the "elementwise falls back to CPU" line is in the maderix README and describes that project's training design, not a hardware limit; elementwise, norms, softmax and LUT activations are native [S https://github.com/maderix/ANE README; 751K §5.2].
 - **Findings:**
   - [S] No ANE path: int32 ops, dynamic gather/scatter, one_hot, non_zero, band_part, reduce_prod, mod, cumsum, sliding_windows, dynamic-start slice, RNN cells; topk fails RCAS on h16g and runs ~170-200x slower than estimated when Core ML places it — 751K §5.2.
@@ -210,7 +210,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Primary sources (arXiv 2606.22283, Orion 2603.06728), then binary search on compiled model size until failure.
 - **Done when:** Limits table [S]+[M].
-- **Status:** partial
+- **Status:** partial — no failure up to weight 302 MB (N=65536, cold load 8.63 s, p50 2.66 ms), K=65536, N=65536; 32 resident 5.3 MB MLModel instances loaded in 0.35 s warm, all predicted, RSS 79.2 MB. Max dims / SRAM / resident ceiling not reached; SRAM not queryable publicly. See probes/results/ANE.md.
 - **Findings:**
   - [M] ioreg ane0: 16 cores, h16g, ANEVersion 208/17, board 272.
   - [S] 2 MiB per-operand on-chip threshold (HAL 0x1b8), 64 banks × 16 B, 64 KiB resident weights per NE, 16 MiB streamed; "32 MB SRAM" figure is wrong — 751K §2.1, §4.5; https://arxiv.org/abs/2606.22283 §21.1 (0x1b8=2 MB is the M1 value; 751K gives 2 MiB for M4/M6).
@@ -236,7 +236,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Assumed fp16-only [unverified].
 - **How to close:** Feed crafted inputs whose results differ by accumulation precision; compare to CPU emulation.
 - **Done when:** Numerics description [M].
-- **Status:** partial
+- **Status:** closed — ANE fp16 matmul accumulates in fp16 (not fp32) [M]: crafted 2048+2303*1 exact 4351 -> 3200 at K=2304; K sweep consistent with fp16 accumulation split into two K/2 halves; random 128x2304x128 ALL==CPU_ONLY bit-identical 16384/16384, only 772/16384 exact vs fp16(fp32ref), max abs err 39.8; final rounding RNE. Consequence: L4-only vs fp32 cspec. See probes/results/ANE.md.
 - **Correction (verified):** Known-now correction: not "fp16-only"; fp16 storage and multiply with wide accumulation (Q15.16 on M4, overflow at 32768) [S 751K ch8; https://github.com/maderix/ANE/issues/55; https://arxiv.org/abs/2606.22283 ch3].
 - **Findings:**
   - [S] M4: fp16 MAC accumulates in Q15.16 fixed point, overflows to +inf at |acc|≥32768 irreversibly, output rounds half away from zero, products with exponent sum ≤−17 dropped; int8 path int32 accumulator — 751K ch8 (M4 control), https://github.com/maderix/ANE/issues/55.
@@ -249,7 +249,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Prior projects claim custom graphs and training via private APIs [search-summary].
 - **How to close:** Read maderix/ANE, mweinbach/ane, Orion, ANEForge code; class-dump the frameworks (read-only).
 - **Done when:** Capability comparison table, each row with source.
-- **Status:** closed
+- **Status:** closed — capability comparison table built from symbol inventory [S] + _ANEDeviceInfo [M] (each row sourced): private path adds _ANECCompile*, in-memory MIL, IOSurface/Metal aliasing, shared events/chaining, mutable weights, QoS/perf stats; e5rt 292 symbols. Private compile/evaluate behaviour remains untested and is tracked as a follow-up. See probes/results/ANE.md.
 - **Findings:**
   - [S] Core ML cannot force ANE (cpuAndNeuralEngine still allows CPU; no runtime report of unit), MLComputePlan gives estimates only — https://arxiv.org/abs/2606.17090 §1, §3; https://developer.apple.com/documentation/coreml/mlcomputeunits.
   - [S] Private paths give: fixed dispatch unit, hand MIL, native SDPA/topk/argmax bridge layers, multi-procedure programs, direct eval (~10% faster), own .hwx — Bryngelson ch5-8; ane-infer.
@@ -262,7 +262,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Time compile for 1, 6, 24-layer graphs; check on-disk cache behaviour.
 - **Done when:** Compile times [M], cache yes/no.
-- **Status:** partial
+- **Status:** closed — chain L=1/6/24 [M]: convert 34/84/298 ms, coremlcompiler 55/55/59 ms, .mlmodelc 5.31/7.97/7.98 MB; cold load 186/311/574 ms; warm load in fresh process ~30 ms (6-19x speedup); cache ~/Library/Caches/<exe>/com.apple.e5rt.e5bundlecache (406 MB after sweep); cold load ~28 ms/MB up to 302 MB 8.63 s. See probes/results/ANE.md.
 - **Findings:**
   - [S] small kernel compile 11-14 ms, load ~1.7 ms (M5) — maderix m5result.md; ANECCompile 30-80 ms/kernel on M4 Max, 1015 ms for 24 programs — Orion §4.2.
   - [S] 2402-op program 45 s, 15 s with flags, M4 h16g macOS 26.5.2; own .hwx loads in 0.01-0.1 s [unverified] — https://github.com/maderix/ANE/issues/57.

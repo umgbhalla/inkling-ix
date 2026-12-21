@@ -16,16 +16,14 @@ Requirements:
 5. Wide research: local static/compile + web/primary-source subagents + local runtime AB probes.
 
 ## Candidates
-- [ ] MPP cooperative_tensor epilogue fusion / chained matmul / row-column reductions.
-- [ ] MPP int4b/uint4b runtime matmul (host MTLTensor int4 descriptor, packing, correctness, speed).
-- [ ] Metal 4 decode-step profile: argument-table mutation, parallel encoding, barriers vs no barriers,
-      pipelined shared-event ring, classic vs MTL4.
-- [ ] Exact-mode op tax: per-op precise vs fast (exp/tanh/sigmoid/rsqrt/log/softmax) and mixed
-      `metal::precise::*`/`fast` vs global math options; pragma contract off.
-- [ ] bytesNoCopy mmap weights: zero-copy MTLBuffer read bandwidth/cold page-fault vs copied/MTLIO.
-- [ ] bf16 numerics (MPP & simdgroup accumulation precision vs fp32 ref).
-- [ ] G16 ISA / metal-objdump / applegpu-nt codegen inspection; function constants/static extents.
-- [ ] MTL4CounterHeap timing granularity vs legacy; lower priority.
+- [x] MPP cooperative_tensor epilogue fusion (bit-exact, +3–15%); chained matmul/row-column reductions compile-only (static).
+- [x] MPP int4b runtime packing verified (low-nibble signed; C=16.0); no M4 throughput win expected (web).
+- [x] Metal 4 decode-step: sync step 2.00× vs classic (PERF1); pipelined ring 2.89× over sync; barriers/visibility findings from web/static.
+- [x] Exact-mode op tax table measured (exp 1.29×, tanh 3.28×, rsqrt 2.29×, log 1.73×, sigmoid 1.23×); selective `metal::precise::*` works.
+- [x] bytesNoCopy mmap weights: no copy (saves 11.51 ms/128 MB), equal warm read 451 vs 446 GB/s, cold pass 0.71 vs 0.57 ms; prefault required.
+- [x] bf16 numerics: MPP bf16→f32 accumulates fp32 (2303 exact); web cast-bug caveat.
+- [x] G16/static: metal-objdump only AIR; air-nt/applegpu-nt fail locally; function constants/static extents AIR findings; web agx-disassembler recipe.
+- [x] MTL4CounterHeap/commit feedback documented from sources (web/static); runtime lower priority.
 - [ ] MTL4PipelineDataSetSerializer/MTL4Archive runtime (optional; classic archive already 162x).
 
 ## Acceptance

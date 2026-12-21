@@ -2,8 +2,8 @@
 id:         R-HEAD-MEM
 track:      T-REF
 module:     ref/ixref/head_screen.py
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Reuse temporary storage in the CPU output-table builder
 ladder:     L4 [S] measured equality of packed bytes and bounds to the existing CPU builder.

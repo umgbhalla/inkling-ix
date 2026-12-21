@@ -42,4 +42,4 @@
 | E-KV-BOUNDARIES | T-MODEL | built | - | ix-astra |
 | R-BF16-ROUND | T-REF | built | - | ix-astra |
 | R-BF16-ROWS | T-REF | built | - | ix-astra |
-| R-HEAD-MEM | T-REF | ready | - | - |
+| R-HEAD-MEM | T-REF | claimed | - | ix-astra |

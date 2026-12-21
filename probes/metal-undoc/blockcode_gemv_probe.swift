@@ -196,6 +196,45 @@ do {
   if mism != 0 { exit(5) }
 }
 
+// 1b) Width-specific codec test: exercise w=0..8 explicitly (mixed delta spans).
+do {
+  let blocks = 9 * 16
+  let N = blocks, K = 64
+  var bits = [UInt16](repeating: 0, count: N * K)
+  for bi in 0..<blocks {
+    let w = bi % 9
+    let top = 255
+    let maxDelta = w == 0 ? 0 : ((1 << w) - 1)
+    for j in 0..<64 {
+      let delta = w == 0 ? 0 : (j * maxDelta) / 63
+      let exp = top - delta
+      let sign = UInt16((j & 1) << 15)
+      let mant = UInt16((j * 37 + bi * 11) & 0x7f)
+      bits[bi * 64 + j] = sign | UInt16(exp << 7) | mant
+    }
+  }
+  let (data, bases, packed) = packBits(bits, nb: 1, totalBlocks: blocks)
+  let rawBuf = dev.makeBuffer(length: bits.count * 2, options: .storageModeShared)!
+  let rp = rawBuf.contents().bindMemory(to: UInt16.self, capacity: bits.count)
+  for i in 0..<bits.count { rp[i] = bits[i] }
+  let outBuf = dev.makeBuffer(length: bits.count * 2, options: .storageModeShared)!
+  let out = outBuf.contents().bindMemory(to: UInt16.self, capacity: bits.count)
+  let cmd = q.makeCommandBuffer()!
+  let enc = cmd.makeComputeCommandEncoder()!
+  enc.setComputePipelineState(pUnpack)
+  enc.setBuffer(data, offset: 0, index: 0); enc.setBuffer(bases, offset: 0, index: 1)
+  enc.setBuffer(outBuf, offset: 0, index: 2)
+  var tb = UInt32(blocks)
+  enc.setBytes(&tb, length: 4, index: 3)
+  enc.dispatchThreadgroups(MTLSize(width: blocks, height: 1, depth: 1),
+                           threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
+  enc.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+  var mism = 0
+  for i in 0..<bits.count where out[i] != rp[i] { mism += 1 }
+  print("CODEC_WIDTHS blocks=\(blocks) widths=0..8 packed_bytes=\(packed) mismatches=\(mism)")
+  if mism != 0 { exit(6) }
+}
+
 // 2) GEMV raw vs block-code: bit-exact outputs and interleaved throughput.
 let shapes: [(Int, Int, Int)] = [
   (2304, 2304, 40), (2304, 3072, 30), (3072, 2304, 30),

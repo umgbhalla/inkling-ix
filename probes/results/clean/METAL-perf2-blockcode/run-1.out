@@ -1,7 +1,8 @@
 CODEC_EXHAUSTIVE patterns=65536 blocks=1024 packed_bytes=69632 mismatches=0 firstBad=-1
-GEMV N=2304 K=2304 blocks=82944 rawMB=10.6 codeMB=7.71 pack=0.01s bitMism=0 maxAbsDiff=0 raw_us=42.2 code_us=96.0 time_ratio=2.275x raw_GBs=251.4 code_GBs=80.3 bw_gain=3.13x
-GEMV N=2304 K=3072 blocks=110592 rawMB=14.2 codeMB=10.28 pack=0.02s bitMism=0 maxAbsDiff=0 raw_us=37.0 code_us=131.7 time_ratio=3.559x raw_GBs=382.6 code_GBs=78.1 bw_gain=4.90x
-GEMV N=3072 K=2304 blocks=110592 rawMB=14.2 codeMB=10.28 pack=0.02s bitMism=0 maxAbsDiff=0 raw_us=34.2 code_us=124.7 time_ratio=3.648x raw_GBs=414.3 code_GBs=82.5 bw_gain=5.02x
-GEMV N=2304 K=1152 blocks=41472 rawMB=5.3 codeMB=3.86 pack=0.01s bitMism=0 maxAbsDiff=0 raw_us=17.7 code_us=50.5 time_ratio=2.859x raw_GBs=300.7 code_GBs=76.4 bw_gain=3.94x
-GEMV N=1152 K=2304 blocks=41472 rawMB=5.3 codeMB=3.86 pack=0.01s bitMism=0 maxAbsDiff=0 raw_us=18.9 code_us=54.2 time_ratio=2.869x raw_GBs=280.9 code_GBs=71.1 bw_gain=3.95x
-GEMV N=16384 K=2304 blocks=589824 rawMB=75.5 codeMB=54.85 pack=0.10s bitMism=0 maxAbsDiff=0 raw_us=240.1 code_us=541.9 time_ratio=2.257x raw_GBs=314.4 code_GBs=101.2 bw_gain=3.11x
+CODEC_WIDTHS blocks=144 widths=0..8 packed_bytes=14400 mismatches=0
+GEMV N=2304 K=2304 blocks=82944 rawMB=10.6 codeMB=7.71 pack=0.02s bitMism=0 maxAbsDiff=0 raw_us=33.6 code_us=99.7 time_ratio=2.967x raw_GBs=316.0 code_GBs=77.4 bw_gain=4.08x
+GEMV N=2304 K=3072 blocks=110592 rawMB=14.2 codeMB=10.28 pack=0.03s bitMism=0 maxAbsDiff=0 raw_us=27.5 code_us=79.7 time_ratio=2.898x raw_GBs=514.8 code_GBs=129.0 bw_gain=3.99x
+GEMV N=3072 K=2304 blocks=110592 rawMB=14.2 codeMB=10.28 pack=0.02s bitMism=0 maxAbsDiff=0 raw_us=29.2 code_us=81.4 time_ratio=2.791x raw_GBs=485.3 code_GBs=126.4 bw_gain=3.84x
+GEMV N=2304 K=1152 blocks=41472 rawMB=5.3 codeMB=3.86 pack=0.01s bitMism=0 maxAbsDiff=0 raw_us=13.9 code_us=34.7 time_ratio=2.505x raw_GBs=382.8 code_GBs=111.0 bw_gain=3.45x
+GEMV N=1152 K=2304 blocks=41472 rawMB=5.3 codeMB=3.86 pack=0.01s bitMism=0 maxAbsDiff=0 raw_us=12.6 code_us=35.9 time_ratio=2.842x raw_GBs=420.2 code_GBs=107.4 bw_gain=3.91x
+GEMV N=16384 K=2304 blocks=589824 rawMB=75.5 codeMB=54.85 pack=0.10s bitMism=0 maxAbsDiff=0 raw_us=185.0 code_us=374.1 time_ratio=2.022x raw_GBs=408.1 code_GBs=146.6 bw_gain=2.78x

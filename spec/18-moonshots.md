@@ -19,8 +19,10 @@ Output is then bit-identical to no speculation, stronger than L2. Cost: may acce
 At most 12.7% of NVFP4 expert bytes sit under exact zeros [M], below our 15% kill line, and column-first storage would complicate the kernel.
 The proofs stay. Revisit only if everything else is done.
 
-## M4 Lossless bf16 code: NOT YET A SPEEDUP
-The variable-width code is bit-exact but slower than raw on GPU so far [M]. Next: fixed 12-bit code, 2.655 GB instead of 3.503, almost no decoding work. Keep only if GPU time <= 0.85x raw.
+## M4 Lossless bf16 code: NOT ADOPTED
+Bit-exact, but not reliably faster [M, ix-astra]. Three cold sweeps over 144 real matrices: fixed 12-bit takes 0.90, 1.15 and 1.15 times the time of the best raw kernel. Head: 1.15, 1.22, 0.81.
+What did win: ix-astra's paired raw kernel uses 19-27% less GPU time than our first raw kernel on every dense sweep, same bits. That is the new bar.
+Retry only with a decoder that beats the paired raw kernel in repeated cold sweeps.
 
 ## M5 Expert-aware drafting
 8 neighbouring tokens use 28.8 distinct experts [M], where random routing gives 51.6. Drafting is far cheaper than we assumed.

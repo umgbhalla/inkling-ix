@@ -39,4 +39,4 @@
 | P-REF-NVFP4 | T-REF | built | - | ix-astra |
 | E-LOSS | T-MODEL | built | - | ix-astra |
 | P-LEASE-SET | T-HW | built | - | ix-astra |
-| R-BF16-ROUND | T-REF | claimed | - | ix-astra |
+| R-BF16-ROUND | T-REF | built | - | ix-astra |

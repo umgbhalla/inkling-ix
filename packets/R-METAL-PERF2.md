@@ -48,4 +48,7 @@ no kernel panic/GPU reset; lease free.
 - Static deep dive (`METAL-PERF2-STATIC.md`, 40 compile probes): cooperative tensor constraints, chained
   matmul/reduction recipes, `requiredThreadsPerThreadgroup=32N`, int4b host tensor rules/packing gap,
   function constants/static extents AIR effects, local G16 ISA disassembly unavailable.
+- Memory deep dive (`METAL-PERF2-MEMORY.md`): bytesNoCopy full-range wiring + cold mmap ~2 GB/s [S];
+  residency idle-unwire ~1–2 s + heartbeat/sharding; cross-VA coherence trap; no buffer cache hints;
+  preallocate/in-place KV; power/clock 1.45–3.8× Low vs High Power; ranked probe recipes.
 - Queued from ix-lean: bf16 block-code unpack+gemv vs raw bf16 gemv; 6-bit head screen (design agent).

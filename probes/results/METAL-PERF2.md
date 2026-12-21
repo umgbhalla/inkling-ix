@@ -128,6 +128,26 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   fail with AIRNTEmit* not implemented in this toolchain; offline ISA disassembly unavailable locally.
   Use third-party agx-disassembler (web [S]) or Xcode Metal capture for G16 ISA/registers.
 
+## Memory deep dive highlights (full detail: `METAL-PERF2-MEMORY.md`) [S/M]
+- `bytesNoCopy`/mmap wraps a VM range: Metal faults/wires the **entire wrapped range** on first GPU use
+  (third-party M4 Max: 8 GiB view → +8.2–10.3 GiB wired for 2 GiB touched; 2 MiB pread slots ≤0.8 GiB);
+  cold file-backed GPU reads ~2 GB/s end-to-end; prefault or `pread` into bounded slots before dispatch
+  (our warm 451 vs 446 GB/s parity agrees). Cold `MTLIO` is the right bounded prefetch ring (K=2–4 slots +
+  MTLSharedEvent) for out-of-core/cold loads, not zero-copy.
+- Residency sets: macOS 26/27 unwires idle process GPU residency in ~1–2 s; need periodic heartbeat
+  (llama.cpp #17766 / MLX #4633); shard sets (MLX 5% working set cap, max 32/queue); monolithic
+  queue-wide sets near wired headroom caused 3.2–3.4× slowdown / decode 70→12 tok/s in third-party
+  reports. Budget model+KV+scratch below threshold; avoid giant residency churn.
+- Cross-VA aliasing: never wrap the same physical pages in two MTLBuffers (AGX caches incoherent across
+  VAs in third-party M4 Max test; use one canonical buffer + offsets); `MTL4VisibilityOptionResourceAlias`
+  only for true aliases; normal write→read uses `Device`.
+- No public buffer L2/SLC eviction/cache-hint API; GPU lossless compression is texture-only. Residual GPU
+  SLC state slows later CPU traversals 31–63% (M4 Pro paper). Layout/streaming discipline, not hints.
+- Preallocate + in-place KV update beats concat (0.22–0.24 vs 0.90–3.73 ms/step at 512–4096 ctx);
+  placement sparse is high complexity; tracked heaps serialize.
+- Power/clock matters: Low vs High Power 1.45–3.8× decode; memory-bound decode ~37 W GPU + 15.7 W RAM;
+  short kernels land in low P-states; record powermode/AC and interleave ABAB.
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

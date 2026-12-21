@@ -1,0 +1,35 @@
+dense  one token   gemv                29.2 us  485 GB/s
+dense  one token   gemv8               27.1 us  523 GB/s
+dense  one token   gemv16              27.0 us  524 GB/s
+dense  one token   gemv16              27.0 us  525 GB/s
+dense  one token   gemv8               26.9 us  527 GB/s
+dense  one token   gemv                26.5 us  533 GB/s
+dense  128 tokens  gemm2_16x16_1       0.244 ms  7.44 TFLOPS  speed control
+dense  128 tokens  gemm8_32x16         0.367 ms  4.93 TFLOPS  same bits
+dense  128 tokens  gemmL_16x16         0.432 ms  4.19 TFLOPS  same bits
+dense  128 tokens  gemmL_32x16         0.320 ms  5.67 TFLOPS  same bits
+dense  128 tokens  gemm2_16x16_1       0.268 ms  6.77 TFLOPS  speed control
+expert 2304 one token   expert_nvfp4        48.3 us  495 GB/s
+expert 2304 one token   expert8             53.1 us  450 GB/s
+expert 2304 one token   expert16            52.7 us  453 GB/s
+expert 2304 one token   expert16            52.7 us  453 GB/s
+expert 2304 one token   expert8             53.2 us  449 GB/s
+expert 2304 one token   expert_nvfp4        51.8 us  461 GB/s
+expert 2304 512 items  expert_nvfp4_tile   1.925 ms  2.82 TFLOPS  old order
+expert 2304 512 items  expert_mm_16x16     0.991 ms  5.49 TFLOPS  same bits
+expert 2304 512 items  expert_mL_16x8      1.114 ms  4.88 TFLOPS  same bits
+expert 2304 512 items  expert_mL_32x8      1.171 ms  4.64 TFLOPS  same bits
+expert 2304 512 items  expert_mL_16x16     0.919 ms  5.92 TFLOPS  same bits
+expert 2304 512 items  expert_nvfp4_tile   1.380 ms  3.94 TFLOPS  old order
+expert 1152 one token   expert_nvfp4        25.2 us  475 GB/s
+expert 1152 one token   expert8             23.6 us  506 GB/s
+expert 1152 one token   expert16            27.4 us  435 GB/s
+expert 1152 one token   expert16            53.1 us  225 GB/s
+expert 1152 one token   expert8             101.0 us  118 GB/s
+expert 1152 one token   expert_nvfp4        118.5 us  101 GB/s
+expert 1152 512 items  expert_nvfp4_tile   1.060 ms  2.56 TFLOPS  old order
+expert 1152 512 items  expert_mm_16x16     0.443 ms  6.13 TFLOPS  same bits
+expert 1152 512 items  expert_mL_16x8      0.500 ms  5.43 TFLOPS  same bits
+expert 1152 512 items  expert_mL_32x8      0.533 ms  5.10 TFLOPS  same bits
+expert 1152 512 items  expert_mL_16x16     0.386 ms  7.05 TFLOPS  same bits
+expert 1152 512 items  expert_nvfp4_tile   0.730 ms  3.72 TFLOPS  old order

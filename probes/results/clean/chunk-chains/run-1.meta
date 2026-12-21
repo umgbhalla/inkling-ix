@@ -1,0 +1,7 @@
+probe=chunk-chains run=1 clean=1 reasons=none
+cmd=/private/tmp/claude-501/s/418748911588/scratchpad/papers/chains /Users/umang/hub/umgbhalla/inkling-ix/engine/build/ix.metallib
+wall_s=2.802
+pre_load=2.05 pre_gpu=0 post_load=2.13 post_gpu=0 max_other_cpu=12.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260836188 after=260836152
+leases=gpu

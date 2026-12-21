@@ -1,0 +1,7 @@
+probe=chunk-order run=1 clean=1 reasons=none
+cmd=/private/tmp/claude-501/s/418748911588/scratchpad/papers/order /Users/umang/hub/umgbhalla/inkling-ix/engine/build/ix.metallib
+wall_s=0.935
+pre_load=2.48 pre_gpu=0 post_load=2.28 post_gpu=0 max_other_cpu=22.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260058888 after=260058708
+leases=gpu

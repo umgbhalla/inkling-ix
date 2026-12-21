@@ -86,7 +86,8 @@ def _scale_blocks(w, scale, block):
 
 def decode_nvfp4(codes, scale, amax, denom):
     """(Q1) One expert matrix [rows, cols] from packed nibbles."""
-    w = NIBBLES[codes].view(F32).copy()
+    # Integer array indexing already allocates a private buffer for scaling.
+    w = NIBBLES[codes].view(F32)
     return _scale_blocks(w, E4M3[scale] * F32(amax / denom), 16)
 
 

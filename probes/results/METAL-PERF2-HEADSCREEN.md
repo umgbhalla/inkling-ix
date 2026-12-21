@@ -52,6 +52,42 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
   temperature are not exercised (greedy logits only), NaN/Inf/tie fallback and Lean integration
   remain per `PERF2-IXLEAN-KERNELS.md`; ix-lean asks NaN/Inf → full-head fallback.
 
+## Formal outward `||h||₂` interval [M / proof sketch]
+- `head_screen_probe.swift` and `head_screen_cli.swift` now compute:
+  `S = Σ (double)h_k²` (each bf16/f32 value is exact in f64; its square has ≤48
+  significand bits, exact in f64); sequential f64 sum of `n=2304` nonnegative terms has relative
+  error `≤ (n−1)u/(1−(n−1)u) < 2.6e-13 < 2^-40` (`u=2^-53`); use
+  `hnorm = Float(sqrt(S * (1 + 2^-40))).nextUp`. The `2^-40` nudge covers sum + f64 sqrt
+  rounding and `nextUp` covers double→f32 rounding, so `hnorm ≥ ||h||₂` outward; non-finite `h`
+  rows are detected and routed to full head. This supplies the `|h|` upward-rounding obligation
+  of `SumError.certified_head` (row error already carries the conservative `γ_D` margin with
+  outward rounding).
+
+## Production integration + end-to-end validation on 471 positions [M]
+- New reusable runtime `probes/metal-undoc/head_screen_cli.swift` (fast-packed 5f screen →
+  parallel reduce → indirect gather, greedy or final softcap/temperature/Gumbel, absent/failing
+  bounds or non-finite `h` → full-head baseline kernel) and integration module
+  `ref/ixref/head_screen.py` (`build_table`, `run_gpu_head`, `reference_head_tokens_multi`,
+  same Gumbel hash/softcap as MSL). End-to-end test driver:
+  `probes/metal-undoc/head_screen_e2e.py`.
+- Clean ixprobe run `METAL-perf2-headscreen-e2e` (clean=1, wall 3.86 s): compare GPU CLI tokens
+  against the CPU full-head reference (`30*tanh(y @ W.T / 30)` over official weights) on
+  `chat+prose+code = 471` positions:
+  - **Greedy: match 471/471**, median 5 candidates, max 3926, fallback 0; runtime internal
+    `parallel_gpu_us=775.4`, `parallel_wall_us=976.0`, `total_ms=466.3` (~0.99 ms/token incl.
+    per-token host fallback check).
+  - **Final softcap + T=0.7 + seed=12345: match 471/471**, median 10, max 2962, fallback 0;
+    `parallel_gpu_us=803.7`, `total_ms=470.7`.
+  - **Corrupted-table fallback** (`rowerr[0]=NaN`, symlinked codes/scales): forced
+    **fallback=471/471** and **match=471/471** against the reference greedy tokens.
+  - **CPU reference timing**: both profiles 471 positions took **26.79 s** (`REF both
+    wall_s=26.79`); GPU runtime internal totals ~0.47 s each → **~28.6× head-phase speedup vs
+    CPU reference** (wall including CLI startup 1.10 s + 0.66 s = ~15×). Compared to the raw GPU
+    bf16 head baseline the speedups are 2.48× greedy / 2.38× final-score (`METAL-PERF2`).
+- Artifacts: `probes/results/METAL-PERF2-headscreen-e2e.txt`,
+  `probes/results/clean/METAL-perf2-headscreen-e2e/run-1.*`; full-table builder produces the
+  same 316.9 MB fast-packed table from official weights.
+
 ## NaN/Inf-to-full-head fallback + softcap/temperature/Gumbel validation [M]
 - Reducer (`head_max_partial` resets `count=0, fallback=0`; `head_compact` sets `fallback=1` on
   any non-finite low/high or candidate overflow `pos >= cap`) now supports full-head fallback.

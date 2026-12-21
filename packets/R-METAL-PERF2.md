@@ -64,7 +64,9 @@ no kernel panic/GPU reset; lease free.
   3926, winner kept 471/471, gather bit-exact; NaN/Inf full-head fallback tested; softcap+temp+
   seeded-Gumbel path 471/471 exact (T=0.7/0.5); fast-packed 5f screen 672us vs baseline 1782us =
   2.65x; pipeline **718 vs 1780us = 2.48x**; final-score pipeline **747 vs 1778us = 2.38x**;
-  table 317MB vs 922MB.
+  table 317MB vs 922MB. Integrated runtime `head_screen_cli.swift` + `ref/ixref/head_screen.py`
+  with formal outward hnorm; E2E on 471 real positions matches CPU reference greedy 471/471 and
+  final T=0.7 471/471, corrupted-table fallback 471/471; ~28.6x vs CPU reference head.
 - Ix-lean kernel designs (`PERF2-IXLEAN-KERNELS.md`): confirmed blockpack descriptor layout matches
   BlockCode.lean; realistic codec ~2.58–2.59 GB/token (saves ~0.91 GB vs raw); GPU GEMV probe plan
   bitwise identical accumulation order. Head screen: fp16-scale 6-bit copy 0.3745 GB; real ||y||≈250–270

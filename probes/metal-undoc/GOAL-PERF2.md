@@ -32,7 +32,7 @@ Requirements:
 - [x] G16/static: metal-objdump only AIR; air-nt/applegpu-nt fail locally; function constants/static extents AIR findings; web agx-disassembler recipe.
 - [x] MTL4CounterHeap/commit feedback documented from sources (web/static); runtime lower priority.
 - [x] Ix-lean requested kernel 1: lossless bf16 block-code GEMV vs raw bf16 GEMV — codec bit-exact, naive GPU decode 2.3–3.6× slower (fails keep gate); `METAL-PERF2-BLOCKCODE.md`.
-- [x] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe — 471 real positions (chat/prose/code), greedy median 5/max 3926, winner kept 471/471, gather bit-exact; NaN/Inf full-head fallback tested; softcap+temp+seeded-Gumbel 471/471 exact (T=0.7/0.5); fast-packed 5f screen 672us vs 1782us (2.65x), pipeline 718 vs 1780us (2.48x), final pipeline 747 vs 1778us (2.38x), table 317MB vs 922MB; parallel reduce 42us. `METAL-PERF2-HEADSCREEN.md`.
+- [x] Ix-lean requested kernel 2: 5-bit certified head screen GPU probe — 471 real positions (chat/prose/code), greedy median 5/max 3926, winner kept 471/471, gather bit-exact; NaN/Inf full-head fallback tested; softcap+temp+seeded-Gumbel 471/471 exact (T=0.7/0.5); fast-packed 5f screen 672us vs 1782us (2.65x), pipeline 718 vs 1780us (2.48x), final pipeline 747 vs 1778us (2.38x), table 317MB vs 922MB; parallel reduce 42us. `METAL-PERF2-HEADSCREEN.md`; integrated CLI + `ref/ixref/head_screen.py` E2E 471/471 greedy/final/fallback, ~28.6x vs CPU reference, formal hnorm interval.
 - [ ] MTL4PipelineDataSetSerializer/MTL4Archive runtime (optional; classic archive already 162x).
 
 ## Acceptance

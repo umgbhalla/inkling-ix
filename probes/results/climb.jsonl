@@ -1120,3 +1120,4 @@
 
 
 {"t":"2026-12-21T20:46:59Z","id":"paired-raw","title":"Better raw kernel for dense layers","kind":"measured","label":"M","value":19,"unit":"% less GPU time, at least","exactness":"L1","note":"19 to 27% on three cold sweeps of 144 real matrices, same bits. By ix-astra.","source":"spec/18-moonshots.md"}
+{"t": "2026-12-21T21:04:50Z", "id": "metal-headscreen-e2e", "title": "5-bit head screen integrated E2E: 471/471 reference match, 28.6× vs CPU head", "kind": "hardware", "label": "M", "value": 28.6, "unit": "×", "exactness": "token-exact", "note": "471 real positions chat+prose+code: greedy 471/471, final softcap+T=0.7+Gumbel 471/471, corrupted-table fallback 471/471 vs CPU reference; CPU head 26.79s vs GPU runtime ~0.47s/profile; formal outward hnorm interval", "source": "probes/results/METAL-PERF2-HEADSCREEN.md"}

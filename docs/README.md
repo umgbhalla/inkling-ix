@@ -1,0 +1,5 @@
+# docs
+
+- [research/PLAN_FINAL.md](research/PLAN_FINAL.md): agent-workflow master plan (reference; contains a timeline the project does not follow).
+- [research/PLAN_v1.md](research/PLAN_v1.md): earlier draft.
+- Research gaps: [../spec/13-research-gaps.md](../spec/13-research-gaps.md). Every unverified claim is listed there; close a gap with a packet and tag results [M]/[S]/[E].

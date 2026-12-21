@@ -30,6 +30,7 @@ Status: specification. No engine code yet.
 | [spec/10-behaviour.md](spec/10-behaviour.md) | CLI / API behaviour, errors, defaults |
 | [spec/11-parallel-build.md](spec/11-parallel-build.md) | Design levels, contracts, packets, tracks, branches |
 | [spec/12-swarm.md](spec/12-swarm.md) | Agent swarm roles, claim protocol, merge gate, waves |
+| [spec/13-research-gaps.md](spec/13-research-gaps.md) | What is NOT properly researched yet (read before trusting any number) |
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
 | [refsrc/](refsrc/) | Vendored SGLang Inkling2 reference sources (Apache-2.0) |

@@ -11,11 +11,11 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 
 | Priority | Count |
 |---|---|
-| P0 | 24 |
-| P1 | 28 |
+| P0 | 28 |
+| P1 | 30 |
 | P2 | 10 |
 | P3 | 3 |
-| Total | 65 |
+| Total | 71 |
 
 ## Index
 
@@ -86,6 +86,12 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 | GAP-INF-01 | P1 | Does mbx (mr-boxington) work with this workspace layout and many worktrees on macOS? |
 | GAP-INF-02 | P1 | Disk budget: weights 19.5 GB + repack + captures + Lean/Mathlib + per-worktree targets v… |
 | GAP-INF-03 | P1 | How many agents can run at once on this Mac without starving GPU/memory leases? |
+| GAP-COM-01 | P0 | Traps found by other engines' bug trackers |
+| GAP-COM-02 | P0 | Does transformers ship Inkling2Loop; does it load Base |
+| GAP-COM-03 | P0 | What others achieved on Macs already |
+| GAP-COM-04 | P0 | Community findings on the loop |
+| GAP-COM-05 | P1 | Anneal defects affecting us |
+| GAP-COM-06 | P1 | Source families never checked |
 
 ## A. Neural Engine (NPU)
 
@@ -633,4 +639,69 @@ Closing a gap: open a packet `R-<GAP-ID>`, put results in the packet card with t
 - **Known now:** Workflow cap is 14 agents; machine limits unknown.
 - **How to close:** Trial with 4, 8, 14 builders on wave-1 packets.
 - **Done when:** Recommended swarm size [M].
+- **Status:** open
+
+## O. Community sources: issues, PRs, discussions (NOT read)
+
+I had not looked at any GitHub issue, PR or Hugging Face discussion before this section. Titles are now indexed in
+[docs/research/community-index.md](../docs/research/community-index.md); none are read. Search hit result limits in llama.cpp, vLLM and SGLang, so even the index is incomplete.
+
+### GAP-COM-01 (P0)
+- **Question:** What do the open bugs in other engines say about traps in this exact model?
+- **Why it matters:** Each is a free warning for our own design. Titles alone already show real traps:
+  - llama.cpp #32798: tokenizer ids differ from HF because `ignore_merges` is off (hits GAP-MOD-04).
+  - llama.cpp #32778: prompts over ~96 tokens give all-'?' output; #32710 perplexity NaN on CUDA.
+  - llama.cpp #33091 / vLLM #75376: draft head vocab padded 201024 vs 200058 breaks loaders.
+  - vLLM #70267: DSpark greedy output differs from no speculation, deterministically (so "lossless" spec decode is broken in practice there).
+  - vLLM #70043/#70473 (via #74329): same-step prefix-hit hazard on short-conv models (hits F-PREFIX design).
+  - vLLM #69715, #69280: conv-state and hybrid KV reservations 2–4× off (hits ix-kv sizing).
+  - vLLM #74431: int32 pointer-offset overflow in the qkvr prep kernel (long context).
+  - SGLang #51102: sigmoid top-k renorm gives NaN when all selected scores underflow (cspec edge case).
+  - SGLang #46572: padding rows written into KV slot 0 → NaN logits.
+  - SGLang #48150, #59142: MoE and TP reductions not deterministic (hits our determinism contract assumptions).
+  - transformers #51205: short conv ignores sequence boundaries in packed batches.
+  - llama.cpp #32846: 21% of prefill in the depth-mix (attention-residual) chain.
+- **Known now:** titles only [unverified].
+- **How to close:** read every Inkling-tagged issue and PR in llama.cpp, vLLM, SGLang, transformers, mlx-lm; extract each root cause into a "trap card" mapped to our module and test.
+- **Done when:** trap list in docs/research/traps.md, each with link, root cause, affected ix module, regression test id.
+- **Status:** open
+
+### GAP-COM-02 (P0)
+- **Question:** Does Hugging Face transformers already ship an Inkling2Loop implementation (issues #51205, #51352, #51464 suggest yes), and does it load Base on CPU or MPS?
+- **Why it matters:** A third independent reference implementation (GAP-MOD-08); MPS segfault reported (#51464).
+- **Known now:** issue titles only.
+- **How to close:** read transformers source + those issues; try a CPU load.
+- **Done when:** yes/no + version + load result [M].
+- **Status:** open
+
+### GAP-COM-03 (P0)
+- **Question:** What have others already achieved on Macs?
+- **Why it matters:** Our speed bar and ideas. Titles: HF Inkling-2-Mini #98 "Native Swift 6 & Apple Core AI ports for Mac (68.8 tok/s, untouched NVFP4/MXFP8)", #100 "MacInfer ... 24 GB Macs", unsloth GGUF #28 "M5 Max notes", unsloth #47 MacBook Air M4.
+- **Known now:** titles only; my own estimate for exact bf16 was ~74 tok/s [E], so 68.8 tok/s [unverified] means the bar is already near our ceiling.
+- **How to close:** read each; reproduce the best one on this Mac.
+- **Done when:** measured tok/s of each reproducible port [M] + their techniques listed.
+- **Status:** open
+
+### GAP-COM-04 (P0)
+- **Question:** What has the community found about the loop itself?
+- **Why it matters:** Directly about Base and our search space. Titles: HF Base #3 "28-arm study on Base & varloop: sparse pass KV masking, 1.53× adaptive looping, controller-frozen post-training"; HF Inkling-2-Mini #108 "fixed loop gates (no training, +12.5% decode)"; #99 "memory-hierarchy spread ... six hidden architecture traps"; #93 "4.27× prefill speedup"; llama.cpp #32768 cross-pass KV sharing, #34081 generic loop mechanism, #32785 / #32718 per-pass KV placement.
+- **Known now:** titles only.
+- **How to close:** read all; classify each claim by our ladder level (exact vs lossy) and verify the exact ones.
+- **Done when:** claims table with ladder level and our verification status.
+- **Status:** open
+
+### GAP-COM-05 (P1)
+- **Question:** Anneal's open defects that affect us.
+- **Why it matters:** #988 aarch64-darwin build fails (macOS realpath), #1120 inline spec lowering rejects Option/generics/tuples, #987 Profile v1 stepper faults on compiler asserts, #986 deserialisation failures.
+- **Known now:** titles only.
+- **How to close:** read; reproduce on this Mac during GAP-VER-01.
+- **Done when:** list of blockers for our use.
+- **Status:** open
+
+### GAP-COM-06 (P1)
+- **Question:** Other sources never checked at all: Thinking Machines blog / tech report / model card in full, Tinker docs and cookbook, HF Spaces using the model (e.g. Synkling-2-Mini-Report, Post-Training-Inkling-on-Cyber-Data), arXiv papers on Inkling, Reddit / Hacker News / X threads, Goodfire GitHub/HF orgs, mlx-lm PR #2086 discussion, unsloth #20 "1.9× faster inference".
+- **Why it matters:** Primary architecture details and prior results may be there.
+- **Known now:** nothing.
+- **How to close:** one reading packet per source family.
+- **Done when:** each source family has a notes file with links.
 - **Status:** open

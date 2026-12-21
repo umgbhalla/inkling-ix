@@ -32,6 +32,6 @@
 | P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |
 | P-BLOCK-GEMV | T-WEIGHTS | built | - | ix-astra |
 | P-FIXED-GEMV | T-WEIGHTS | built | - | ix-astra |
-| P-REF-NVFP4 | T-REF | ready | - | - |
+| P-REF-NVFP4 | T-REF | claimed | - | ix-astra |
 | P-REF-BF16 | T-REF | ready | - | - |
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |

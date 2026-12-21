@@ -82,7 +82,8 @@ var hnorm = [Float](repeating: 0, count: T)
 for t in 0..<T {
   var s = 0.0
   for k in 0..<D { let v = Double(hp[t * D + k]); s += v * v }
-  hnorm[t] = Float(s.squareRoot())
+  // outward-rounded upper bound for ||h||_2 (nextUp after double->float conversion)
+  hnorm[t] = Float(s.squareRoot()).nextUp
 }
 let countp = countb.contents().bindMemory(to: UInt32.self, capacity: 3)
 countp[1] = 1; countp[2] = 1

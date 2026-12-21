@@ -13,7 +13,7 @@ import numpy as np
 
 ap = argparse.ArgumentParser()
 ap.add_argument("model", type=pathlib.Path)
-ap.add_argument("npz", type=pathlib.Path)
+ap.add_argument("npz", type=pathlib.Path, nargs="+")
 ap.add_argument("out", type=pathlib.Path)
 ap.add_argument("--bits", type=int, default=5)
 ap.add_argument("--rows", type=int, default=200058)
@@ -22,8 +22,8 @@ args = ap.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 
 # h: real final normalized hidden states, float32 [T,2304], bf16-exact values
-z = np.load(args.npz)
-h = np.asarray(z["y"], dtype=np.float32)
+hs = [np.asarray(np.load(p)["y"], dtype=np.float32) for p in args.npz]
+h = np.concatenate(hs, axis=0)
 T, D = h.shape
 h.astype("<f4").tofile(args.out / "h.bin")
 
@@ -69,6 +69,13 @@ for start in range(0, rows, args.chunk):
     q = (codes.astype(np.float32) * s).reshape(r, D)
     diff = X.astype(np.float64) - q.astype(np.float64)
     e64 = np.sqrt(np.sum(diff * diff, axis=1))
+    # Conservative f32 dot-error margin (Higham gamma_D) for both screen dot (q) and
+    # production dot (w): |fl(h.q)-fl_prod(h.w)| <= ||h||*(||w-q|| + gamma_D*(||q||+||w||)).
+    u = 2.0 ** -24
+    gamma = D * u / (1.0 - D * u)
+    nw = np.sqrt(np.sum(X.astype(np.float64) ** 2, axis=1))
+    nq = np.sqrt(np.sum(q.astype(np.float64) ** 2, axis=1))
+    e64 = e64 + gamma * (nw + nq)
     e32 = e64.astype(np.float32)
     # outward round: stored error must be >= true error
     lo = e32.astype(np.float64) < e64
@@ -95,6 +102,7 @@ meta = {
     "scale_dtype": "float16", "block": int(B),
     "row_stride_bytes": int(nb * 20 + nb * 2), "table_bytes": int(rows * (nb * 20 + nb * 2)),
     "h_median_norm": float(np.median(np.linalg.norm(h, axis=1))),
+    "certified_margin": "gamma_D*(||w||+||q||) added to rowerr, rounded up; kernel rounds E/low/high outward; hnorm not formally interval",
 }
 (args.out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 print(json.dumps(meta))

@@ -40,9 +40,9 @@ kernel void head_screen(device const uchar* codes [[buffer(0)]],
   if (lane == 0) {
     float s = 0.0f;
     for (uint i = 0; i < 32; ++i) s += sm[i];
-    float e = rowerr[row] * hnorm;
-    low[row] = s - e;
-    high[row] = s + e;
+    float e = nextafter(rowerr[row] * hnorm, INFINITY);
+    low[row] = nextafter(s - e, -INFINITY);
+    high[row] = nextafter(s + e, INFINITY);
   }
 }
 
@@ -150,9 +150,9 @@ kernel void head_screen8(device const uchar* codes8 [[buffer(0)]],
   if (lane == 0) {
     float s = 0.0f;
     for (uint i = 0; i < 32; ++i) s += sm[i];
-    float e = rowerr[row] * hnorm;
-    low[row] = s - e;
-    high[row] = s + e;
+    float e = nextafter(rowerr[row] * hnorm, INFINITY);
+    low[row] = nextafter(s - e, -INFINITY);
+    high[row] = nextafter(s + e, INFINITY);
   }
 }
 
@@ -197,9 +197,9 @@ kernel void head_screen5f(device const uchar* codes [[buffer(0)]],
   if (lane == 0) {
     float s = 0.0f;
     for (uint i = 0; i < 32; ++i) s += sm[i];
-    float e = rowerr[row] * hnorm;
-    low[row] = s - e;
-    high[row] = s + e;
+    float e = nextafter(rowerr[row] * hnorm, INFINITY);
+    low[row] = nextafter(s - e, -INFINITY);
+    high[row] = nextafter(s + e, INFINITY);
   }
 }
 

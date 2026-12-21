@@ -18,4 +18,6 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 
 Swapping a kernel: keep its buffers, run check.py, then measure.
 
+Proved so far: the rounding branches in kernels/moe.metal (scaled_e2m1), see lean/spec/IxSpec/QuantE2M1.lean. The rest is tested, not proved.
+
 Not done: ring cache for local layers (memory grows with length), batched prompt, sampling, bit-exact sum order (cspec).

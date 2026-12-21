@@ -16,3 +16,5 @@ import IxSpec
 #print axioms IxSpec.NoLoss.zero_skip_float
 #print axioms IxSpec.SumError.Tree.error_bound
 #print axioms IxSpec.SumError.certified_head
+#print axioms IxSpec.QuantE2M1.pick_nearest
+#print axioms IxSpec.QuantE2M1.pick_tie_even

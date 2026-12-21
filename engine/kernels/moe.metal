@@ -36,6 +36,7 @@ inline float e4m3(float x) {  // nearest-even, saturating at 448
     return copysign(min(rint(a / step) * step, 448.0f), x);
 }
 // Round v to the nearest scaled E2M1 value. Even codes win midpoint ties.
+// Proved in lean/spec/IxSpec/QuantE2M1.lean (pick). Change both together.
 // E4M3 scales times these dyadic midpoints are exactly representable in f32.
 inline float scaled_e2m1(float v, float s) {
     float a = abs(v);

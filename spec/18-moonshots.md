@@ -86,6 +86,6 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 | + certified 5-bit head (ix-metal) | 56.7 |
 | + quantiser (ix-astra) | 61.4-62.4 (runs had CPU noise; ix-astra's clean pair 62.4-62.6) |
 
-Greedy, 26-token prompt, 127 tokens. Prompt reading is still one token at a time and far slower than llama.cpp's 145 tok/s.
+Greedy, 26-token prompt, 127 tokens. Prompts are read 128 tokens at a time: 1,208 tokens at 258 to 295 tok/s [M], against 360 for llama.cpp [M].
 Router, head and quantiser kept all 128 tokens. The controller and block mixing change altered sum order: loss 2.088 against 2.130 for ref/, tokens differ.
 Drafting on Base: see probes/speculation/README.md. The published drafter gives 3.45 tokens per step on code and 1.54 on prose.

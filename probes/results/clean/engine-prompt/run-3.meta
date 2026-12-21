@@ -1,6 +1,6 @@
 probe=engine-prompt run=3 clean=0 reasons= other_cpu=98.1%
 cmd=/Users/umang/hub/umgbhalla/inkling-ix/engine/build/ix generate /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/long.ids 1
-wall_s=6.236
-pre_load=2.37 pre_gpu=0 post_load=2.53 post_gpu=0 max_other_cpu=98.1
+wall_s=4.821
+pre_load=1.88 pre_gpu=0 post_load=2.13 post_gpu=0 max_other_cpu=98.1
 on_ac=1 macos=25F84 model=Mac16,6
-disk_free_kb_before=260906512 after=260906576
+disk_free_kb_before=260522540 after=260522288

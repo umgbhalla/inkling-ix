@@ -24,7 +24,7 @@ func buffer(_ bytes: Int) -> MTLBuffer {
 func run(_ pos: Int, global: Bool = false) -> Data {
     let first = global ? 0 : pos - 1023
     let cap = pos + 1
-    func slot(_ t: Int) -> Int { global ? t : t % 1056 }
+    func slot(_ t: Int) -> Int { global ? t : t % 1152 }
 
     // Run query head zero. Pad the backing store so a missed wrap hits a sentinel.
     var buffers = (0..<20).map { _ in buffer(4 * 2304 * 4) }
@@ -67,7 +67,7 @@ func run(_ pos: Int, global: Bool = false) -> Data {
 }
 
 let linear = run(1023)
-for pos in [1024, 1025, 1055, 1056, 1057, 1735, 2047, 2048, 2049, 2111, 2112, 4096] {
+for pos in [1024, 1025, 1151, 1152, 1153, 1735, 2047, 2048, 2049, 2303, 2304, 4096] {
     check(run(pos) == linear, "local attention changed at position \(pos)")
 }
 _ = run(2048, global: true)

@@ -41,16 +41,16 @@ taskpolicy -b nice -n 19 swiftc -O -j 2 tests/kv_ring.swift -o build/kv-ring
 ../probes/harness/ixprobe kv-ring --lease gpu --repeat 1 -- build/kv-ring build/ix.metallib
 ~~~
 
-Prompts run in chunks of up to 32 tokens. Every stage serves the whole chunk before the next stage starts, and each token has
+Prompts run in chunks of up to 128 tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
 its own copy of the scratch regions. Dense and expert matrices are read in tiles of 4 rows by 4 tokens (gemm, expert_*_tile),
 with the same partial sums and final order as the one-token kernels. So the chunk size must not change a single bit.
 Check that after touching any kernel:
 
 ~~~sh
-IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=32 build/ix state MODEL IDS b.bin && cmp a.bin b.bin
+IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=128 build/ix state MODEL IDS b.bin && cmp a.bin b.bin
 ~~~
 
-Use a prompt longer than 1,056 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
+Use a prompt longer than 1,152 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
 (verify_eq_gen in lean/spec/IxSpec/NoLoss.lean). It is tested, not proved.
 
 Still open are sampling and one pinned sum order shared with the reference (cspec).

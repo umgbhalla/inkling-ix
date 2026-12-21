@@ -22,7 +22,7 @@ private enum VisitPlan {
 
 /// Byte offsets in each of the key and value buffers.
 struct KVLayout {
-    static let window = 1024, chunk = 32
+    static let window = 1024, chunk = 128
     /// Rows of a local visit. A chunk writes its rows before the oldest token of the chunk has read its window.
     static let ring = window + chunk  // RING in kernels/common.h
     static let rowBytes = 1024 * MemoryLayout<UInt16>.stride
@@ -56,6 +56,7 @@ struct Arena {
 
 final class Engine {
     typealias Ref = (MTLBuffer, Int)
+    private static let gemmRows = 4, gemmTokens = 4  // GEMM_ROWS, GEMM_TOKENS in kernels/dense.metal
     let device = MTLCreateSystemDefaultDevice()!
     let queue: MTLCommandQueue
     let w: Weights
@@ -74,7 +75,7 @@ final class Engine {
     private var active = 0..<1
     private let promptIds: MTLBuffer  // two chunks, used in turn, so two steps can be in flight
     private var promptHalf = 0
-    let chunk: Int  // most tokens per prompt step
+    let chunk: Int  // most tokens per prompt step; may be less than asked for
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
     /// Called after each visit in trace mode, once the GPU is done: visit, slot of the residual stream.
@@ -83,7 +84,6 @@ final class Engine {
     init(model: String, library: String, cap: Int, chunk: Int = 1) {
         precondition((1...KVLayout.chunk).contains(chunk))
         self.cap = cap
-        self.chunk = chunk
         queue = device.makeCommandQueue()!
         let weights = Weights(model, device)
         w = weights
@@ -96,10 +96,13 @@ final class Engine {
             ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
-            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", 256 * 6), ("grid", 3), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
+            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", KVLayout.chunk * 8 * 10), ("grid", 3), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
         for (name, n) in regions { arena.add(name, n) }
+        // Long contexts need more scratch per token. A smaller chunk gives the same bits.
+        let chunk = min(chunk, max(1, 512 << 20 / arena.size))
+        self.chunk = chunk
         let gpu = device
         func make(_ bytes: Int) -> MTLBuffer {
             let b = gpu.makeBuffer(length: bytes, options: .storageModeShared)!
@@ -253,7 +256,7 @@ final class Engine {
         }
         bind("gemm", [weight(matrix), x, y],
              SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
-        enc.dispatchThreadgroups(MTLSize(width: rows / 4, height: (active.count + 3) / 4, depth: 1),
+        enc.dispatchThreadgroups(MTLSize(width: rows / Self.gemmRows, height: (active.count + Self.gemmTokens - 1) / Self.gemmTokens, depth: 1),
                                  threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
     }
     private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
@@ -366,8 +369,8 @@ final class Engine {
         groups("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1, by: 32)
         then()
         if active.count > 1 {
-            threads("plan_experts", [at("ids"), at("tiles"), at("grid")],
-                    SIMD2<UInt32>(UInt32(active.count), UInt32(arena.size / 4)), 1, token: 0)
+            group("plan_experts", [at("ids"), at("tiles"), at("grid")],
+                  SIMD2<UInt32>(UInt32(active.count), UInt32(arena.size / 4)), 1, by: 128, token: 0)
             then()
         }
         expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)

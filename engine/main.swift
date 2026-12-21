@@ -41,8 +41,9 @@ guard extra <= contextLimit - prompt.count else { fail("sequence exceeds \(conte
 let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
 // Prompt tokens per GPU step. Any size gives the same bits; IX_CHUNK exists to check that.
 let limit = Int(ProcessInfo.processInfo.environment["IX_CHUNK"] ?? "") ?? KVLayout.chunk
-let chunk = ["trace", "features"].contains(mode) ? 1 : min(max(limit, 1), KVLayout.chunk, prompt.count)
-let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64), chunk: chunk)
+let wanted = ["trace", "features"].contains(mode) ? 1 : min(max(limit, 1), KVLayout.chunk, prompt.count)
+let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64), chunk: wanted)
+let chunk = engine.chunk
 
 func finish(_ cb: MTLCommandBuffer) {
     cb.waitUntilCompleted()

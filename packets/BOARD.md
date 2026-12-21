@@ -25,7 +25,7 @@
 | L-CODEGEN | T-LEAN | draft | L-CORE, C-OP | — |
 | L-E2E | T-LEAN | draft | all L-* | — |
 | P-HEAD-MASK | T-WEIGHTS | built | - | ix-perf |
-| P-BF16-HIST | T-WEIGHTS | ready | - | - |
+| P-BF16-HIST | T-WEIGHTS | claimed | - | ix-astra |
 | P-EXPERT-HIST | T-WEIGHTS | ready | - | - |
 | P-BF16-BLOCK | T-WEIGHTS | ready | - | - |
 | P-HEAD-SWEEP | T-WEIGHTS | ready | - | - |

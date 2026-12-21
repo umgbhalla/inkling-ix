@@ -71,3 +71,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   stage 1.103->1.060 ms (e2e neutral); wo_conv2 rejected neutral.
 - `ENGINE-BANKRES.md`: fused bank attn_res pair rejected (64.8-65.1 vs 65.5-65.8 tok/s;
   attn_res total 0.648->0.736ms, trace identical); wo_conv unroll6 neutral.
+- `ENGINE-E4M3-DECODE.md`: in-register E4M3 scale decode verified bit-exact for all 256 bytes
+  but slower (63.7-63.8 vs65.2-65.7 tok/s; expert_nvfp4 3.96->4.12ms, expert_mxfp8
+  0.585->0.855ms); table L1 hits win. Reverted.

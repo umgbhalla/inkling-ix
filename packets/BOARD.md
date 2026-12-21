@@ -35,4 +35,4 @@
 | P-REF-NVFP4 | T-REF | built | - | ix-astra |
 | P-REF-BF16 | T-REF | ready | - | - |
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
-| P-NVFP4-GEMV | T-WEIGHTS | claimed | - | ix-astra |
+| P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |

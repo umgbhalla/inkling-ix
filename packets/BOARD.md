@@ -31,3 +31,4 @@
 | P-HEAD-SWEEP | T-WEIGHTS | ready | - | - |
 | P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |
 | P-BLOCK-GEMV | T-WEIGHTS | ready | - | - |
+| P-FIXED-GEMV | T-WEIGHTS | ready | - | - |

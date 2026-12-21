@@ -9,8 +9,10 @@ This is the integration surface for the reference/production head path. It provi
 The GPU runtime falls back to the full bf16 head whenever bounds are non-finite or candidate
 count exceeds the cap; the Python wrapper exposes fallback flags for auditing.
 """
+import hashlib
 import json
 import pathlib
+import struct
 import subprocess
 
 import numpy as np
@@ -20,6 +22,24 @@ from .formats import F32, Weights
 VOCAB = 200058
 DEFAULT_BITS = 5
 DEFAULT_BLOCK = 32
+
+
+def unembed_fingerprint(raw, rows):
+    """SHA256 of header + fixed 9 x 4 KiB sample of the full unembed tensor bytes.
+
+    Shared with engine/Engine.swift; detects a table built for a different model/tensor.
+    """
+    rows_total, D = raw.shape
+    total = rows_total * D * 2
+    flat = raw.reshape(-1)
+    h = hashlib.sha256()
+    h.update(struct.pack("<III", rows_total, D, rows))
+    h.update(b"BF16")
+    for i in range(8):
+        start = i * (total // 8) // 2
+        h.update(flat[start:start + 2048].tobytes())
+    h.update(flat[-2048:].tobytes())
+    return h.hexdigest()
 
 
 def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, block=DEFAULT_BLOCK):
@@ -73,6 +93,8 @@ def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, 
         scales_mm[start:end] = s16.reshape(r, nb).view(np.uint16)
     meta = {
         "D": int(D), "rows": int(rows), "nb": int(nb), "bits": int(bits),
+        "unembed_fingerprint": unembed_fingerprint(raw, rows),
+        "fingerprint_algorithm": "sha256(rows_total,D,rows,'BF16'+8x4KiB at i*total/8 + last 4KiB)",
         "block": int(block), "scale_dtype": "float16",
         "row_stride_bytes": int(nb * 20 + nb * 2),
         "table_bytes": int(rows * (nb * 20 + nb * 2)),

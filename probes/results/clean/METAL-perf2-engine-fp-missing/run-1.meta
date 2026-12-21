@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-fp-missing run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn && mv engine/build/head_table engine/build/head_table.hidden; trap 'mv engine/build/head_table.hidden engine/build/head_table' EXIT; set +e; timeout 25 engine/build/ix generate /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids 128 > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/missing_ids.txt 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/missing.err; rc=$?; diff -q /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/fp_ids.txt /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/missing_ids.txt > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/missing.diff; drc=$?; echo MISSING_RC=$rc IDS_DIFF=$drc; cat /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/missing.err; exit 0
+wall_s=4.061
+pre_load=3.33 pre_gpu=0 post_load=3.31 post_gpu=0 max_other_cpu=175.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=263027504 after=263029164

@@ -10,6 +10,8 @@ Validated by `probes/metal-undoc/head_screen_engine_probe.swift` (single concurr
 
 ## Table files (built once, ~25 s CPU)
 Use `ref/ixref/head_screen.py`'s `build_table(model_safetensors, out_dir, rows=200058, bits=5)`:
+- `meta.json` also carries `unembed_fingerprint` (SHA256 of shape + fixed 9x4KiB unembed sample);
+  Engine refuses a mismatch and falls back to the full head if the table is missing.
 - `codes.bin` 275,116,128 B (200058 × 72 × 20 B)
 - `scales.bin` 28,808,352 B (fp16 bits)
 - `rowerr.bin` 800,232 B (float32 conservative row error, rounded up)

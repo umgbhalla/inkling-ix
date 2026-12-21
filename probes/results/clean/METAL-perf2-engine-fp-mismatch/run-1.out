@@ -1,0 +1,3 @@
+BAD_RC=1
+ERROR: head table fingerprint mismatch (wrong model?); rebuild with engine/build_head.py MODEL
+       0 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bad_ids.txt

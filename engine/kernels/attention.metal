@@ -111,3 +111,155 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
+
+// Fused attention-output projection (wo_ud gemv, rms-free) + static short conv, one barrier saved
+// per visit. Arithmetic is bit-identical to dense.metal gemv (round=true) followed by conv_static.
+struct WoConvArgs { uint cols, pos; };
+kernel void wo_conv(device const ushort2 *W [[buffer(0)]], device const float2 *x [[buffer(1)]],
+                    device float *hist [[buffer(2)]], device const ushort4 *w [[buffer(3)]],
+                    device float *y [[buffer(4)]], constant WoConvArgs &a [[buffer(5)]],
+                    uint c [[threadgroup_position_in_grid]], uint lane [[thread_position_in_threadgroup]]) {
+    uint nb = a.cols / 64;
+    device const ushort2 *wc = W + ulong(c) * nb * 32;
+    float2 acc = 0;
+    #pragma clang loop unroll_count(12)
+    for (uint b = 0; b < nb; b++)
+        acc += as_type<float2>(uint2(wc[b * 32 + lane]) << 16) * x[b * 32 + lane];
+    threadgroup float2 part[32];
+    part[lane] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float s = 0;
+        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
+        float now = bf(s);
+        hist[(a.pos & 3) * H + c] = now;
+        float4 t = widen(w[c]);
+        float dot = t.x * hist[((a.pos + 1) & 3) * H + c] + t.y * hist[((a.pos + 2) & 3) * H + c]
+                  + t.z * hist[((a.pos + 3) & 3) * H + c] + t.w * now;
+        y[c] = bf((dot + now) / sqrt(5.0f));
+    }
+}
+
+// Fused kv_store + query + attention: 24 query-head threadgroups x 256 threads.
+// Removes the kv_store/query->attention barrier and two kernel launches; arithmetic is
+// kept identical to the separate kernels (same simd reduction order, bf rounding, shared scores).
+struct AttentionAllArgs { uint pos, first, cap, dynamic; float tau; };
+kernel void attention_all(
+    device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
+    device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
+    device const ushort *kw [[buffer(4)]], device const ushort *vw [[buffer(5)]],
+    device const float *ktap [[buffer(6)]], device const float *vtap [[buffer(7)]],
+    device ushort *K [[buffer(8)]], device ushort *V [[buffer(9)]],
+    device const float *qraw [[buffer(10)]], device const float *rel [[buffer(11)]],
+    device const ushort *qscale [[buffer(12)]], device const ushort *rscale [[buffer(13)]],
+    device const ushort *proj [[buffer(14)]], device const float *sink [[buffer(15)]],
+    device const float4 *gate [[buffer(16)]], device float4 *out [[buffer(17)]],
+    device float *qout [[buffer(18)]],
+    constant AttentionAllArgs &a [[buffer(19)]],
+    uint head [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+    uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
+    uint kv = head / 3, kvbase = kv * 128;
+    threadgroup float partQ[4], partK[4], partV[4];
+    threadgroup float qcur[128], kcur[128], vcur[128];
+    threadgroup float biasS[1024], scores[1024];
+    threadgroup float tops[8], zs[8];
+    threadgroup float4 accs[8][32];
+    bool dyn = a.dynamic != 0;
+    uint c = kvbase + tid;          // kv channel (tid<128)
+    uint qc = head * 128 + tid;     // query channel (tid<128)
+    float yk = 0, yv = 0, qrawv = 0;
+    // ---- phase 1: partial sums for KV clip/norm and Q clip/norm; bias rows ----
+    if (tid < 128) {
+        float2 now = float2(kraw[c], vraw[c]), acc = 0;
+        if (head % 3 == 0) {
+            khist[(a.pos & 3) * H + c] = now.x;
+            vhist[(a.pos & 3) * H + c] = now.y;
+        }
+        for (uint i = 0; i < 4; i++) {
+            uint lag = dyn ? i : 3 - i;
+            float2 x = lag == 0 ? now : float2(khist[((a.pos - lag) & 3) * H + c],
+                                                vhist[((a.pos - lag) & 3) * H + c]);
+            float2 w = dyn
+                ? float2(widen(kw[lag * 1024 + c]) + ktap[kv * 4 + lag],
+                         widen(vw[lag * 1024 + c]) + vtap[kv * 4 + lag])
+                : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
+            acc += w * x;
+        }
+        float2 y = (acc + now) / (dyn ? 3.0f : sqrt(5.0f));
+        yk = bf(y.x); yv = bf(y.y);
+        float2 ss = simd_sum(float2(yk * yk, yv * yv));
+        if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
+        qrawv = qraw[qc] * widen(qscale[qc]);
+        float sq = simd_sum(qrawv * qrawv);
+        if (simd_is_first()) partQ[sg] = sq;
+    }
+    // rel vector (every thread computes the same 16 values, matching query threadgroup order)
+    float r[16];
+    float rs = 0;
+    for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs += r[d] * r[d]; }
+    float rgain = clip_gain(rs, REL_LIMIT);
+    for (uint d = 0; d < 16; d++) {
+        r[d] = bf(r[d] * rgain);
+        if (a.tau > 0) r[d] = bf(r[d] * a.tau);
+    }
+    for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 256) {
+        float b = 0;
+        for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
+        biasS[dist] = bf(b);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 128) {
+        float sK = partK[0] + partK[1] + partK[2] + partK[3];
+        float sV = partV[0] + partV[1] + partV[2] + partV[3];
+        float kbits_f = widen(bf_bits(yk * clip_gain(sK, QK_LIMIT)));
+        float vbits_f = widen(bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS))));
+        kcur[tid] = kbits_f;
+        vcur[tid] = vbits_f;
+        if (head % 3 == 0) {
+            K[a.pos * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
+            V[a.pos * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
+        }
+        float sQ = partQ[0] + partQ[1] + partQ[2] + partQ[3];
+        float qv = bf(qrawv * clip_gain(sQ, QK_LIMIT));
+        qcur[tid] = a.tau > 0 ? bf(qv * a.tau) : qv;
+        qout[qc] = qcur[tid];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float4 qv4 = float4(qcur[lane * 4], qcur[lane * 4 + 1], qcur[lane * 4 + 2], qcur[lane * 4 + 3]);
+    // ---- phase 2: scores (same two-pass softmax order as before, shared score buffer) ----
+    float top = -INFINITY;
+    for (uint j = a.first + sg; j <= a.pos; j += 8) {
+        float4 kf;
+        if (j == a.pos) kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
+        else kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
+        float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
+        uint dist = a.pos - j;
+        if (dist < 1024) s += biasS[dist];
+        if (lane == 0) scores[j - a.first] = s;
+        top = max(top, s);
+    }
+    if (lane == 0) tops[sg] = top;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint i = 0; i < 8; i++) top = max(top, tops[i]);
+    float z = 0;
+    float4 acc = float4(0.f);
+    for (uint j = a.first + sg; j <= a.pos; j += 8) {
+        float e = exp(scores[j - a.first] - top);
+        z += e;
+        float4 vf;
+        if (j == a.pos) vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
+        else vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
+        acc += e * vf;
+    }
+    if (lane == 0) zs[sg] = z;
+    accs[sg][lane] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg != 0) return;
+    z = 0;
+    acc = float4(0.f);
+    for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
+    float open = sigmoid(top + log(z) - sink[head]);
+    float4 g = gate[head * 32 + lane], o = acc / z * open;
+    out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
+                                   bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
+}

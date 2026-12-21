@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-sanity-bins run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; for tag in OLD40 OLD40 NEW3E NEW3E; do if [ $tag = OLD40 ]; then bin=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_40d/ix; else bin=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_3e6/ix; fi; echo RUN $tag; timeout 30 $bin generate $M $IDS 128 > /dev/null 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; done
+wall_s=9.776
+pre_load=2.03 pre_gpu=0 post_load=1.80 post_gpu=0 max_other_cpu=39.5
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260135684 after=260123008

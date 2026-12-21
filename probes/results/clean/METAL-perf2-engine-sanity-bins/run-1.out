@@ -1,0 +1,8 @@
+RUN OLD40
+prompt 26 tokens in 0.28 s | decode 127 tokens: 65.2 tok/s, 15.33 ms wall, 15.31 ms GPU per token
+RUN OLD40
+prompt 26 tokens in 0.30 s | decode 127 tokens: 65.2 tok/s, 15.35 ms wall, 15.34 ms GPU per token
+RUN NEW3E
+prompt 26 tokens in 0.31 s | decode 127 tokens: 64.2 tok/s, 15.58 ms wall, 15.56 ms GPU per token
+RUN NEW3E
+prompt 26 tokens in 0.31 s | decode 127 tokens: 54.9 tok/s, 18.21 ms wall, 18.20 ms GPU per token

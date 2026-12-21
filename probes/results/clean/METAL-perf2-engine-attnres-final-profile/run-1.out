@@ -1,0 +1,9 @@
+prompt 26 tokens in 0.29 s | decode 31 tokens: 64.9 tok/s, 15.40 ms wall, 15.33 ms GPU per token
+  0.675 ms  52 x    13.0 us  attn_res
+  0.631 ms  44 x    14.3 us  attn_res_norm
+ 16.175 ms in stages, 20.412 ms first start to last end
+====NEW
+prompt 26 tokens in 0.31 s | decode 31 tokens: 64.4 tok/s, 15.52 ms wall, 15.48 ms GPU per token
+  0.619 ms  44 x    14.1 us  attn_res_norm
+  0.582 ms  52 x    11.2 us  attn_res
+ 16.060 ms in stages, 20.357 ms first start to last end

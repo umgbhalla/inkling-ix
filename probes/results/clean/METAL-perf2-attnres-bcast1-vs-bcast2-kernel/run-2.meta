@@ -1,0 +1,6 @@
+probe=METAL-perf2-attnres-bcast1-vs-bcast2-kernel run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn10 && timeout 55 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_res_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bcast1/ix.metallib engine/build/ix.metallib
+wall_s=0.301
+pre_load=2.50 pre_gpu=0 post_load=2.50 post_gpu=0 max_other_cpu=5.2
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260269344 after=260269332

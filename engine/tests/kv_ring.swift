@@ -5,8 +5,7 @@ import Metal
 
 let device = MTLCreateSystemDefaultDevice()!
 let queue = device.makeCommandQueue()!
-let library = try device.makeLibrary(URL: URL(fileURLWithPath: CommandLine.arguments[1]))
-let pipe = try device.makeComputePipelineState(function: library.makeFunction(name: "attention_all")!)
+let ring = 1024 + KVLayout.chunk
 
 func check(_ passed: Bool, _ message: String) {
     if !passed {
@@ -21,13 +20,14 @@ func buffer(_ bytes: Int) -> MTLBuffer {
     return b
 }
 
-func run(_ pos: Int, global: Bool = false) -> Data {
+func run(_ pos: Int, global: Bool = false, using pipe: MTLComputePipelineState) -> Data {
     let first = global ? 0 : pos - 1023
     let cap = pos + 1
-    func slot(_ t: Int) -> Int { global ? t : t % 1152 }
+    func slot(_ t: Int) -> Int { global ? t : t % ring }
 
     // Run query head zero. Pad the backing store so a missed wrap hits a sentinel.
     var buffers = (0..<20).map { _ in buffer(4 * 2304 * 4) }
+    buffers[19] = buffer(cap * MemoryLayout<Float>.stride)
     for index in [8, 9] {
         let cache = buffer(cap * 2048)
         buffers[index] = cache
@@ -66,9 +66,21 @@ func run(_ pos: Int, global: Bool = false) -> Data {
     return scores + output
 }
 
-let linear = run(1023)
-for pos in [1024, 1025, 1151, 1152, 1153, 1735, 2047, 2048, 2049, 2303, 2304, 4096] {
-    check(run(pos) == linear, "local attention changed at position \(pos)")
+@main
+struct CheckKVRing {
+    static func main() throws {
+        let url = URL(fileURLWithPath: CommandLine.arguments[1])
+        let library = try device.makeLibrary(URL: url)
+        let pipe = try device.makeComputePipelineState(function: library.makeFunction(name: "attention_all")!)
+        let linear = run(1023, using: pipe)
+        let positions = [1024, 1025, 1055, 1056, 1057, 1151, 1152, 1153, 1735,
+                         2047, 2048, 2049, 2111, 2112, 2303, 2304, 4096]
+        let edges = [ring - 1, ring, ring + 1, 2 * ring - 1, 2 * ring, 2 * ring + 1]
+        for pos in Set(positions + edges).sorted() {
+            check(run(pos, using: pipe) == linear, "local attention changed at position \(pos)")
+        }
+        // The same absolute position must retain global history when a local visit would overwrite row zero.
+        for pos in Set([2048, 2 * ring]) { _ = run(pos, global: true, using: pipe) }
+        print("Local rotations matched with \(ring) rows [M]. Global history retained.")
+    }
 }
-_ = run(2048, global: true)
-print("Local scores and outputs matched in each rotation. Global history retained.")

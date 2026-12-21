@@ -4,22 +4,28 @@
 // (L23-L25) zeta -> 8 expert ids (best first, ties to the lower id) and their weights.
 kernel void route(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
                   device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
-                  uint tid [[thread_position_in_grid]]) {
-    float p[128];
-    bool used[128];
-    for (uint e = 0; e < 128; e++) { p[e] = sigmoid(zeta[e]); used[e] = false; }
-    float g[8], total = 0;
-    for (uint k = 0; k < 8; k++) {
-        uint best = 0;
-        float top = -INFINITY;
-        for (uint e = 0; e < 128; e++)
-            if (!used[e] && p[e] + bias[e] > top) { top = p[e] + bias[e]; best = e; }
-        used[best] = true;
-        ids[k] = best;
-        g[k] = p[best];
-        total += g[k];
+                  uint lane [[thread_index_in_simdgroup]]) {
+    // One SIMD group. Bias only affects selection, never the mixture weights.
+    float p[4], score[4];
+    for (uint j = 0; j < 4; j++) {
+        uint e = j * 32 + lane;
+        p[j] = sigmoid(zeta[e]);
+        score[j] = p[j] + bias[e];
     }
-    for (uint k = 0; k < 8; k++) gamma[k] = 8.0f * g[k] / total;
+    float g = 0, total = 0;
+    for (uint k = 0; k < 8; k++) {
+        float top = -INFINITY;
+        uint arg = 0;
+        for (uint j = 0; j < 4; j++)
+            if (score[j] > top) { top = score[j]; arg = j; }
+        float best = simd_max(top);
+        uint winner = simd_min(top == best ? arg * 32 + lane : 128u);
+        float value = simd_shuffle(p[arg], ushort(winner % 32));
+        if (lane == winner % 32) score[arg] = -INFINITY;
+        if (lane == k) { ids[k] = winner; g = value; }
+        total += value;  // keep the original best-first sum order
+    }
+    if (lane < 8) gamma[lane] = 8.0f * g / total;
 }
 
 inline float e4m3(float x) {  // nearest-even, saturating at 448

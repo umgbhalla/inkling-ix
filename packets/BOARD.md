@@ -24,4 +24,4 @@
 | L-CORE | T-LEAN | draft | — | — |
 | L-CODEGEN | T-LEAN | draft | L-CORE, C-OP | — |
 | L-E2E | T-LEAN | draft | all L-* | — |
-| E-EXPERTS | T-MODEL | claimed | - | ix-astra |
+| E-EXPERTS | T-MODEL | built | - | ix-astra |

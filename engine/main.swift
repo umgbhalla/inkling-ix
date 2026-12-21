@@ -6,20 +6,46 @@
 import Foundation
 import Metal
 
+func fail(_ message: String, status: Int32 = 2) -> Never {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+    exit(status)
+}
+
 let args = CommandLine.arguments
-guard args.count == 5 else { print("usage: ix generate|profile|trace|features MODEL IDS_FILE COUNT|OUT"); exit(2) }
-let prompt = try! String(contentsOfFile: args[3], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
-guard !prompt.isEmpty else { print("no token ids in \(args[3])"); exit(2) }
+let usage = "usage: ix generate|profile|trace|features MODEL IDS_FILE COUNT|OUT"
+guard args.count == 5 else { fail(usage) }
+let mode = args[1]
+let count: Int
+switch mode {
+case "trace", "features": count = 0
+case "generate", "profile":
+    guard let n = Int(args[4]), n > 0 else { fail("COUNT must be a positive integer") }
+    count = n
+default: fail(usage)
+}
+
+guard let input = try? String(contentsOfFile: args[3], encoding: .utf8) else {
+    fail("cannot read token ids from \(args[3])")
+}
+let prompt = input.split(whereSeparator: \.isWhitespace).map { word -> Int in
+    guard let id = Int(word), (0..<VOCAB).contains(id) else { fail("invalid token id: \(word)") }
+    return id
+}
+guard !prompt.isEmpty else { fail("no token ids in \(args[3])") }
+
+// The prompt produces the first token. Profile runs one additional step.
+let contextLimit = 524_288  // Base text_config.model_max_length [S]
+let extra = max(0, count - 1) + (mode == "profile" ? 1 : 0)
+guard extra <= contextLimit - prompt.count else { fail("sequence exceeds \(contextLimit) positions") }
 let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
-let count = ["trace", "features"].contains(args[1]) ? 0 : Int(args[4])!
-let engine = Engine(model: args[2], library: library, cap: max(prompt.count + count + 1, 64))
+let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64))
 
 func finish(_ cb: MTLCommandBuffer) {
     cb.waitUntilCompleted()
-    if let e = cb.error { print("GPU error: \(e)"); exit(1) }
+    if let e = cb.error { fail("GPU error: \(e)", status: 1) }
 }
 
-if args[1] == "trace" {
+if mode == "trace" {
     var out = Data()
     let sizes = [("q", 3072), ("attn", 3072), ("moe_x", H), ("gamma", 8), ("moe_out", H), ("F", H)]
     for (pos, id) in prompt.enumerated() {
@@ -40,7 +66,7 @@ if args[1] == "trace" {
         out.append(Data(bytes: engine.generated.contents() + pos * 4, count: 4))
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
-} else if args[1] == "features" {
+} else if mode == "features" {
     var out = Data()
     for (pos, id) in prompt.enumerated() {
         engine.setToken(id)
@@ -55,14 +81,14 @@ if args[1] == "trace" {
     try! out.write(to: URL(fileURLWithPath: args[4]))
 } else {
     // The prompt goes in one token at a time.
-    let t0 = Date()
+    let t0 = ProcessInfo.processInfo.systemUptime
     for (pos, id) in prompt.enumerated() {
         engine.setToken(id)
         let cb = engine.step(pos: pos, head: pos == prompt.count - 1)
         cb.commit()
         finish(cb)
     }
-    let t1 = Date()
+    let t1 = ProcessInfo.processInfo.systemUptime
     // Generation: the GPU feeds itself the next token, so one step is encoded while another runs.
     var running: [MTLCommandBuffer] = [], gpu = 0.0
     func retire() { let cb = running.removeFirst(); finish(cb); gpu += cb.gpuEndTime - cb.gpuStartTime }
@@ -73,9 +99,9 @@ if args[1] == "trace" {
         if running.count == 2 { retire() }
     }
     while !running.isEmpty { retire() }
-    let wall = Date().timeIntervalSince(t1), steps = Double(count - 1)
+    let wall = ProcessInfo.processInfo.systemUptime - t1
     let ids = engine.generated.contents().bindMemory(to: UInt32.self, capacity: engine.cap)
-    if args[1] == "profile" {
+    if mode == "profile" {
         engine.profile = Profile(engine.device)
         let cb = engine.step(pos: prompt.count + count - 1, head: true)
         cb.commit()
@@ -83,8 +109,11 @@ if args[1] == "trace" {
         engine.profile!.report()
     }
     print((0..<count).map { String(ids[prompt.count - 1 + $0]) }.joined(separator: " "))
-    FileHandle.standardError.write(String(
-        format: "prompt %d tokens in %.2f s | decode %d tokens: %.1f tok/s, %.2f ms wall, %.2f ms GPU per token\n",
-        prompt.count, t1.timeIntervalSince(t0), count - 1, steps / wall, wall / steps * 1e3, gpu / steps * 1e3
-    ).data(using: .utf8)!)
+    var timing = String(format: "prompt %d tokens in %.2f s | decode %d tokens", prompt.count, t1 - t0, count - 1)
+    if count > 1 && wall > 0 {
+        let steps = Double(count - 1)
+        timing += String(format: ": %.1f tok/s, %.2f ms wall, %.2f ms GPU per token",
+                         steps / wall, wall / steps * 1e3, gpu / steps * 1e3)
+    }
+    FileHandle.standardError.write(Data((timing + "\n").utf8))
 }

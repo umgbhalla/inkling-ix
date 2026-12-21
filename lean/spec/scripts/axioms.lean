@@ -5,3 +5,4 @@ import IxSpec
 #print axioms IxSpec.Ring.window_safe
 #print axioms IxSpec.Softmax.sink_denominator
 #print axioms IxSpec.Softmax.shift_invariant
+#print axioms IxSpec.Speculation.rejection_exact

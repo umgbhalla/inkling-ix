@@ -2,7 +2,7 @@
 
 spec/04 lists theorems. This file states the ONE end-to-end theorem they must add up to, the proof chain,
 and exactly what stays trusted. Status (2026-12-22): **first proofs machine-checked** in lean/spec (Lean v4.37.0, Mathlib b19a33db), only the standard axioms propext / Classical.choice / Quot.sound, no sorry:
-S1 slot_lt / slot_injective / slot_surjective (bijection onto Fin(12+12T)), S2 window_safe + ring_tight, A4 sink_denominator, A3 shift_invariant.
+S1 slot_lt / slot_injective / slot_surjective (bijection onto Fin(12+12T)), S2 window_safe + ring_tight, A4 sink_denominator, A3 shift_invariant, L2 rejection_exact (finite rejection sampling with residual resampling reproduces the target distribution exactly).
 Check: `cd lean/spec && lake build && lake env lean scripts/axioms.lean`.
 
 ## 1. The end-to-end theorem
@@ -59,7 +59,7 @@ THEOREM CSPEC-MEANS (L0)
 | Codegen | Lean | DSL → MSL emitter preserves semantics (or per-kernel translation validation) | **not specified before this file** |
 | Schedules | Lean | R1, R2: same reduction tree ⇒ same bits for any schedule and batch | spec only |
 | Host | Anneal / Verus / Kani | slot map, ring index, allocator, safetensors parser, dependency DAG | spec only |
-| Sampling | Lean | L2 speculative decoding exact distribution; sampler uses cspec RNG stream | spec only |
+| Sampling | Lean | L2 speculative decoding exact distribution (`Speculation.rejection_exact`, finite residual resampling); sampler uses cspec RNG stream | `rejection_exact` proved over ℝ |
 | Hooks | Lean | H1–H5 hook laws | spec only |
 | Compiler, GPU, SME, OS | — | **assumptions**, each backed by a probe that runs on every OS / Xcode update | probes exist for GPU/SME floats [M] |
 
@@ -78,5 +78,52 @@ THEOREM CSPEC-MEANS (L0)
 5. R2 schedule invariance for a reduction tree datatype.
 6. DSL core semantics + the first kernel (rel-bias band, K-RELBIAS) end to end.
 
-## 6. Needs approval
+## 6. Recipe: turning a speedup idea into a proved claim
+
+This is the operational version of the ladder. A speedup is only EXACT if it passes every gate
+below; otherwise it is FAST/L4 and sold with measured accuracy cost.
+
+1. **Classify before proving.** Write the transformation as one of: index/layout remap, same-order
+   kernel fusion/regrouping, schedule/batch change with the same reduction tree (R2), protocol/state
+   change (spec decode, cache rollback, hooks), or arithmetic change. Arithmetic changes (quantise,
+   reassociate, lower precision) are L4 unless they are covered by a small-op L3 bound; do not try
+   to prove them lossless.
+2. **State the contract as a Lean theorem over the weakest structure that is true.**
+   - Index/layout: functions over `Nat`/`Fin`; prove injectivity/coverage/order, e.g. `Slots`, `Ring`.
+   - Fused/regrouped kernels: quantify over an abstract scalar operation (`add`, `mul`, `round`)
+     with **no ring or associativity laws**. Then only "same operations, same order" is provable;
+     this is exactly bit-exact under real BF16/FP32 rounding, NaNs and signed zeros. If a transform
+     changes association or rounds at a new point, it fails this contract and is not L1.
+   - Protocol/state: finite probability mass or state-machine invariants; e.g. L2 rejection
+     sampling (`Speculation.rejection_exact`), rollback, checkpoint reuse.
+   - Schedules: define the reduction tree and prove invariance under the declared schedule changes
+     (locks/races/coverage are separate obligations); R2 then makes batch/plan switches bit-neutral.
+3. **Bridge the theorem to shipped code.** A theorem about equations or a model proves nothing about
+   a binary until one of these exists:
+   - emit the kernel from a Lean DSL whose semantics are the theorem's model (verified emitter), or
+   - translation-validate each emitted kernel against its Lean op spec, recording the emitted source
+     hash; and
+   - prove host control (slots, ring, DAG, allocator) with Anneal/Verus/Kani or equivalent.
+   Where the bridge is absent, the theorem is a design proof and bit tests/differential dumps are the
+   only evidence: state that honestly.
+4. **Discharge the trusted boundary with probes.** Compiler, GPU float rules, SME rounding and OS
+   ordering are named assumptions (`A-MSL`, `A-GPU`, `A-SME`, `A-OS`), each with a probe id and
+   provenance. An OS/Xcode/driver change invalidates the corresponding evidence; re-run probes and
+   bit tests before EXACT is re-enabled.
+5. **Enforce the gates.** `lake build` with no `sorry`, no new `axiom` outside `lean/Assumptions.lean`,
+   `scripts/axioms.lean` prints only the standard three; every EXACT transform carries the theorem
+   name, emitted hash, bit-test result and machine fingerprint. Anything failing a gate is FAST and
+   carries measured KL/top-1/perplexity in the run manifest.
+6. **Measure the win.** Proofs show safety, not speed. Pair an interleaved benchmark against the
+   unoptimised plan and label the number [M]; the proof is what lets the speed be reported as
+   accuracy-free.
+
+Realistic scope: index/layout, same-order fusion and schedule invariance are straightforward and
+worth doing first. Protocol theorems (speculative decoding distribution, rollback) are the highest
+leverage per line. Proving a whole binary is not realistic; proving the kernel algebra plus named
+assumptions and bit tests is, and is what "proved speedup" should mean in this repo. Sparse attention
+that drops nonzero keys and lower-precision or reassociated arithmetic are not provable-speedups at
+all; treat them as L4 and measure.
+
+## 7. Needs approval
 Installing elan + Lean v4.37.0 + Mathlib cache (≈ 5–8 GB in ~/.elan and lean/.lake). Anneal needs an x86_64 Linux VM (decision D7).

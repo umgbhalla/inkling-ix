@@ -1,6 +1,7 @@
 
 import struct, json, sys
 import numpy as np
+from weight_stats import bf16_histograms
 F="/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors"
 f=open(F,"rb"); n=struct.unpack("<Q",f.read(8))[0]; h=json.loads(f.read(n)); base=8+n
 def H(c): 
@@ -16,9 +17,10 @@ for k,v in h.items():
     a,b=v["data_offsets"]
     if b-a<1_000_000: continue
     m=re.search(r"layers\.(\d+)",k); w=mult(int(m.group(1))) if m else 1
-    x=rd(k,np.uint16); 
-    e=(x>>7)&0xff; 
-    bits_exp=H(np.bincount(e,minlength=256)); bits_joint=H(np.bincount(x,minlength=65536))
+    x = rd(k, np.uint16)
+    exponents, joint = bf16_histograms(x)
+    bits_exp = H(exponents)
+    bits_joint = H(joint)
     # simple GPU-friendly block code: 64 weights, 8-bit max exponent + 3-bit width, w bits per exponent offset, 8 bits sign+mantissa
     t=x[:x.size//64*64].reshape(-1,64); eb=((t>>7)&0xff).astype(np.int32); r=eb.max(1)-eb.min(1); wd=np.ceil(np.log2(r+1)); bl=(8+4+64*(wd+8)).mean()/64
     raw=(b-a)*w

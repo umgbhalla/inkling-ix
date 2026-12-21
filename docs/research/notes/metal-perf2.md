@@ -84,3 +84,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   score variants were trace-identical but not reproducible gains (hybrid kernel 43.12->44.25us);
   reverted; merged-tree decode A/B from merge-ab remains authoritative (external direct-ix GPU
   overlap noted for later runs).
+- `ENGINE-BATCH-PROMPT-VERIFY.md`: merged chunk-32 batched prompt (40d3d99) verified trace
+  byte-identical/128 IDs; prompt 26 tokens 0.61->0.28 s; decode 65.6 tok/s. Rejected neutral
+  head_screen5f unroll9 (1.005x), 4-row (0.990x), expert_mxfp8 unroll12; caught invalid attention
+  RING bitmask (RING=1056 not power of two) via hash check and reverted.

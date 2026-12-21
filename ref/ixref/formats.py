@@ -11,7 +11,13 @@ F32 = np.float32
 def bf(x):
     """Round f32 to bf16, nearest-even, kept in f32 storage."""
     u = np.ascontiguousarray(x, F32).view(np.uint32)
-    return ((u + 0x7FFF + ((u >> 16) & 1)) & 0xFFFF0000).astype(np.uint32).view(F32)
+    # At a tie the lowest retained bit breaks it toward even. Reuse this fresh array.
+    rounded = u >> 16
+    rounded &= 1
+    rounded += 0x7FFF
+    rounded += u
+    rounded &= 0xFFFF0000
+    return rounded.view(F32)
 
 
 def _round_to_step(a, step):

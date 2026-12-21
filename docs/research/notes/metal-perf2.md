@@ -53,3 +53,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-HEADSCREEN.md`: wired certified 5-bit head into `engine/Engine.swift` (+ `engine/build_head.py`);
   128/128 greedy IDs identical to `72e32f1`, decode 32.3 → 33.5–33.6 tok/s (30.88 → 29.78 ms GPU/token),
   check.py/loss.py clean.
+- `ENGINE-ATTENTION-BARRIER.md`: head table fingerprint (refuse mismatch, full-head fallback
+  when missing); attention_all (kv_store+query+attention) and wo_conv fusions are trace-identical,
+  ~+0.3% tok/s; barrier microbench (memoryBarrier ~3us, fences unordered within encoder) and
+  remaining fusion/overlap candidates listed.

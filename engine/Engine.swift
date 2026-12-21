@@ -1,6 +1,7 @@
 // One token through the 48 layer visits: prelude 0-5, core 6-17 three times, coda 18-23.
 import Foundation
 import Metal
+import CryptoKit
 
 let H = 2304, VOCAB = 200058
 let HEAD_CAP = 16384
@@ -34,6 +35,7 @@ final class Engine {
     let scratch, keys, values, history, tables, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
     let headLow, headHigh, headPartial, headIds, headCand, headLogits, headHnorm, headCtrl, headFargs: MTLBuffer
+    let headAvailable: Bool
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
@@ -44,7 +46,8 @@ final class Engine {
     init(model: String, library: String, cap: Int) {
         self.cap = cap
         queue = device.makeCommandQueue()!
-        w = Weights(model, device)
+        let weights = Weights(model, device)
+        w = weights
         let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: library))
         for name in lib.functionNames {
             pipes[name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!)
@@ -81,20 +84,63 @@ final class Engine {
             fp8[b] = b & 128 != 0 ? -mag : mag
         }
         // Certified 5-bit head table built by engine/build_head.py into build/head_table.
-        let tableDir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("head_table")
-        let metaData = try! Data(contentsOf: tableDir.appendingPathComponent("meta.json"))
-        let headMeta = try! JSONSerialization.jsonObject(with: metaData) as! [String: Any]
-        precondition((headMeta["rows"] as! Int) == VOCAB && (headMeta["D"] as! Int) == H && (headMeta["nb"] as! Int) == 72,
-                     "head table mismatch; run engine/build_head.py MODEL")
-        func table(_ name: String) -> MTLBuffer {
-            let d = try! Data(contentsOf: tableDir.appendingPathComponent(name))
-            let b = gpu.makeBuffer(length: d.count, options: .storageModeShared)!
-            d.withUnsafeBytes { memcpy(b.contents(), $0.baseAddress!, d.count) }
-            return b
+        // Missing table -> full-head fallback; present table must match this model's unembed fingerprint.
+        func u32le(_ x: Int) -> Data {
+            var v = UInt32(x).littleEndian
+            return Data(bytes: &v, count: 4)
         }
-        headCodes = table("codes.bin")
-        headScales = table("scales.bin")
-        headErr = table("rowerr.bin")
+        func unembedFingerprint() -> String {
+            let shape = weights.shape("unembed.weight") ?? [0, 0]
+            let rt = shape[0], d = shape[1], total = rt * d * 2
+            var h = SHA256()
+            h.update(data: u32le(rt)); h.update(data: u32le(d)); h.update(data: u32le(VOCAB))
+            h.update(data: Data("BF16".utf8))
+            let base = weights.buffer.contents().advanced(by: weights["unembed.weight"])
+            for i in 0..<8 {
+                let chunk = Data(bytes: base + i * (total / 8), count: 4096)
+                h.update(data: chunk)
+            }
+            h.update(data: Data(bytes: base + (total - 4096), count: 4096))
+            return h.finalize().map { String(format: "%02x", $0) }.joined()
+        }
+        let tableDir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("head_table")
+        let metaURL = tableDir.appendingPathComponent("meta.json")
+        let fm = FileManager.default
+        func refuse(_ msg: String) -> Never {
+            FileHandle.standardError.write(("ERROR: " + msg + "\n").data(using: .utf8)!)
+            exit(1)
+        }
+        if fm.fileExists(atPath: metaURL.path) {
+            let metaData = try! Data(contentsOf: metaURL)
+            guard let headMeta = try? JSONSerialization.jsonObject(with: metaData) as? [String: Any] else {
+                refuse("head table meta.json is malformed; rebuild with engine/build_head.py MODEL")
+            }
+            guard (headMeta["rows"] as? Int) == VOCAB && (headMeta["D"] as? Int) == H && (headMeta["nb"] as? Int) == 72 else {
+                refuse("head table shape mismatch; rebuild with engine/build_head.py MODEL")
+            }
+            let fp = unembedFingerprint()
+            guard (headMeta["unembed_fingerprint"] as? String) == fp else {
+                refuse("head table fingerprint mismatch (wrong model?); rebuild with engine/build_head.py MODEL")
+            }
+            func table(_ name: String) -> MTLBuffer {
+                let url = tableDir.appendingPathComponent(name)
+                guard fm.fileExists(atPath: url.path) else {
+                    refuse("head table missing \(name); rebuild with engine/build_head.py MODEL")
+                }
+                let d = try! Data(contentsOf: url)
+                let b = gpu.makeBuffer(length: d.count, options: .storageModeShared)!
+                d.withUnsafeBytes { _ = memcpy(b.contents(), $0.baseAddress!, d.count) }
+                return b
+            }
+            headCodes = table("codes.bin")
+            headScales = table("scales.bin")
+            headErr = table("rowerr.bin")
+            headAvailable = true
+        } else {
+            headCodes = make(1); headScales = make(1); headErr = make(1)
+            headAvailable = false
+            FileHandle.standardError.write("warning: head table missing; using full head\n".data(using: .utf8)!)
+        }
         headLow = make(VOCAB * 4)
         headHigh = make(VOCAB * 4)
         headPartial = make(128 * 4)
@@ -215,22 +261,19 @@ final class Engine {
         }
         then()
 
-        // attention (L7-L19)
+        // attention (L7-L19): fused kv_store + query + attention (one barrier saved per visit)
         let tap = isGlobal ? "static_w" : "weight", row = v * cap * 2048
-        groups("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
-                            weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row)],
-               SIMD2<UInt32>(p, isGlobal ? 1 : 0), 8, by: 128)
         let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
-        groups("query", [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
-                         weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], (tau, p), 24, by: 128)
-        then()
         let first = isGlobal ? 0 : max(0, pos - 1023)
-        groups("attention", [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"),
-                             at("attn")], (p, UInt32(first), UInt32(cap)), 24, by: 256)
+        groups("attention_all", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
+                                 weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
+                                 at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
+                                 weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
+                                 at("sink"), at("gate"), at("attn"), at("q")],
+               (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
         then()
-        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
-        then()
-        each("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(A)], p, H)
+        groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),
+                           slot(A)], SIMD2<UInt32>(3072, p), H, by: 32)
         then()
 
         // MoE input (L20-L22)
@@ -339,29 +382,39 @@ final class Engine {
             then()
             norm(at("u"), "norm.weight", at("y"))
             then()
-            groups("head_hnorm", [at("y"), (headHnorm, 0), (headCtrl, 0)], none, 1, by: 256)
-            then()
-            groups("head_screen5f", [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
-                                     (headHnorm, 0), (headLow, 0), (headHigh, 0)],
-                   HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
-            then()
-            groups("head_reduce_max", [(headLow, 0), (headPartial, 0), (headCtrl, 0), (headFargs, 0)],
-                   HeadReduceArgs(rows: UInt32(VOCAB)), 128, by: 256)
-            then()
-            groups("head_compact", [(headHigh, 0), (headPartial, 0), (headIds, 0), (headCtrl, 0),
-                                    (headLow, 0), (headFargs, 0)],
-                   HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256)
-            then()
-            indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), (headCtrl, 0),
-                                     (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), (headCtrl, 0), by: 32)
-            then()
-            indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0),
-                                            (headCtrl, 0)],
-                     HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
-            then()
-            groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), (headCtrl, 0),
-                                 (token, 0), (generated, pos * 4)],
-                   HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
+            if headAvailable {
+                groups("head_hnorm", [at("y"), (headHnorm, 0), (headCtrl, 0)], none, 1, by: 256)
+                then()
+                groups("head_screen5f", [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
+                                         (headHnorm, 0), (headLow, 0), (headHigh, 0)],
+                       HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
+                then()
+                groups("head_reduce_max", [(headLow, 0), (headPartial, 0), (headCtrl, 0), (headFargs, 0)],
+                       HeadReduceArgs(rows: UInt32(VOCAB)), 128, by: 256)
+                then()
+                groups("head_compact", [(headHigh, 0), (headPartial, 0), (headIds, 0), (headCtrl, 0),
+                                        (headLow, 0), (headFargs, 0)],
+                       HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256)
+                then()
+                indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), (headCtrl, 0),
+                                         (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), (headCtrl, 0), by: 32)
+                then()
+                indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0),
+                                                (headCtrl, 0)],
+                         HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
+                then()
+                groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), (headCtrl, 0),
+                                     (token, 0), (generated, pos * 4)],
+                       HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
+            } else {
+                gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
+                then()
+                let parts = (VOCAB + 1023) / 1024
+                groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), parts, by: 32)
+                then()
+                each("argmax_final", [at("best"), (token, 0), (generated, 0)],
+                     SIMD2<UInt32>(UInt32(parts), p32(pos)), 1)
+            }
         }
         enc.endEncoding()
         return cb

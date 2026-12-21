@@ -5,6 +5,7 @@ import Metal
 struct Weights {
     let buffer: MTLBuffer
     private var offsets: [String: Int] = [:]
+    private var shapes: [String: [Int]] = [:]
 
     init(_ path: String, _ device: MTLDevice) {
         let fd = open(path, O_RDONLY)
@@ -23,6 +24,7 @@ struct Weights {
         for (name, value) in header {
             guard let t = value as? [String: Any], let o = t["data_offsets"] as? [Int] else { continue }
             offsets[name] = 8 + n + o[0]
+            if let shape = t["shape"] as? [Int] { shapes[name] = shape }
         }
     }
 
@@ -31,4 +33,6 @@ struct Weights {
         guard let o = offsets["model.llm." + name] else { fatalError("no tensor \(name)") }
         return o
     }
+
+    func shape(_ name: String) -> [Int]? { shapes["model.llm." + name] }
 }

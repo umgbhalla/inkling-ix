@@ -1,0 +1,6 @@
+probe=METAL-perf2-engine-fp-mismatch run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn && cp engine/build/head_table/meta.json /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/meta.bak; python3 -c "import pathlib; p=pathlib.Path('engine/build/head_table/meta.json'); s=p.read_text(); p.write_text(s.replace('84110ecc','deadbeef'))"; set +e; timeout 10 engine/build/ix generate /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids 16 > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bad_ids.txt 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bad.err; rc=$?; cp /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/meta.bak engine/build/head_table/meta.json; echo BAD_RC=$rc; cat /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bad.err; wc -c /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bad_ids.txt; exit 0
+wall_s=0.529
+pre_load=3.65 pre_gpu=0 post_load=3.65 post_gpu=0 max_other_cpu=143.7
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=262803348 after=262803292

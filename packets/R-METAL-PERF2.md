@@ -55,4 +55,8 @@ no kernel panic/GPU reset; lease free.
 - Memory deep dive (`METAL-PERF2-MEMORY.md`): bytesNoCopy full-range wiring + cold mmap ~2 GB/s [S];
   residency idle-unwire ~1–2 s + heartbeat/sharding; cross-VA coherence trap; no buffer cache hints;
   preallocate/in-place KV; power/clock 1.45–3.8× Low vs High Power; ranked probe recipes.
-- Queued from ix-lean: bf16 block-code unpack+gemv vs raw bf16 gemv; 6-bit head screen (design agent).
+- Ix-lean kernel designs (`PERF2-IXLEAN-KERNELS.md`): confirmed blockpack descriptor layout matches
+  BlockCode.lean; realistic codec ~2.58–2.59 GB/token (saves ~0.91 GB vs raw); GPU GEMV probe plan
+  bitwise identical accumulation order. Head screen: fp16-scale 6-bit copy 0.3745 GB; real ||y||≈250–270
+  → 6-bit candidates likely 10³–10⁴; ix-lean's real activations favor **5 bits** (median 2 rows, max
+  1047 on 26 positions) as first GPU target; fallback/latency kill criteria specified.

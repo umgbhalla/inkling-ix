@@ -164,6 +164,23 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   lever (llama.cpp #29869: 8 streams 36.8→95.3 tok/s, 2.59×; single stream neutral); MPP prefill wins mostly
   layout/direct loads/stores; register pressure/barriers dominate fusion; never fuse attention (3.6–9× loss).
 
+## Ix-lean requested kernel designs (full detail: `PERF2-IXLEAN-KERNELS.md`) [S/E]
+- Block-code layout coordination (trochia/.comms): fixed per-block u32 descriptor (top bits[7:0],
+  width bits[11:8], group-relative payload byte offset/8 bits[31:12]), groups of 65536 blocks,
+  64 sign+mantissa bytes then 8*w bytes consecutive w-bit delta fields LSB-first, group base u64 table.
+  Matches `lean/spec/IxSpec/BlockCode.lean`; design report also notes a 2-byte-header/bitplane alternative,
+  but implementation uses the confirmed descriptor layout. Header-derived scope: 145 tensors,
+  3.5027 GB/token raw, 27,364,608 blocks; realistic codec ~2.58–2.59 GB/token vs 2.563 ideal.
+- 6-bit head-screen design: Cauchy–Schwarz bound plus screen/production FP error; 0.3745 GB with fp16
+  scale (8-bit scale 0.360 GB, f32 scale 0.403 GB). Critical correction: real hidden states have
+  ‖y‖₂≈250–270 (model norm RMS 5.57 [M]), so 6-bit bound ~5.9 logits is comparable to logit std and
+  candidate counts are likely 10³–10⁴, not 1. ix-lean real-activation data now says **5 bits** leaves
+  median 2 rows (max 1047) on 26 real positions → runtime head probe should target 5 bits (+fallback).
+  Break-even ~118–122k candidate rows; kill if real median candidates >~50k or speedup <1.15×.
+- GPU probe plan: interleaved K_raw vs K_code with identical f32 accumulation order, bitwise output
+  gate, >64 MB buffers to escape SLC; head screen = screen → global lo reducer → candidate gather/full
+  row dot same order → cap/softcap with NaN/Inf and inclusive-tie fallback.
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

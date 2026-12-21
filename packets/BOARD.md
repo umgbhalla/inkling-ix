@@ -37,4 +37,4 @@
 | P-PROBE-OVERLAP | T-HW | built | - | ix-astra |
 | R-BF16-WIDEN | T-REF | built | - | ix-astra |
 | P-REF-NVFP4 | T-REF | built | - | ix-astra |
-| P-LEASE-SET | T-HW | claimed | - | ix-astra |
+| P-LEASE-SET | T-HW | built | - | ix-astra |

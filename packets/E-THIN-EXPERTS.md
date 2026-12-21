@@ -2,8 +2,8 @@
 id:         E-THIN-EXPERTS
 track:      T-MODEL
 module:     engine/kernels/moe.metal
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Reduce repeated reads and operations for sparsely used expert tiles
 ladder:     L4 [S] measured performance with bitwise equality against current Metal kernels.

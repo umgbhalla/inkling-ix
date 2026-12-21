@@ -155,3 +155,105 @@ kernel void head_screen8(device const uchar* codes8 [[buffer(0)]],
     high[row] = s + e;
   }
 }
+
+// Fast packed 5-bit screen: 4 lanes per 32-weight block; each lane decodes 8 consecutive
+// 5-bit codes from 5 bytes (40 bits), so 32 lanes cover 8 blocks per step (nb % 8 == 0 for 2304).
+kernel void head_screen5f(device const uchar* codes [[buffer(0)]],
+                          device const ushort* scales [[buffer(1)]],
+                          device const float* rowerr [[buffer(2)]],
+                          device const float* h [[buffer(3)]],
+                          device float* low [[buffer(4)]],
+                          device float* high [[buffer(5)]],
+                          constant uint& rows [[buffer(6)]],
+                          constant uint& nb [[buffer(7)]],
+                          constant float& hnorm [[buffer(8)]],
+                          uint row [[threadgroup_position_in_grid]],
+                          uint lane [[thread_position_in_threadgroup]]) {
+  if (row >= rows) return;
+  device const uchar* cp = codes + (ulong)row * nb * 20;
+  device const ushort* sp = scales + (ulong)row * nb;
+  uint g = lane >> 2;          // block group 0..7
+  uint c = lane & 3;           // chunk 0..3 (8 weights each)
+  float acc = 0.0f;
+  for (uint bg = 0; bg < nb; bg += 8) {
+    uint b = bg + g;
+    if (b < nb) {
+      device const uchar* p = cp + (ulong)b * 20 + c * 5;
+      uint64_t raw = uint64_t(p[0]) | (uint64_t(p[1]) << 8) | (uint64_t(p[2]) << 16) |
+                     (uint64_t(p[3]) << 24) | (uint64_t(p[4]) << 32);
+      float sc = float(as_type<half>(sp[b]));
+      uint hbase = b * 32 + c * 8;
+      #pragma unroll
+      for (uint j = 0; j < 8; ++j) {
+        uint c5 = uint(raw >> (j * 5)) & 31u;
+        int code = (c5 & 16u) ? int(c5) - 32 : int(c5);
+        acc += h[hbase + j] * (float(code) * sc);
+      }
+    }
+  }
+  threadgroup float sm[32];
+  sm[lane] = acc;
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  if (lane == 0) {
+    float s = 0.0f;
+    for (uint i = 0; i < 32; ++i) s += sm[i];
+    float e = rowerr[row] * hnorm;
+    low[row] = s - e;
+    high[row] = s + e;
+  }
+}
+
+// Parallel two-stage reduce/compact: 128 threadgroups x 256 threads.
+kernel void head_max_partial(device const float* low [[buffer(0)]],
+                             device float* partial [[buffer(1)]],
+                             device uint* count [[buffer(2)]],
+                             constant uint& rows [[buffer(3)]],
+                             uint gid [[threadgroup_position_in_grid]],
+                             uint tid [[thread_position_in_threadgroup]],
+                             uint nt [[threads_per_threadgroup]],
+                             uint ng [[threadgroups_per_grid]]) {
+  threadgroup float sm[256];
+  float m = -INFINITY;
+  uint stride = ng * nt;
+  for (uint i = gid * nt + tid; i < rows; i += stride) m = max(m, low[i]);
+  sm[tid] = m;
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  if (tid == 0) {
+    float x = -INFINITY;
+    for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
+    partial[gid] = x;
+    if (gid == 0) count[0] = 0;
+  }
+}
+
+kernel void head_compact(device const float* high [[buffer(0)]],
+                         device const float* partial [[buffer(1)]],
+                         device uint* ids [[buffer(2)]],
+                         device uint* count [[buffer(3)]],
+                         device float* lo_out [[buffer(4)]],
+                         constant uint& rows [[buffer(5)]],
+                         constant uint& cap [[buffer(6)]],
+                         constant uint& ng [[buffer(7)]],
+                         uint gid [[threadgroup_position_in_grid]],
+                         uint tid [[thread_position_in_threadgroup]],
+                         uint nt [[threads_per_threadgroup]]) {
+  threadgroup float sm[256];
+  float m = -INFINITY;
+  for (uint i = tid; i < ng; i += nt) m = max(m, partial[i]);
+  sm[tid] = m;
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  if (tid == 0) {
+    float x = -INFINITY;
+    for (uint i = 0; i < nt; ++i) x = max(x, sm[i]);
+    lo_out[0] = x;
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  float lo = lo_out[0];
+  uint stride = ng * nt;
+  for (uint i = gid * nt + tid; i < rows; i += stride) {
+    if (high[i] >= lo) {
+      uint pos = atomic_fetch_add_explicit((device atomic_uint*)count, 1u, memory_order_relaxed);
+      if (pos < cap) ids[pos] = i;
+    }
+  }
+}

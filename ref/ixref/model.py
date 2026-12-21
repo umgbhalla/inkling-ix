@@ -6,6 +6,7 @@ from . import ops
 
 GLOBAL = {5, 11, 17, 23}
 VOCAB = 200058
+DRAFT_FEATURE_VISITS = {5, 23, 41}  # the residual before these visits feeds the drafters
 QK_LIMIT, REL_LIMIT = F32(22.627416997969522), F32(8)
 
 
@@ -89,6 +90,8 @@ class Model:
 
         def sweep(layers, blocks, partial, bank=None, tag=0):
             for l in layers:
+                if stats is not None and len(stats["ids"]) in DRAFT_FEATURE_VISITS:
+                    stats["features"].append(partial)
                 blocks, partial = self.visit(l, blocks, partial, bank, stats)
                 self.log(f"pass {tag} layer {l} rms {np.sqrt((partial**2).mean()):.3f}")
             return blocks, partial

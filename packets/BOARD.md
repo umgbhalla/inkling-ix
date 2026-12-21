@@ -39,3 +39,4 @@
 | P-REF-NVFP4 | T-REF | built | - | ix-astra |
 | E-LOSS | T-MODEL | built | - | ix-astra |
 | P-LEASE-SET | T-HW | built | - | ix-astra |
+| E-KV-BOUNDARIES | T-MODEL | built | - | ix-astra |

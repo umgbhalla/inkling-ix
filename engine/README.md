@@ -35,9 +35,12 @@ build/kv-layout
 
 Test local rotations and global history against the built Metal library
 from the same directory. This uses the GPU without loading the model.
+Rebuild the test and the Metal library after changing the prompt chunk
+limit. The tests expect the specified window plus one maximum chunk and
+exercise both sides of each wrap.
 
 ~~~sh
-taskpolicy -b nice -n 19 swiftc -O -j 2 tests/kv_ring.swift -o build/kv-ring
+taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift tests/kv_ring.swift -o build/kv-ring
 ../probes/harness/ixprobe kv-ring --lease gpu --repeat 1 -- build/kv-ring build/ix.metallib
 ~~~
 

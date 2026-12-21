@@ -38,5 +38,6 @@ Status: specification. No engine code yet.
 - spec/18-moonshots.md — certified head, zero-skip experts, bit-identical speculation, copy mode
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
-| [docs/research/notes/metal-undoc.md](docs/research/notes/metal-undoc.md) | Metal undocumented-feature notes and measured gains (evidence: probes/results/METAL-UNDOC.md) |
+| [docs/research/notes/metal-undoc.md](docs/research/notes/metal-undoc.md)
+| [docs/research/notes/metal-perf2.md](docs/research/notes/metal-perf2.md) | Metal PERF2: cooperative fusion, Metal 4 ring, exact tax, mmap, bf16/int4 runtime | | Metal undocumented-feature notes and measured gains (evidence: probes/results/METAL-UNDOC.md) |
 | [refsrc/](refsrc/) | Vendored SGLang Inkling2 reference sources (Apache-2.0) |

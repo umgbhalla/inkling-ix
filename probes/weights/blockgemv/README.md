@@ -1,7 +1,8 @@
 # Paired Metal decode probe
 
 Compare the [raw and original packed kernels](../../metal-undoc/blockcode_gemv.metal)
-with a new decoder for the [same storage layout](../blockpack/README.md).
+with a paired decoder for the [same storage layout](../blockpack/README.md),
+a paired raw baseline and the [fixed-width experiment](FIXED.md).
 Use previously measured shape costs in [the baseline](../../results/METAL-PERF2-BLOCKCODE.md)
 to identify the bottleneck. Each variable-width block used dependent loads
 for the group, descriptor and per-lane bytes.
@@ -41,7 +42,9 @@ The cancellation test compares the scalar CPU implementation to all GPU
 paths. Fail on command errors or any differing output bit.
 
 The first dispatch of each path is recorded separately. Following that,
-rotate the starting path over 9 [S] rounds. Each batch encodes the same
+rotate the starting path over 15 [S] rounds in full mode. The initial
+variable-width experiment below used 9 [S] rounds before the extra paths
+were added. Each batch encodes the same
 number of dispatches per path and checks the result before reuse. GPU times
 come from command-buffer timestamps. Wall times include commit through
 completion. Both are divided by dispatch count. The packed size includes the
@@ -69,7 +72,7 @@ A faster packed path can still lose to raw. The time ratio target is at most
 0.85 [S] on dense and large workloads. A weighted ratio of at least 1 [S]
 rules it out. All paths use safe Metal math with contraction off.
 
-## Exploratory result
+## Exploratory variable-width result
 
 Mac16,6 [M], build 25F84 [M], Apple Metal 32023.883 [M]. Both full runs
 recorded competing CPU activity, so these are provisional paired observations.

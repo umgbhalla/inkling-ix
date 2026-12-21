@@ -5,7 +5,7 @@ Input block: the newest token, then 7 mask tokens. All 7 drafts come from one ca
 """
 import numpy as np
 
-from .formats import F32, Weights, bf
+from .formats import F32, Weights, bf, widen_bf16
 from .ops import linear, rmsnorm
 
 BLOCK, MASK, TOP_K, LAYERS = 8, 200056, 16, 5
@@ -35,8 +35,8 @@ class DFlash2:
         self.weights = {k: self.w(k) for k in self.w.header if k != "__metadata__" and "codebook" not in k}
 
     def embed(self, tokens):
-        raw = self.target.raw("model.llm.embed.weight")[tokens].astype(np.uint32) << 16
-        return rmsnorm(raw.view(F32), self.target("model.llm.embed_norm.weight"))
+        raw = self.target.raw("model.llm.embed.weight")[tokens]
+        return rmsnorm(widen_bf16(raw), self.target("model.llm.embed_norm.weight"))
 
     def context(self, features):
         """features [T, 4*2304] -> per-layer (k, v) for every committed token."""
@@ -98,7 +98,9 @@ class DFlash2:
 
     def scores(self, hidden, ids, unary, slot, previous):
         """Selector scores of slot's 16 candidates, given the token before it."""
-        code = lambda name, t: (self.w.raw(f"candidate_selector.{name}")[t].astype(np.uint32) << 16).view(F32)
+        def code(name, t):
+            return widen_bf16(self.w.raw(f"candidate_selector.{name}")[t])
+
         h = hidden[slot] @ self.weights["candidate_selector.hidden_projection.weight"].T
         s = unary[slot] + code("successor_codebook", ids[slot]) @ (code("predecessor_codebook", previous) * h)
         return 30 * np.tanh(s / 30)

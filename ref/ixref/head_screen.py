@@ -17,7 +17,7 @@ import subprocess
 
 import numpy as np
 
-from .formats import F32, Weights
+from .formats import F32, Weights, widen_bf16
 
 VOCAB = 200058
 DEFAULT_BITS = 5
@@ -60,7 +60,7 @@ def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, 
     for start in range(0, rows, chunk):
         end = min(rows, start + chunk)
         r = end - start
-        X = (np.asarray(raw[start:end]).astype(np.uint32) << 16).view(np.float32)
+        X = widen_bf16(raw[start:end])
         blocks = X.reshape(r * nb, block)
         m = np.abs(blocks).max(axis=1, keepdims=True)
         s32 = (m / F32(L)).astype(np.float32)
@@ -163,7 +163,7 @@ def reference_head_tokens_multi(model_path, y, specs, rows=VOCAB, chunk=8192):
                         np.zeros(T, dtype=np.int64))
     for start in range(0, rows, chunk):
         end = min(rows, start + chunk)
-        W = (np.asarray(raw[start:end]).astype(np.uint32) << 16).view(np.float32)
+        W = widen_bf16(raw[start:end])
         logits = y @ W.T
         cap = F32(30.0) * np.tanh(logits / F32(30.0))
         ids = np.arange(start, end, dtype=np.uint32)

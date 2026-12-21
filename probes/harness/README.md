@@ -10,6 +10,15 @@ idle gate (load < 3, GPU util ≤ 5%) ─▶ lease (gpu|cpu|mem, one holder) ─
 
 Env knobs: IX_LOAD_MAX, IX_GPU_IDLE_MAX, IX_OTHER_CPU_MAX. Other agents: take the same lease before GPU benchmarks.
 
+Use `--lease gpu,mem` for GPU work that also loads the full checkpoint.
+Use `--lease cpu,gpu,mem` for a CPU measurement that needs the GPU idle.
+Each label still refers to its usual shared directory. The runner takes
+labels in a fixed order and accepts repeated labels once. If any label
+is busy it releases partial claims, watches the blocking directory and
+retries the whole set. The command starts only with every lease held.
+The report records the requested list in `leases=`. Test with
+`python3 probes/harness/test_lease_set.py`.
+
 Each process sample also checks for another executable named `ix`.
 The trace records its PID as `other_engine=PID`. Engines launched by this
 probe through a shell or another child stay in the measured process tree.

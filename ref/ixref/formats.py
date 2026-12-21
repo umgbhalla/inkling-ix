@@ -86,7 +86,8 @@ def _scale_blocks(w, scale, block):
 
 def decode_nvfp4(codes, scale, amax, denom):
     """(Q1) One expert matrix [rows, cols] from packed nibbles."""
-    w = NIBBLES[codes].view(F32).copy()
+    # Integer array indexing already allocates a private buffer for scaling.
+    w = NIBBLES[codes].view(F32)
     return _scale_blocks(w, E4M3[scale] * F32(amax / denom), 16)
 
 
@@ -117,5 +118,8 @@ class Weights:
         """Tensor as f32."""
         x = self.raw(name)
         if x.dtype == np.uint16:
-            return (x.astype(np.uint32) << 16).view(F32)
+            # The BF16 word is the high half of a float. Leave the low half zero.
+            halves = np.zeros((*x.shape, 2), np.uint16)
+            halves[..., 1 if np.little_endian else 0] = x
+            return halves.view(F32).reshape(x.shape)
         return x

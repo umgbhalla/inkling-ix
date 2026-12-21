@@ -1,7 +1,8 @@
 #!/bin/bash
 # ixprobe: run one measurement politely and verifiably.
 #   idle gate -> lease -> bounded run with load trace -> contamination check -> cleanup
-# Usage: ixprobe <probe-id> [--repeat N] [--timeout S] [--lease gpu|mem|cpu] [--max-wait S] -- <command...>
+# Usage: ixprobe <probe-id> [--repeat N] [--timeout S] [--lease LIST] [--max-wait S] -- <command...>
+# LIST contains cpu, gpu or mem labels separated by commas. Default is gpu.
 # The command gets IX_SCRATCH (private dir, always deleted) and IX_RUN (run index).
 # Results: probes/results/clean/<probe-id>/run-<k>.{out,trace,meta}; dirty runs are kept but marked.
 set -u
@@ -18,6 +19,15 @@ while [ "$1" != "--" ]; do
 done
 shift
 if [ "$#" -eq 0 ]; then echo "ixprobe: missing command after --" >&2; exit 2; fi
+# All probes take a set in the same order, even if labels are repeated.
+if ! [[ "$LEASE" =~ ^(cpu|gpu|mem)(,(cpu|gpu|mem))*$ ]]; then
+  echo "ixprobe: --lease expects comma-separated cpu, gpu or mem labels" >&2
+  exit 2
+fi
+RESOURCES=""
+for label in cpu gpu mem; do
+  case ",$LEASE," in *",$label,"*) RESOURCES="$RESOURCES $label";; esac
+done
 OUT="$ROOT/probes/results/clean/$ID"; mkdir -p "$OUT"
 # Git lists the primary worktree first. Keep its existing locks visible to
 # linked checkouts, including paths with whitespace. Reports stay in ROOT.
@@ -29,16 +39,29 @@ fi
 LEASEDIR="$primary/probes/.lease"; mkdir -p "$LEASEDIR" || exit 1
 SCRATCH=""; MONPID=""; HELD=""
 
+release_leases() {
+  local label d
+  for label in $HELD; do
+    d="$LEASEDIR/$label"
+    if [ "$(cat "$d/pid" 2>/dev/null)" = "$$" ]; then
+      rm "$d/pid" && rmdir "$d"
+    fi
+  done
+  HELD=""
+}
+
 cleanup() {
   [ -n "$MONPID" ] && kill "$MONPID" 2>/dev/null
   [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
-  [ -n "$HELD" ] && rm -rf "$HELD"
+  release_leases
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
 gpu_util() { ioreg -r -c IOAccelerator -d 1 | sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p' | head -1; }
-on_ac() { pmset -g batt | head -1 | grep -q "AC Power" && echo 1 || echo 0; }
+on_ac() { pmset -g batt | awk 'NR == 1 {print /AC Power/ ? 1 : 0}'; }
 
 idle_ok() {
   awk -v l="$(load1)" -v m="$LOAD_MAX" 'BEGIN{exit !(l<m)}' || return 1
@@ -47,24 +70,37 @@ idle_ok() {
 }
 
 take_lease() {
-  local d="$LEASEDIR/$LEASE"
-  if mkdir "$d" 2>/dev/null; then echo $$ > "$d/pid"; HELD="$d"; return 0; fi
-  local p; p=$(cat "$d/pid" 2>/dev/null)
-  if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$d"; take_lease; return $?; fi
-  return 1
+  local d="$LEASEDIR/$1" owner
+  if ! mkdir "$d" 2>/dev/null; then
+    owner=$(cat "$d/pid" 2>/dev/null)
+    [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null || return 1
+    # Only one waiter may reclaim a dead holder. Recheck before removing it.
+    mkdir "$d.reap" 2>/dev/null || return 1
+    if [ "$(cat "$d/pid" 2>/dev/null)" = "$owner" ]; then
+      rm "$d/pid" && rmdir "$d"
+    fi
+    rmdir "$d.reap"
+    mkdir "$d" 2>/dev/null || return 1
+  fi
+  echo $$ > "$d/pid" || { rmdir "$d"; return 1; }
+  HELD="$HELD $1"
 }
 
 wait_ready() {
-  local start=$SECONDS waited delay back=5 contended
+  local start=$SECONDS waited delay back=5 label blocked
   while :; do
-    contended=0
+    blocked=""
     if idle_ok; then
-      if take_lease; then
-        if idle_ok; then return 0; fi
-        rm -rf "$HELD"; HELD=""
-      else
-        contended=1
-      fi
+      for label in $RESOURCES; do
+        if ! take_lease "$label"; then blocked="$LEASEDIR/$label"; break; fi
+      done
+      if [ -z "$blocked" ] && idle_ok; then return 0; fi
+      # Never keep one resource while waiting for another.
+      release_leases
+    else
+      for label in $RESOURCES; do
+        if [ -d "$LEASEDIR/$label" ]; then blocked="$LEASEDIR/$label"; break; fi
+      done
     fi
     waited=$((SECONDS - start))
     if [ "$waited" -ge "$MAXWAIT" ]; then
@@ -74,9 +110,9 @@ wait_ready() {
     delay=$((MAXWAIT - waited))
     if [ "$delay" -gt "$back" ]; then delay=$back; fi
     # Wake only for this lease. A wake is a retry, never ownership.
-    if { [ "$contended" = 1 ] || [ -d "$LEASEDIR/$LEASE" ]; } &&
+    if [ -n "$blocked" ] &&
        [ -r "$ROOT/probes/harness/wait_lease.py" ] && command -v python3 >/dev/null &&
-       python3 "$ROOT/probes/harness/wait_lease.py" "$LEASEDIR/$LEASE" "$delay"; then
+       python3 "$ROOT/probes/harness/wait_lease.py" "$blocked" "$delay"; then
       back=5
     else
       sleep "$delay"
@@ -138,8 +174,8 @@ for k in $(seq 1 "$REPEAT"); do
   rm -rf "$SCRATCH"; SCRATCH=""
   free1=$(df_free)
   maxother=$(awk '{print $4+0}' "$OUT/run-$k.trace" | sort -rn | head -1)
-  overlap=$(awk -v lease="$LEASE" -v idle="$GPU_IDLE_MAX" '
-    $6 ~ /^other_engine=/ && (lease == "gpu" || $3 > idle) {print $6; exit}
+  overlap=$(awk -v lease=",$LEASE," -v idle="$GPU_IDLE_MAX" '
+    $6 ~ /^other_engine=/ && (lease ~ /,gpu,/ || $3 > idle) {print $6; exit}
   ' "$OUT/run-$k.trace")
   clean=1; why=""
   if [ -n "$overlap" ]; then
@@ -159,8 +195,9 @@ wall_s=$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')
 pre_load=$pre_load pre_gpu=$pre_gpu post_load=$post_load post_gpu=$post_gpu max_other_cpu=${maxother:-0}
 on_ac=$(on_ac) macos=$(sw_vers -buildVersion) model=$(sysctl -n hw.model)
 disk_free_kb_before=$free0 after=$free1
+leases=$LEASE
 EOF
-  rm -rf "$HELD"; HELD=""
+  release_leases
   echo "ixprobe $ID run $k: clean=$clean ${why}"
   sleep 3
 done

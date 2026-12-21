@@ -35,3 +35,7 @@
 | E-CLI | T-MODEL | built | - | ix-astra |
 | E-WEIGHTS-LIFE | T-MODEL | built | - | ix-astra |
 | P-PROBE-OVERLAP | T-HW | built | - | ix-astra |
+| R-BF16-WIDEN | T-REF | built | - | ix-astra |
+| P-REF-NVFP4 | T-REF | built | - | ix-astra |
+| E-LOSS | T-MODEL | built | - | ix-astra |
+| P-LEASE-SET | T-HW | built | - | ix-astra |

@@ -164,3 +164,120 @@ kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamm
     float g = h[2 * i], u = h[2 * i + 1];
     act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(u / 25) * gamma[i / 1152]);
 }
+
+// ---- Prompt chunks: tokens that chose the same expert share one read of its weights ----
+
+// Up to 4 users of one expert. An item is token * 8 + slot. Empty places repeat the last item.
+struct Tile { uint expert, count, item[4]; };
+
+// Sort all (token, slot) pairs of the chunk by expert and cut them into tiles.
+kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tiles [[buffer(1)]],
+                         device uint *grid [[buffer(2)]], constant uint2 &a [[buffer(3)]],  // tokens, stride
+                         uint tid [[thread_position_in_grid]]) {
+    uint at[129] = {0}, sorted[256], n = 0;
+    for (uint i = 0; i < a.x * 8; i++) at[ids[i / 8 * a.y + i % 8] + 1]++;
+    for (uint e = 0; e < 128; e++) at[e + 1] += at[e];
+    uint next[128];
+    for (uint e = 0; e < 128; e++) next[e] = at[e];
+    for (uint i = 0; i < a.x * 8; i++) sorted[next[ids[i / 8 * a.y + i % 8]]++] = i;
+    for (uint e = 0; e < 128; e++)
+        for (uint i = at[e]; i < at[e + 1]; i += 4) {
+            tiles[n].expert = e;
+            tiles[n].count = min(4u, at[e + 1] - i);
+            for (uint k = 0; k < 4; k++) tiles[n].item[k] = sorted[min(i + k, at[e + 1] - 1)];
+            n++;
+        }
+    grid[0] = H / 4;  // 4 rows per threadgroup
+    grid[1] = n;
+    grid[2] = 1;
+}
+
+struct TileArgs { uint cols, perSlot, stride; };
+inline uint item_input(uint item, constant TileArgs &a) {
+    return item / 8 * a.stride + (a.perSlot ? item % 8 * a.cols : 0);
+}
+inline uint item_output(uint item, constant TileArgs &a) { return item / 8 * a.stride + item % 8 * H; }
+
+// 4 rows by 4 items per SIMD group. Each lane owns two of the 64 partial sums of every output
+// (columns 2 * lane and 2 * lane + 1, mod 64). Final order as in expert_nvfp4, so the bits are the same.
+kernel void expert_nvfp4_tile(device const uchar *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                              device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
+                              device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
+                              device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
+                              device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
+                              uint lane [[thread_index_in_simdgroup]]) {
+    device const Tile &tile = tiles[group.y];
+    uint first = group.x * 4, nb = a.cols / 64;
+    ulong row = ulong(tile.expert) * H + first;
+    float outer = amax[tile.expert] / denom[0];
+    device const uchar *w = codes + row * nb * 32 + lane, *s = scales + row * nb * 4 + lane / 8;
+    device const float2 *in[4];
+    float2 acc[4][4];
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 4; k++) {
+        in[k] = (device const float2 *)(x + item_input(tile.item[k], a)) + lane;
+        #pragma clang loop unroll(full)
+        for (uint r = 0; r < 4; r++) acc[r][k] = 0;
+    }
+    for (uint b = 0; b < nb; b++) {
+        float2 u[4];
+        #pragma clang loop unroll(full)
+        for (uint k = 0; k < 4; k++) u[k] = in[k][b * 32];
+        #pragma clang loop unroll(full)
+        for (uint r = 0; r < 4; r++) {
+            uint c = w[(r * nb + b) * 32];
+            float2 v = e2m1_pair(c | c << 12) * (fp8[s[(r * nb + b) * 4]] * outer);
+            #pragma clang loop unroll(full)
+            for (uint k = 0; k < 4; k++) acc[r][k] += u[k] * v;
+        }
+    }
+    threadgroup float2 part[16][32];
+    #pragma clang loop unroll(full)
+    for (uint i = 0; i < 16; i++) part[i][lane] = acc[i / 4][i % 4];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < 16 && lane % 4 < tile.count) {
+        float sum = 0;
+        for (uint i = 0; i < 32; i++) { sum += part[lane][i].x; sum += part[lane][i].y; }
+        y[item_output(tile.item[lane % 4], a) + first + lane / 4] = bf(sum);
+    }
+}
+
+// The same for MXFP8, which has 32 partial sums per output: one per lane.
+kernel void expert_mxfp8_tile(device const uchar *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                              device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
+                              device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
+                              device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
+                              uint lane [[thread_index_in_simdgroup]]) {
+    device const Tile &tile = tiles[group.y];
+    uint first = group.x * 4, nb = a.cols / 32;
+    ulong row = ulong(tile.expert) * H + first;
+    device const uchar *w = codes + row * nb * 32 + lane, *s = scales + row * nb;
+    device const float *in[4];
+    float acc[4][4];
+    #pragma clang loop unroll(full)
+    for (uint k = 0; k < 4; k++) {
+        in[k] = x + item_input(tile.item[k], a) + lane;
+        #pragma clang loop unroll(full)
+        for (uint r = 0; r < 4; r++) acc[r][k] = 0;
+    }
+    for (uint b = 0; b < nb; b++) {
+        float u[4];
+        #pragma clang loop unroll(full)
+        for (uint k = 0; k < 4; k++) u[k] = in[k][b * 32];
+        #pragma clang loop unroll(full)
+        for (uint r = 0; r < 4; r++) {
+            float v = fp8[w[(r * nb + b) * 32]] * as_type<float>(uint(s[r * nb + b]) << 23);
+            #pragma clang loop unroll(full)
+            for (uint k = 0; k < 4; k++) acc[r][k] += u[k] * v;
+        }
+    }
+    threadgroup float part[16][32];
+    #pragma clang loop unroll(full)
+    for (uint i = 0; i < 16; i++) part[i][lane] = acc[i / 4][i % 4];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < 16 && lane % 4 < tile.count) {
+        float sum = 0;
+        for (uint i = 0; i < 32; i++) sum += part[lane][i];
+        y[item_output(tile.item[lane % 4], a) + first + lane / 4] = bf(sum);
+    }
+}

@@ -5,6 +5,7 @@ using namespace metal;
 // Activations are f32 buffers that hold bf16-rounded values. Tags (L15) etc. are equations in spec/refmath.md.
 constant uint H = 2304;
 constant float EPS = 1e-6f;
+constant uint RING = 1024 + 32;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
 
 inline float widen(ushort b) { return as_type<float>(uint(b) << 16); }
 inline float4 widen(ushort4 b) { return as_type<float4>(uint4(b) << 16); }

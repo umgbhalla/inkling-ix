@@ -1,0 +1,6 @@
+probe=baseline-llamacpp-prompt run=1 clean=1 reasons=none
+cmd=/opt/homebrew/bin/llama-bench -m /Users/umang/models/Inkling-2-Mini-Base-NVFP4-GGUF/Inkling-2-Mini-Base-NVFP4.gguf -ngl 99 -p 151,1208 -n 0 -r 2
+wall_s=18.031
+pre_load=1.96 pre_gpu=0 post_load=1.77 post_gpu=0 max_other_cpu=98.8
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260911528 after=260908172

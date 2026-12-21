@@ -103,16 +103,47 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
     out[c] = (1.0f - tanh(f)) * d[c] + tanh(g) * m[c];
 }
 
-// (L7) Static short conv. hist is a ring of the last 4 inputs; unwritten slots are 0.
-kernel void conv_static(device const float *x [[buffer(0)]], device float *hist [[buffer(1)]],
+// (L7) Static short conv over a chunk of tokens, `stride` floats apart. Thread i is channel i % H of token i / H.
+// hist is a ring of the last 4 inputs before the chunk; unwritten slots are 0.
+struct ChunkArgs { uint pos, stride, tokens; };
+inline float conv_chunk(device const float *x, device const float *hist, float4 w, uint pos, uint stride, uint t, uint c) {
+    float past[4];
+    for (uint lag = 1; lag < 4; lag++)
+        past[lag] = lag <= t ? x[(t - lag) * stride + c] : hist[((pos + t - lag) & 3) * H + c];
+    float now = x[t * stride + c];
+    float acc = w.x * past[3] + w.y * past[2] + w.z * past[1] + w.w * now;
+    return bf((acc + now) / sqrt(5.0f));
+}
+kernel void conv_static(device const float *x [[buffer(0)]], device const float *hist [[buffer(1)]],
                         device const ushort4 *w [[buffer(2)]], device float *y [[buffer(3)]],
-                        constant uint &pos [[buffer(4)]], uint c [[thread_position_in_grid]]) {
-    float4 t = widen(w[c]);
-    float now = x[c];
-    hist[(pos & 3) * H + c] = now;
-    float acc = t.x * hist[((pos + 1) & 3) * H + c] + t.y * hist[((pos + 2) & 3) * H + c]
-              + t.z * hist[((pos + 3) & 3) * H + c] + t.w * now;
-    y[c] = bf((acc + now) / sqrt(5.0f));
+                        constant ChunkArgs &a [[buffer(4)]], uint i [[thread_position_in_grid]]) {
+    uint t = i / H, c = i % H;
+    y[t * a.stride + c] = conv_chunk(x, hist, widen(w[c]), a.pos, a.stride, t, c);
+}
+
+// Keep the chunk's last 4 conv inputs for the next chunk or token. Runs after every reader of the ring.
+struct SaveArgs { uint pos, stride, tokens, width; };
+kernel void save_history(device const float *x [[buffer(0)]], device float *hist [[buffer(1)]],
+                         constant SaveArgs &a [[buffer(2)]], uint i [[thread_position_in_grid]]) {
+    uint t = a.tokens - 1 - i / a.width, c = i % a.width;
+    hist[((a.pos + t) & 3) * H + c] = x[t * a.stride + c];
+}
+
+// Chunk form of the epilogue below, in two steps: sum the expert rows, then conv and residual update.
+kernel void sum_experts(device const float *rows [[buffer(0)]], device float *moe [[buffer(1)]],
+                        uint c [[thread_position_in_grid]]) {
+    float now = 0;
+    for (uint k = 0; k < 8; k++) now += rows[k * H + c];
+    moe[c] = now;
+}
+struct ResidualArgs { uint pos, stride, tokens, boundary; };
+kernel void residual(device const float *moe [[buffer(0)]], device const float *hist [[buffer(1)]],
+                     device const ushort4 *w [[buffer(2)]], device const float *P [[buffer(3)]],
+                     device const float *A [[buffer(4)]], device float *next [[buffer(5)]],
+                     constant ResidualArgs &a [[buffer(6)]], uint i [[thread_position_in_grid]]) {
+    uint t = i / H, c = i % H, j = t * a.stride + c;
+    float f = conv_chunk(moe, hist, widen(w[c]), a.pos, a.stride, t, c);
+    next[j] = a.boundary ? bf(A[j] + f) : bf(P[j] + A[j] + f);
 }
 
 // (L26-L28) Sum the 8 expert rows, short conv, residual update.

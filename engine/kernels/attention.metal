@@ -5,24 +5,23 @@ constant float QK_LIMIT = 22.627416997969522f, REL_LIMIT = 8.0f;
 
 inline float clip_gain(float ss, float limit) { return min(1.0f, limit / (sqrt(ss) + EPS)); }
 
-// (L7, L8, L11, L12) One threadgroup per KV head, 128 threads. Writes the cache row of this token.
-struct KVArgs { uint pos, dynamic; };
+// (L7, L8, L11, L12) Keys and values of a whole chunk. One threadgroup per token and KV head, 128 threads.
+// Earlier inputs come from the chunk itself, or from the ring for tokens before it. The ring is saved later.
+struct KVArgs { uint pos, dynamic, stride; };
 kernel void kv_store(device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
-                     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
+                     device const float *khist [[buffer(2)]], device const float *vhist [[buffer(3)]],
                      device const ushort *kw [[buffer(4)]], device const ushort *vw [[buffer(5)]],
                      device const float *ktap [[buffer(6)]], device const float *vtap [[buffer(7)]],
                      device ushort *K [[buffer(8)]], device ushort *V [[buffer(9)]],
-                     constant KVArgs &a [[buffer(10)]], uint head [[threadgroup_position_in_grid]],
+                     constant KVArgs &a [[buffer(10)]], uint group [[threadgroup_position_in_grid]],
                      uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
-    uint c = head * 128 + tid;
-    float2 now = float2(kraw[c], vraw[c]), acc = 0;
-    khist[(a.pos & 3) * H + c] = now.x;
-    vhist[(a.pos & 3) * H + c] = now.y;
+    uint t = group / 8, head = group % 8, c = head * 128 + tid, pos = a.pos + t, at = t * a.stride;
+    float2 now = float2(kraw[at + c], vraw[at + c]), acc = 0;
     for (uint i = 0; i < 4; i++) {
-        uint lag = a.dynamic ? i : 3 - i;
-        float2 x = lag == 0 ? now : float2(khist[((a.pos - lag) & 3) * H + c], vhist[((a.pos - lag) & 3) * H + c]);
+        uint lag = a.dynamic ? i : 3 - i, old = ((pos - lag) & 3) * H + c, in = at - lag * a.stride + c;
+        float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
         float2 w = a.dynamic
-            ? float2(widen(kw[lag * 1024 + c]) + ktap[head * 4 + lag], widen(vw[lag * 1024 + c]) + vtap[head * 4 + lag])
+            ? float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag], widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag])
             : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
         acc += w * x;
     }
@@ -33,8 +32,9 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
     if (simd_is_first()) part[sg] = s;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     s = part[0] + part[1] + part[2] + part[3];
-    K[a.pos * 1024 + c] = bf_bits(y.x * clip_gain(s.x, QK_LIMIT));
-    V[a.pos * 1024 + c] = bf_bits(y.y * (1.0f / sqrt(s.y / 128 + EPS)));
+    uint row = (a.dynamic ? pos : pos % RING) * 1024 + c;
+    K[row] = bf_bits(y.x * clip_gain(s.x, QK_LIMIT));
+    V[row] = bf_bits(y.y * (1.0f / sqrt(s.y / 128 + EPS)));
 }
 
 // (L9, L10, L13, L14) One threadgroup per query head, 128 threads. Only distances up to pos exist.
@@ -69,7 +69,7 @@ kernel void query(device const float *qraw [[buffer(0)]], device const float *re
 }
 
 // (L15-L17) One threadgroup per head, 8 simdgroups, each takes every 8th key.
-struct AttnArgs { uint pos, first, cap; };
+struct AttnArgs { uint pos, first, cap, dynamic; };
 kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4 *K [[buffer(1)]],
                       device const ushort4 *V [[buffer(2)]], device const float *bias [[buffer(3)]],
                       device const float *sink [[buffer(4)]], device const float4 *gate [[buffer(5)]],
@@ -83,7 +83,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     threadgroup float4 accs[8][32];
     float top = -INFINITY;
     for (uint j = a.first + sg; j <= a.pos; j += 8) {
-        float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
+        float s = simd_sum(dot(qv, widen(K[((a.dynamic ? j : j % RING) * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
         uint dist = a.pos - j;
         if (dist < 1024) s += bias[head * 1024 + dist];
         if (lane == 0) mine[j - a.first] = s;
@@ -97,7 +97,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     for (uint j = a.first + sg; j <= a.pos; j += 8) {
         float e = exp(mine[j - a.first] - top);
         z += e;
-        acc += e * widen(V[(j * 8 + kv) * 32 + lane]);
+        acc += e * widen(V[((a.dynamic ? j : j % RING) * 8 + kv) * 32 + lane]);
     }
     if (lane == 0) zs[sg] = z;
     accs[sg][lane] = acc;
@@ -166,7 +166,6 @@ kernel void attention_all(
     threadgroup float4 accs[8][32];
     bool dyn = a.dynamic != 0;
     // Only local cache addresses wrap. The score order and distances use absolute positions.
-    uint rowMask = dyn ? ~0u : 1023u;
     uint c = kvbase + tid;          // kv channel (tid<128)
     uint qi = tid & 127;
     uint qc = head * 128 + qi;      // query channel (tid 0..127 -> qi; 128..255 compute Q in parallel)
@@ -204,8 +203,8 @@ kernel void attention_all(
         kcur[tid] = widen(bf_bits(yk * clip_gain(sK, QK_LIMIT)));
         vcur[tid] = widen(bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS))));
         if (head % 3 == 0) {
-            K[(a.pos & rowMask) * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
-            V[(a.pos & rowMask) * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
+            K[(dyn ? a.pos : a.pos % RING) * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
+            V[(dyn ? a.pos : a.pos % RING) * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
         }
     } else {
         float sQ = partQ[0] + partQ[1] + partQ[2] + partQ[3];
@@ -237,7 +236,7 @@ kernel void attention_all(
     for (uint j = a.first + sg; j <= a.pos; j += 8) {
         float4 kf;
         if (j == a.pos) kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
-        else kf = widen(*(device const ushort4 *)(K + (j & rowMask) * 1024 + kvbase + lane * 4));
+        else kf = widen(*(device const ushort4 *)(K + (dyn ? j : j % RING) * 1024 + kvbase + lane * 4));
         float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
         uint dist = a.pos - j;
         if (dist < 1024) s += biasS[dist];
@@ -254,7 +253,7 @@ kernel void attention_all(
         z += e;
         float4 vf;
         if (j == a.pos) vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        else vf = widen(*(device const ushort4 *)(V + (j & rowMask) * 1024 + kvbase + lane * 4));
+        else vf = widen(*(device const ushort4 *)(V + (dyn ? j : j % RING) * 1024 + kvbase + lane * 4));
         acc += e * vf;
     }
     if (lane == 0) zs[sg] = z;

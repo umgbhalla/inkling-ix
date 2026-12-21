@@ -24,7 +24,7 @@ func buffer(_ bytes: Int) -> MTLBuffer {
 func run(_ pos: Int, global: Bool = false) -> Data {
     let first = global ? 0 : pos - 1023
     let cap = pos + 1
-    func slot(_ t: Int) -> Int { global ? t : t % 1024 }
+    func slot(_ t: Int) -> Int { global ? t : t % 1056 }
 
     // Run query head zero. Pad the backing store so a missed wrap hits a sentinel.
     var buffers = (0..<20).map { _ in buffer(4 * 2304 * 4) }

@@ -1,6 +1,7 @@
 // ix: run Inkling-2-Mini-Base on token ids.
 //   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
+//   ix state MODEL IDS_FILE OUT          caches and last hidden state after the prompt; must not depend on IX_CHUNK
 //   ix trace MODEL IDS_FILE OUT          every visit's values, for engine/check.py
 //   ix features MODEL IDS_FILE OUT       per token [4,2304] f32: residual before visits 5, 23, 41, then y (drafter input)
 import Foundation
@@ -12,12 +13,12 @@ func fail(_ message: String, status: Int32 = 2) -> Never {
 }
 
 let args = CommandLine.arguments
-let usage = "usage: ix generate|profile|trace|features MODEL IDS_FILE COUNT|OUT"
+let usage = "usage: ix generate|profile|state|trace|features MODEL IDS_FILE COUNT|OUT"
 guard args.count == 5 else { fail(usage) }
 let mode = args[1]
 let count: Int
 switch mode {
-case "trace", "features": count = 0
+case "state", "trace", "features": count = 0
 case "generate", "profile":
     guard let n = Int(args[4]), n > 0 else { fail("COUNT must be a positive integer") }
     count = n
@@ -38,7 +39,10 @@ let contextLimit = 524_288  // Base text_config.model_max_length [S]
 let extra = max(0, count - 1) + (mode == "profile" ? 1 : 0)
 guard extra <= contextLimit - prompt.count else { fail("sequence exceeds \(contextLimit) positions") }
 let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
-let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64))
+// Prompt tokens per GPU step. Any size gives the same bits; IX_CHUNK exists to check that.
+let limit = Int(ProcessInfo.processInfo.environment["IX_CHUNK"] ?? "") ?? KVLayout.chunk
+let chunk = ["trace", "features"].contains(mode) ? 1 : min(max(limit, 1), KVLayout.chunk, prompt.count)
+let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64), chunk: chunk)
 
 func finish(_ cb: MTLCommandBuffer) {
     cb.waitUntilCompleted()
@@ -80,18 +84,34 @@ if mode == "trace" {
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
 } else {
-    // The prompt goes in one token at a time.
-    let t0 = ProcessInfo.processInfo.systemUptime
-    for (pos, id) in prompt.enumerated() {
-        engine.setToken(id)
-        let cb = engine.step(pos: pos, head: pos == prompt.count - 1)
-        cb.commit()
-        finish(cb)
-    }
-    let t1 = ProcessInfo.processInfo.systemUptime
-    // Generation: the GPU feeds itself the next token, so one step is encoded while another runs.
+    // One step is encoded while another runs.
     var running: [MTLCommandBuffer] = [], gpu = 0.0
     func retire() { let cb = running.removeFirst(); finish(cb); gpu += cb.gpuEndTime - cb.gpuStartTime }
+    let t0 = ProcessInfo.processInfo.systemUptime
+    for pos in stride(from: 0, to: prompt.count, by: chunk) {
+        let end = min(pos + chunk, prompt.count)
+        if mode == "profile" && pos == chunk { engine.profile = Profile(engine.device) }  // the second chunk
+        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], head: end == prompt.count)
+        cb.commit()
+        running.append(cb)
+        if running.count == 2 || mode == "profile" { retire() }
+        if let p = engine.profile {
+            print("prompt chunk of \(end - pos) tokens")
+            p.report()
+            engine.profile = nil
+        }
+    }
+    while !running.isEmpty { retire() }
+    if mode == "state" {  // everything the prompt leaves behind
+        var out = Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState((prompt.count - 1) % chunk)))
+        for b in [engine.keys, engine.values, engine.history] { out.append(Data(bytes: b.contents(), count: b.length)) }
+        out.append(Data(bytes: engine.generated.contents() + (prompt.count - 1) * 4, count: 4))
+        try! out.write(to: URL(fileURLWithPath: args[4]))
+        exit(0)
+    }
+    let t1 = ProcessInfo.processInfo.systemUptime
+    // Generation: the GPU feeds itself the next token.
+    gpu = 0
     for i in 0..<(count - 1) {
         let cb = engine.step(pos: prompt.count + i, head: true)
         cb.commit()

@@ -10,11 +10,11 @@ struct CheckKVLayout {
             for v in 0..<48 {
                 let global = v % 6 == 5
                 let start = end
-                end += (global ? cap : min(cap, 1024)) * 2048
+                end += (global ? cap : min(cap, 1056)) * 2048
                 precondition(kv.starts[v] == start)
                 for pos in Array(0..<min(cap, 2050)) + [cap - 1] {
                     let address = kv.offset(visit: v, pos: pos)
-                    let row = global ? pos : pos & 1023
+                    let row = global ? pos : pos % 1056
                     precondition(address == start + row * 2048)
                     precondition(address >= start && address + 2048 <= end)
                 }

@@ -22,7 +22,9 @@ private enum VisitPlan {
 
 /// Byte offsets in each of the key and value buffers.
 struct KVLayout {
-    static let window = 1024
+    static let window = 1024, chunk = 32
+    /// Rows of a local visit. A chunk writes its rows before the oldest token of the chunk has read its window.
+    static let ring = window + chunk  // RING in kernels/common.h
     static let rowBytes = 1024 * MemoryLayout<UInt16>.stride
     private(set) var starts: [Int] = []
     private(set) var bytes = 0
@@ -30,14 +32,14 @@ struct KVLayout {
     init(cap: Int) {
         for layer in VisitPlan.layers {
             starts.append(bytes)
-            let rows = GLOBAL.contains(layer) ? cap : min(cap, Self.window)
+            let rows = GLOBAL.contains(layer) ? cap : min(cap, Self.ring)
             bytes += rows * Self.rowBytes
         }
     }
 
     func offset(visit: Int, pos: Int) -> Int {
         let global = GLOBAL.contains(VisitPlan.layers[visit])
-        let row = global ? pos : pos % Self.window
+        let row = global ? pos : pos % Self.ring
         return starts[visit] + row * Self.rowBytes
     }
 }
@@ -67,13 +69,21 @@ final class Engine {
     let headAvailable: Bool
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
+    /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
+    /// scratch regions, `arena.size` bytes apart.
+    private var active = 0..<1
+    private let promptIds: MTLBuffer  // two chunks, used in turn, so two steps can be in flight
+    private var promptHalf = 0
+    let chunk: Int  // most tokens per prompt step
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
     /// Called after each visit in trace mode, once the GPU is done: visit, slot of the residual stream.
     var onVisit: ((Int, Int) -> Void)?
 
-    init(model: String, library: String, cap: Int) {
+    init(model: String, library: String, cap: Int, chunk: Int = 1) {
+        precondition((1...KVLayout.chunk).contains(chunk))
         self.cap = cap
+        self.chunk = chunk
         queue = device.makeCommandQueue()!
         let weights = Weights(model, device)
         w = weights
@@ -86,7 +96,7 @@ final class Engine {
             ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
-            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
+            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", 256 * 6), ("grid", 3), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
         for (name, n) in regions { arena.add(name, n) }
@@ -96,7 +106,8 @@ final class Engine {
             memset(b.contents(), 0, bytes)
             return b
         }
-        scratch = make(arena.size)
+        scratch = make(arena.size * chunk)
+        promptIds = make(2 * chunk * 4)
         kv = KVLayout(cap: cap)
         keys = make(kv.bytes)
         values = make(kv.bytes)
@@ -190,26 +201,34 @@ final class Engine {
 
     // MARK: encoding helpers
 
-    private func bind<A>(_ kernel: String, _ buffers: [Ref], _ args: A?) {
+    /// Scratch refs move on to token t's copy; weights, caches and head buffers stay.
+    private func bind<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, token t: Int) {
         enc.setComputePipelineState(pipes[kernel]!)
         profile?.add(kernel)
-        for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1, index: i) }
+        for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1 + (b.0 === scratch ? t * arena.size : 0), index: i) }
         if let a = args {
             withUnsafeBytes(of: a) { enc.setBytes($0.baseAddress!, length: $0.count, index: buffers.count) }
         }
     }
+    /// One dispatch per active token.
     private func groups<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, by threads: Int) {
-        bind(kernel, buffers, args)
+        for t in active { group(kernel, buffers, args, n, by: threads, token: t) }
+    }
+    private func group<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, by threads: Int, token t: Int) {
+        bind(kernel, buffers, args, token: t)
         enc.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
                                  threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
     private func each<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int) {
-        bind(kernel, buffers, args)
+        for t in active { threads(kernel, buffers, args, n, token: t) }
+    }
+    private func threads<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, token t: Int) {
+        bind(kernel, buffers, args, token: t)
         enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
                             threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
     }
     private func indirect<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ grid: Ref, by threads: Int) {
-        bind(kernel, buffers, args)
+        bind(kernel, buffers, args, token: active.lowerBound)
         enc.dispatchThreadgroups(indirectBuffer: grid.0, indirectBufferOffset: grid.1,
                                  threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
@@ -229,7 +248,13 @@ final class Engine {
 
     private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true) {
         profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
-        groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows, by: 32)
+        if active.count == 1 {
+            return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows, by: 32)
+        }
+        bind("gemm", [weight(matrix), x, y],
+             SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
+        enc.dispatchThreadgroups(MTLSize(width: rows / 4, height: (active.count + 3) / 4, depth: 1),
+                                 threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
     }
     private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
         groups("rms_norm", [x, weight(gain), y], none, 1, by: 256)
@@ -298,20 +323,24 @@ final class Engine {
         }
         then()
 
-        // attention (L7-L19): fused kv_store + query + attention (one barrier saved per visit)
+        // attention (L7-L19)
         let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v]
-        let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
-        let first = isGlobal ? 0 : max(0, pos + 1 - KVLayout.window)
-        groups("attention_all", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
-                                 weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
-                                 at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
-                                 weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
-                                 at("sink"), at("gate"), at("attn"), at("q"), at("score")],
-               (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
-        then()
-        groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),
-                           slot(A)], SIMD2<UInt32>(3072, p), H, by: 32)
-        then()
+        if active.count > 1 {
+            attentionChunk(l, v, pos: pos, hist: hist)
+        } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
+            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
+            let first = isGlobal ? 0 : max(0, pos + 1 - KVLayout.window)
+            groups("attention_all", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
+                                     weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
+                                     at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
+                                     weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
+                                     at("sink"), at("gate"), at("attn"), at("q"), at("score")],
+                   (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
+            then()
+            groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),
+                               slot(A)], SIMD2<UInt32>(3072, p), H, by: 32)
+            then()
+        }
 
         // MoE input (L20-L22)
         let query = weight("attn_res.mlp_queries.\(l)")
@@ -336,6 +365,11 @@ final class Engine {
         then()
         groups("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1, by: 32)
         then()
+        if active.count > 1 {
+            threads("plan_experts", [at("ids"), at("tiles"), at("grid")],
+                    SIMD2<UInt32>(UInt32(active.count), UInt32(arena.size / 4)), 1, token: 0)
+            then()
+        }
         expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)
         then()
         each("swiglu", [at("h13"), at("gamma"), at("act")], none, 8 * 1152)
@@ -344,9 +378,51 @@ final class Engine {
         then()
         expert(nv, e + "w2_weight", at("actq"), at("rows"), cols: 1152, perSlot: true)
         then()
+        if active.count > 1 {
+            each("sum_experts", [at("rows"), at("moe_out")], none, H)
+            then()
+            threads("residual", [at("moe_out"), hist(3), weight(L + "mlp_sconv.weight"), slot(partial), slot(A), slot(next)],
+                    SIMD4(p, UInt32(arena.size / 4), UInt32(active.count), boundary ? 1 : 0), active.count * H, token: 0)
+            then()
+            return saveHistory(at("moe_out"), hist(3), pos)
+        }
         each("epilogue", [at("rows"), hist(3), weight(L + "mlp_sconv.weight"), slot(partial), slot(A), slot(next),
                           at("moe_out"), at("F")], SIMD2<UInt32>(p, boundary ? 1 : 0), H)
         then()
+    }
+
+    /// (L7-L19) for a chunk: all keys and values first, then every token attends to the cache.
+    private func attentionChunk(_ l: Int, _ v: Int, pos: Int, hist: (Int) -> Ref) {
+        let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), global = UInt32(isGlobal ? 1 : 0)
+        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v], n = active.count, span = UInt32(arena.size / 4)
+        group("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
+                           weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row)],
+              (UInt32(pos), global, span), 8 * n, by: 128, token: 0)
+        for t in active {
+            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0
+            group("query", [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
+                            weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], (tau, UInt32(pos + t)), 24, by: 128, token: t)
+        }
+        then()
+        saveHistory(at("kraw"), hist(0), pos, width: 1024)
+        saveHistory(at("vraw"), hist(1), pos, width: 1024)
+        for t in active {
+            let first = isGlobal ? 0 : max(0, pos + t + 1 - KVLayout.window)
+            group("attention", [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")],
+                  (UInt32(pos + t), UInt32(first), UInt32(cap), global), 24, by: 256, token: t)
+        }
+        then()
+        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
+        then()
+        threads("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(7)],
+                (UInt32(pos), span, UInt32(n)), n * H, token: 0)
+        then()
+        saveHistory(at("wo"), hist(2), pos)
+    }
+    /// Must run after a barrier behind the last reader of this ring.
+    private func saveHistory(_ x: Ref, _ ring: Ref, _ pos: Int, width: Int = H) {
+        threads("save_history", [x, ring], SIMD4(UInt32(pos), UInt32(arena.size / 4), UInt32(active.count), UInt32(width)),
+                min(4, active.count) * width, token: 0)
     }
 
     /// (L4) Mix cross-pass messages into streams.
@@ -375,16 +451,34 @@ final class Engine {
     private func expert(_ nv: Bool, _ name: String, _ x: Ref, _ y: Ref, cols: Int, perSlot: Bool) {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
         enc.setBuffer(fp8Table, offset: 0, index: 8)
+        if active.count > 1 {
+            return indirect(nv ? "expert_nvfp4_tile" : "expert_mxfp8_tile",
+                            [weight(name), weight(name + "_scale")] + extra + [at("tiles"), x, y],
+                            (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid"), by: 32)
+        }
         groups(nv ? "expert_nvfp4" : "expert_mxfp8",
                [weight(name), weight(name + "_scale")] + extra + [at("ids"), x, y],
                SIMD2<UInt32>(UInt32(cols), perSlot ? 1 : 0), 8 * H / 4, by: 32)
     }
 
-    /// Encode one token at position pos. With `head`, the greedy next token lands in `token` and generated[pos].
-    func step(pos: Int, head: Bool) -> MTLCommandBuffer {
+    /// Encode a chunk of prompt tokens starting at position pos.
+    /// With `head`, the greedy token after the last one lands in `token` and generated.
+    func step(pos: Int, prompt ids: ArraySlice<Int>, head: Bool) -> MTLCommandBuffer {
+        precondition(ids.count <= chunk)
+        promptHalf = 1 - promptHalf  // the other half may still be read by the previous step
+        let p = promptIds.contents().bindMemory(to: UInt32.self, capacity: 2 * chunk) + promptHalf * chunk
+        for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
+        active = 0..<ids.count
+        defer { active = 0..<1 }
+        return encode(pos: pos, ids: (promptIds, promptHalf * chunk * 4), head: head)
+    }
+    /// Encode one token at position pos, whose id is in `token`.
+    func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), head: head) }
+
+    private func encode(pos: Int, ids: Ref, head: Bool) -> MTLCommandBuffer {
         cb = queue.makeCommandBuffer()!
         open()
-        each("embed", [weight("embed.weight"), (token, 0), at("u")], none, H)
+        for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + t * 4), at("u")], none, H, token: t) }
         then()
         norm(at("u"), "embed_norm.weight", slot(0))
         then()
@@ -416,6 +510,8 @@ final class Engine {
         }
         for l in VisitPlan.coda { run(l, next: 4, bank: nil) }
 
+        let pos = pos + active.count - 1
+        active = active.count - 1..<active.count  // only the last token needs the head
         if head {  // (O1, O2) certified 5-bit screen + guarded full-head fallback
             attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
             then()
@@ -461,6 +557,11 @@ final class Engine {
     func floats(_ name: String, _ n: Int) -> UnsafeBufferPointer<Float> {
         let r = at(name)
         return UnsafeBufferPointer(start: (r.0.contents() + r.1).assumingMemoryBound(to: Float.self), count: n)
+    }
+    /// The last hidden state, from the scratch copy of token t of a chunk.
+    func finalState(_ t: Int) -> Slice<UnsafeBufferPointer<Float>> {
+        let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
+        return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
     }
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), as: UInt32.self) }
 }

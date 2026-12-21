@@ -208,7 +208,7 @@ final class Engine {
         gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, round: false)
         quantise(nv, at("moe_x"), at("xq"), rows: 1, cols: H)
         then()
-        each("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1)
+        groups("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1, by: 32)
         then()
         expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)
         then()

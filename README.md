@@ -36,4 +36,5 @@ Status: specification. No engine code yet.
 - spec/16-formal-system.md — end-to-end correctness theorem, proof chain, trusted base
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
+| [docs/research/notes/metal-undoc.md](docs/research/notes/metal-undoc.md) | Metal undocumented-feature notes and measured gains (evidence: probes/results/METAL-UNDOC.md) |
 | [refsrc/](refsrc/) | Vendored SGLang Inkling2 reference sources (Apache-2.0) |

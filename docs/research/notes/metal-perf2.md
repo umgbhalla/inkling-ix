@@ -97,3 +97,9 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-DISPATCH-OVERHEAD.md`: empty-kernel dispatch floors (2304 groups 10.5us, 200058 groups 293us)
   and memory bandwidth of head_screen (~482 GB/s)/gemv (~493 GB/s) show remaining big stages are near
   the hardware ceiling; rejected hash-equal attention_all bf16 shared caches (0.970x).
+- `ENGINE-ATTN-NORM-CACHE.md`: attention_all current-key split + incremental RING row + rel unroll
+  (hash-equal 1.05-1.09x kernel, profile stage 1.084->1.032ms, trace identical) and rms_norm/pair_norm
+  9-value register caching (hash-equal 1.34-1.37x / 1.67-1.75x; stages 0.402->0.300ms, 0.284->0.234ms;
+  trace identical, 128 IDs match; clean profile 15.640ms stages / 67.1 tok/s). Rejected hash-equal
+  attention variants: shared local scores, shared/tid0/explicit/loop r. Leaves wo_conv/head_screen to
+  ix-lean/ix-astra; rebase on new sum-order gate after merge.

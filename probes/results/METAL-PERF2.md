@@ -189,13 +189,13 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   (≤0.85×) and hits kill gate (≥1.00×) → do not adopt as-is; ix-astra P-BLOCK-GEMV tests fast decode.
 
 ## 5-bit head screen GPU probe (`METAL-PERF2-HEADSCREEN.md`) [M]
-- Real weights + 151 real positions (`chat.npz`, y float32, median ||y||=182.7): candidate counts
-  median 14 / p90 113 / max 2708, 0 over cap; **winner kept 151/151, gather bit-exact 151/151,
-  top1 agree 151/151** for all variants.
+- Real weights + 337 real positions (chat/prose/t1 dumps, y float32, median ||y||=179.7):
+  candidate counts median 9 / p90 123 / max 3786, 0 over cap; **winner kept 337/337, gather
+  bit-exact 337/337, top1 agree 337/337** for all variants.
 - Naive packed 5-bit decode 164 GB/s (0.94x, reject); unpacked-byte 490 MB screen 1.12 ms (1.61x).
-- **Fast packed 5f** (4 lanes/block, 8 codes/lane from 5 bytes): 659 µs vs baseline 1804 µs =
-  **2.74x screen-only** at 481 GB/s reading only 317 MB. Parallel two-stage reduce cut 105→40 µs;
-  batched screen5f→reduce→indirect-gather pipeline **704 vs 1788 µs = 2.54x** (meets ≥1.15x gate).
+- **Fast packed 5f** (4 lanes/block, 8 codes/lane from 5 bytes): 662 µs vs baseline 1801 µs =
+  **2.72x screen-only** at 479 GB/s reading only 317 MB. Parallel two-stage reduce cut 105→40 µs;
+  batched screen5f→reduce→indirect-gather pipeline **704 vs 1798 µs = 2.56x** (meets ≥1.15x gate).
   Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions

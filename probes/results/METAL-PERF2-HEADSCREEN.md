@@ -3,14 +3,16 @@
 Date: 2026-12-22. Owner: ix-metal. Sources: `probes/metal-undoc/head_screen.metal`,
 `probes/metal-undoc/head_screen_probe.swift`, `probes/metal-undoc/head_screen_prep.py`.
 Raw output: `probes/results/METAL-PERF2-headscreen.txt`, clean ixprobe run
-`probes/results/clean/METAL-perf2-headscreen/run-1.{out,meta}` (clean=1, wall 4.97 s,
+`probes/results/clean/METAL-perf2-headscreen/run-1.{out,meta}` (clean=1, wall 9.07 s,
 no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
 
 ## Data and layout
 - Real weights: official `model.llm.unembed.weight` BF16, first 200,058 real rows × 2304 [S].
-- Real activations: ix-lean dump `chat.npz` key `y`, float32 [151,2304], bf16-exact values,
-  median ‖y‖₂ = 182.7 [M] (proxy norm 1 was not real; ix-lean 5-bit real 471-position stats:
-  median 5 / p90 143 / max 3778; this dump: median 14 / p90 113 / max 2708).
+- Real activations: ix-lean dumps `chat.npz` (151), `prose.npz` (160), `t1.npz` (26) combined
+  = **337 positions**, key `y`, float32 [337,2304], bf16-exact values, median ‖y‖₂ = 179.7 [M]
+  (per-dump medians: chat 182.7, prose 181.4, t1 149.3; proxy norm 1 was not real).
+  ix-lean 5-bit real 471-position stats: median 5 / p90 143 / max 3778; this 337-position set:
+  median 9 / p90 123 / max 3786 (chat-only subset 151: median 14 / p90 113 / max 2708).
 - Quantizer: block 32 along K, `m=max|x|`, stored fp16 scale `s=fp16(m/15)`, codes `rint(x/s)`
   clipped ±15, stored `q=code*s`; row error `e_i=‖w_i−q_i‖₂` rounded up to float32.
   Packed form: 20 B codes/block + 2 B scale = 1584 B/row = **316.9 MB** total (saves 605 MB vs
@@ -33,10 +35,10 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
    threadgroups.x) avoids host readback. `head_baseline`/`head_gather` share identical fixed
    64-thread/row f32 accumulation order.
 
-## Correctness on 151 real positions [M]
+## Correctness on 337 real positions [M]
 - All three screen variants give identical candidate counts:
-  **median 14, p90 113, max 2708, mean 61.7 rows; 0 over cap 16384**.
-- **kept_winner = 151/151**, **gather_bit_exact = 151/151**, **top1_agree = 151/151** for
+  **median 9, p90 123, max 3786, mean 69.2 rows; 0 over cap 16384**.
+- **kept_winner = 337/337**, **gather_bit_exact = 337/337**, **top1_agree = 337/337** for
   packed-naive, unpacked-byte, fast-packed 5f, and single-command-buffer indirect pipeline.
   Candidate full-row gather logits match baseline logits bit-for-bit.
 - Certificate caveat: probe, not proof. `rowerr` was rounded up, but `hnorm` is double→float
@@ -46,17 +48,17 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
 
 ## Timing (M=1 head phase) [M]
 - Interleaved ABAB same process (median of 5 rounds):
-  baseline **1804 µs** (511 GB/s, 922 MB); `head_screen5f` **659 µs** (481 GB/s, 317 MB) →
-  **2.74×** screen-only; `head_screen8` 1122 µs (1.61×).
+  baseline **1801 µs** (512 GB/s, 922 MB); `head_screen5f` **662 µs** (479 GB/s, 317 MB) →
+  **2.72×** screen-only; `head_screen8` 1130 µs (1.59×).
 - **Batched full pipeline vs baseline** (each token = screen→reduce→indirect gather in one
   command buffer; 10 tokens/batch, ABAB 5 rounds):
-  **fast-packed hypothetic pipeline 704 µs/token vs baseline 1788 µs/token = 2.54× speedup**
-  (meets ≥1.15× gate with margin; count0=1 expected); unpacked-byte pipeline 1165 vs 1799 µs
-  = 1.54×.
+  **fast-packed pipeline 704 µs/token vs baseline 1798 µs/token = 2.56× speedup**
+  (meets ≥1.15× gate with margin; count0=1 expected); unpacked-byte pipeline 1178 vs 1804 µs
+  = 1.53×.
 - Byte effect: packet table 316.9 MB vs raw head 922 MB (−605 MB/token, 2.91× fewer head bytes).
   Screen kernel is at 94% of measured bandwidth roof; reduce 40 µs is the remaining overhead.
 - Separated per-position sync loops show lower ratios (host sync/GPU clock gaps dominate);
   production must batch/pipeline screen→reduce→gather and avoid host readback (indirect works).
-- Verdict: **fast-packed 5-bit head screen is a clear win on real activations** (median 14 rows,
-  winner kept 151/151, gather bit-exact, 2.54× head-phase speedup, 605 MB/token saved), pending
+- Verdict: **fast-packed 5-bit head screen is a clear win on real activations** (337 positions,
+  median 9 rows, winner kept 337/337, gather bit-exact, 2.56× head-phase speedup, 605 MB/token saved), pending
   formal certificate hardening and validation on more/mixed texts.

@@ -36,6 +36,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `PERF2-IXLEAN-KERNELS.md`: block-code layout coordination + GEMV probe plan; head-screen bound/FP
   hazards; ix-lean real activations now favor 5-bit head screen (median 2 rows on 26 positions).
 - `METAL-PERF2-HEADSCREEN.md`: 5-bit head screen GPU on real activations. Fast-packed 5f
-  (4 lanes/block, 8 codes/lane from 5 bytes) reads 317MB at 481GB/s: screen 659us vs raw 1804us
-  (2.74x), parallel reduce 40us, pipelined 704 vs 1788us = **2.54x**; median 14 candidates, winner
-  kept 151/151, gather bit-exact. Formal certificate hardening still required.
+  (4 lanes/block, 8 codes/lane from 5 bytes) reads 317MB at 481GB/s: screen 662us vs raw 1801us
+  (2.72x), parallel reduce 40us, pipelined 704 vs 1798us = **2.56x**; median 9 candidates, winner
+  kept 337/337, gather bit-exact. Formal certificate hardening still required.

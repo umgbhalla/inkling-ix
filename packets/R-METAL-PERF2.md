@@ -59,10 +59,10 @@ no kernel panic/GPU reset; lease free.
   explicit mixed spans w=0..8, 6 GEMV shapes), but naive decode GEMV 2.0–3.6× slower than raw
   (77–147 vs 316–515 GB/s effective) → fails pre-registered keep gate, kill as-is; fast-decode
   follow-up P-BLOCK-GEMV with ix-astra.
-- Head-screen GPU probe (`METAL-PERF2-HEADSCREEN.md`): 5-bit screen on 151 real positions: median
-  14 candidates, winner kept 151/151, gather bit-exact; fast-packed 5f (4 lanes/block, 8 codes/lane
-  from 5 bytes) 659us vs baseline 1804us = 2.74x screen-only; parallel reduce 105→40us; batched
-  screen→reduce→indirect-gather pipeline **704 vs 1788us = 2.54x**, table 317MB vs 922MB.
+- Head-screen GPU probe (`METAL-PERF2-HEADSCREEN.md`): 5-bit screen on 337 real positions
+  (chat/prose/t1): median 9 candidates, max 3786, winner kept 337/337, gather bit-exact; fast-packed
+  5f screen 662us vs baseline 1801us = 2.72x; parallel reduce 105→40us; batched pipeline
+  **704 vs 1798us = 2.56x**, table 317MB vs 922MB.
 - Ix-lean kernel designs (`PERF2-IXLEAN-KERNELS.md`): confirmed blockpack descriptor layout matches
   BlockCode.lean; realistic codec ~2.58–2.59 GB/token (saves ~0.91 GB vs raw); GPU GEMV probe plan
   bitwise identical accumulation order. Head screen: fp16-scale 6-bit copy 0.3745 GB; real ||y||≈250–270

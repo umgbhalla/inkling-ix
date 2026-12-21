@@ -84,28 +84,39 @@ kernel void quant_mxfp8(device const float *x [[buffer(0)]], device float *y [[b
     for (uint i = 0; i < 32; i++) y[b * 32 + i] = ldexp(e4m3(ldexp(x[b * 32 + i], -k)), k);
 }
 
+// Two signed E2M1 nibbles occupy the low bits of adjacent 16-bit words.
+// Shifting the exponent and mantissa into a half gives exactly 2^-14
+// times their value. Restore the power of two after widening.
+inline float2 e2m1_pair(uint pair) {
+    uint bits = ((pair & 0x00070007u) << 9) | ((pair & 0x00080008u) << 12);
+    return float2(as_type<half2>(bits)) * 0x1p14f;
+}
+
 // (Q1, Q3, Q6) NVFP4 expert rows, 4 rows per threadgroup, 8 weights per lane (ix-astra's layout).
 struct ExpertArgs { uint cols, perSlot; };  // perSlot: each slot has its own input row
-kernel void expert_nvfp4(device const uchar4 *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+kernel void expert_nvfp4(device const uint *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
                          device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
                          device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
                          device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
-                         device const half2 *nibbles [[buffer(8)]], device const float *fp8 [[buffer(9)]],
+                         device const float *fp8 [[buffer(8)]],
                          uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     uint out = group * 4 + tid / 8, lane = tid % 8;
     uint slot = out / H, e = ids[slot], words = a.cols / 8;
     ulong row = ulong(e) * H + out % H;
     float outer = amax[e] / denom[0];
-    device const uchar4 *w = codes + row * words;
+    device const uint *w = codes + row * words;
     device const uchar *s = scales + row * (words / 2);
     device const float4 *in = x + (a.perSlot ? slot * (a.cols / 4) : 0);
     float4 p = 0, q = 0;
-    #pragma clang loop unroll_count(3)
+    #pragma clang loop unroll_count(6)
     for (uint i = lane; i < words; i += 8) {
-        uchar4 c = w[i];
+        uint c = w[i];
         float scale = fp8[s[i / 2]] * outer;
-        p += in[i * 2] * (float4(half4(nibbles[c.x], nibbles[c.y])) * scale);
-        q += in[i * 2 + 1] * (float4(half4(nibbles[c.z], nibbles[c.w])) * scale);
+        // At each shift, decode columns j and j+4 together.
+        float2 v0 = e2m1_pair(c), v1 = e2m1_pair(c >> 4);
+        float2 v2 = e2m1_pair(c >> 8), v3 = e2m1_pair(c >> 12);
+        p += in[i * 2] * (float4(v0.x, v1.x, v2.x, v3.x) * scale);
+        q += in[i * 2 + 1] * (float4(v0.y, v1.y, v2.y, v3.y) * scale);
     }
     threadgroup float4 part[64];
     part[tid * 2] = p;
@@ -122,7 +133,7 @@ kernel void expert_nvfp4(device const uchar4 *codes [[buffer(0)]], device const 
 kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
                          device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
                          device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
-                         device const float *fp8 [[buffer(9)]],
+                         device const float *fp8 [[buffer(8)]],
                          uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     uint out = group * 4 + tid / 8, lane = tid % 8;
     uint slot = out / H, words = a.cols / 4;

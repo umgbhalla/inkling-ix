@@ -96,7 +96,7 @@ final class Engine {
             ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
-            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", 4 * Self.tileSpan * Self.tileWords), ("grid", 12), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
+            ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", (3 * Self.tileSpan + (KVLayout.chunk * 8 + 128 * 7) / 16) * Self.tileWords), ("grid", 12), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
         for (name, n) in regions { arena.add(name, n) }
@@ -462,7 +462,7 @@ final class Engine {
         if active.count > 1 {
             for (i, width) in [16, 8, 4, 2].enumerated() {
                 indirect("expert_\(nv ? "nvfp4" : "mxfp8")_\(width)",
-                         [weight(name), weight(name + "_scale")] + extra + [at("tiles", i * Self.tileSpan * Self.tileWords), x, y],
+                         [weight(name), weight(name + "_scale")] + extra + [at("tiles", (i + 3) % 4 * Self.tileSpan * Self.tileWords), x, y],
                          (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid", i * 3), by: 32)
             }
             return

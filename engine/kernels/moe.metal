@@ -169,7 +169,9 @@ kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamm
 
 // Up to 16 users of one expert. An item is token * 8 + slot. Empty places repeat the last item.
 struct Tile { uint expert, count, item[16]; };
-constant uint SPAN = 128;  // tiles[SPAN * c ...] belong to width class c
+// Classes 1, 2 and 3 hold at most one tile per expert, so SPAN places each. Full tiles (class 0) come after them:
+// at most (2048 + 128 * 7) / 16 = 184 for a chunk of 256 tokens. Engine.swift computes the same bound.
+constant uint SPAN = 128;
 
 // Group all (token, slot) pairs of the chunk by expert and cut them into tiles. One thread per expert.
 // Full tiles have 16 users (class 0). What is left over goes to the narrowest class that holds it: 16, 8, 4 or 2 users.
@@ -184,7 +186,7 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
     if (left) mine[last]++;
     need[e] = mine;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    uint4 first = uint4(0, 1, 2, 3) * SPAN, total = 0;
+    uint4 first = uint4(3, 0, 1, 2) * SPAN, total = 0;
     for (uint i = 0; i < 128; i++) {
         if (i < e) first += need[i];
         total += need[i];

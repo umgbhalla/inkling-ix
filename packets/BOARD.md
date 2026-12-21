@@ -31,4 +31,4 @@
 | E-LOAD | T-MODEL | built | - | ix-astra |
 | P-PROBE-EXIT | T-HW | built | - | ix-astra |
 | P-LEASE-WAKE | T-HW | built | - | ix-astra |
-| E-LOCAL-KV | T-MODEL | claimed | - | ix-astra |
+| E-LOCAL-KV | T-MODEL | built | - | ix-astra |

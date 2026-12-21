@@ -28,8 +28,9 @@ if args[1] == "trace" {
             for (name, n) in sizes { out.append(Data(buffer: engine.floats(name, n))) }
             let ids = engine.at("ids")
             out.append(Data(bytes: ids.0.contents() + ids.1, count: 32))
+            let row = engine.kv.offset(visit: v, pos: pos)
             for cache in [engine.keys, engine.values] {
-                out.append(Data(bytes: cache.contents() + (v * engine.cap + pos) * 2048, count: 2048))
+                out.append(Data(bytes: cache.contents() + row, count: KVLayout.rowBytes))
             }
         }
         let cb = engine.step(pos: pos, head: true)

@@ -165,6 +165,8 @@ kernel void attention_all(
     threadgroup float tops[8], zs[8];
     threadgroup float4 accs[8][32];
     bool dyn = a.dynamic != 0;
+    // Only local cache addresses wrap. The score order and distances use absolute positions.
+    uint rowMask = dyn ? ~0u : 1023u;
     uint c = kvbase + tid;          // kv channel (tid<128)
     uint qi = tid & 127;
     uint qc = head * 128 + qi;      // query channel (tid 0..127 -> qi; 128..255 compute Q in parallel)
@@ -202,8 +204,8 @@ kernel void attention_all(
         kcur[tid] = widen(bf_bits(yk * clip_gain(sK, QK_LIMIT)));
         vcur[tid] = widen(bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS))));
         if (head % 3 == 0) {
-            K[a.pos * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
-            V[a.pos * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
+            K[(a.pos & rowMask) * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
+            V[(a.pos & rowMask) * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
         }
     } else {
         float sQ = partQ[0] + partQ[1] + partQ[2] + partQ[3];
@@ -235,7 +237,7 @@ kernel void attention_all(
     for (uint j = a.first + sg; j <= a.pos; j += 8) {
         float4 kf;
         if (j == a.pos) kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
-        else kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
+        else kf = widen(*(device const ushort4 *)(K + (j & rowMask) * 1024 + kvbase + lane * 4));
         float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
         uint dist = a.pos - j;
         if (dist < 1024) s += biasS[dist];
@@ -252,7 +254,7 @@ kernel void attention_all(
         z += e;
         float4 vf;
         if (j == a.pos) vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        else vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
+        else vf = widen(*(device const ushort4 *)(V + (j & rowMask) * 1024 + kvbase + lane * 4));
         acc += e * vf;
     }
     if (lane == 0) zs[sg] = z;

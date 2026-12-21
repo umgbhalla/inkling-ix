@@ -117,5 +117,8 @@ class Weights:
         """Tensor as f32."""
         x = self.raw(name)
         if x.dtype == np.uint16:
-            return (x.astype(np.uint32) << 16).view(F32)
+            # The BF16 word is the high half of a float. Leave the low half zero.
+            halves = np.zeros((*x.shape, 2), np.uint16)
+            halves[..., 1 if np.little_endian else 0] = x
+            return halves.view(F32).reshape(x.shape)
         return x

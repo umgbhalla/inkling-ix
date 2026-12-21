@@ -1,0 +1,8 @@
+RUN BASE
+prompt 26 tokens in 1.80 s | decode 127 tokens: 63.2 tok/s, 15.83 ms wall, 15.82 ms GPU per token
+RUN NEW
+prompt 26 tokens in 1.85 s | decode 127 tokens: 63.1 tok/s, 15.85 ms wall, 15.82 ms GPU per token
+RUN NEW
+prompt 26 tokens in 1.84 s | decode 127 tokens: 63.5 tok/s, 15.76 ms wall, 15.73 ms GPU per token
+RUN BASE
+prompt 26 tokens in 1.84 s | decode 127 tokens: 63.6 tok/s, 15.72 ms wall, 15.71 ms GPU per token

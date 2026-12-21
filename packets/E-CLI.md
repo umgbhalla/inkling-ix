@@ -2,8 +2,8 @@
 id:         E-CLI
 track:      T-MODEL
 module:     engine/main.swift
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Finite single-token timing and early rejection of invalid CLI input
 ladder:     L4 [S] engine. Preserve valid model outputs and arithmetic.

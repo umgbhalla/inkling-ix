@@ -58,7 +58,7 @@ One instrumented run of the official weights, dumping final hidden states, exper
 |---|---|---|
 | M1 | NoLoss.screen_sound, bounds_transfer, screen_error | Row error norms rounded up; a proved bound on the screen's own float error; the final cap, temperature and noise computed monotonically |
 | M2 | NoLoss.spec_bit_identical | Same bits for a token whether run alone or in a batch |
-| M3 | NoLoss.zero_skip (over the reals) | Float version: a fixed-order chain starting at +0 is unchanged by adding a zero product. To be proved. Repacking columns into other SIMD lanes breaks this |
+| M3 | NoLoss.zero_skip (reals), zero_skip_float (any rounding, fixed order) | Hardware fact: fma(w, 0, acc) = acc for finite w and acc other than -0. Columns must stay in their original SIMD lane |
 | M4 | BlockCode.decode_encode, encode_lt | The packer checks exponent <= top and the width for every block |
 
 These prove the ideas. They do not prove any kernel: none exists yet.

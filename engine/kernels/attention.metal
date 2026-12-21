@@ -166,9 +166,10 @@ kernel void attention_all(
     threadgroup float4 accs[8][32];
     bool dyn = a.dynamic != 0;
     uint c = kvbase + tid;          // kv channel (tid<128)
-    uint qc = head * 128 + tid;     // query channel (tid<128)
+    uint qi = tid & 127;
+    uint qc = head * 128 + qi;      // query channel (tid 0..127 -> qi; 128..255 compute Q in parallel)
     float yk = 0, yv = 0, qrawv = 0;
-    // ---- phase 1: partial sums for KV clip/norm and Q clip/norm; bias rows ----
+    // ---- phase 1: KV (first 128 threads) and Q (second 128 threads) run in parallel ----
     if (tid < 128) {
         float2 now = float2(kraw[c], vraw[c]), acc = 0;
         if (head % 3 == 0) {
@@ -189,40 +190,43 @@ kernel void attention_all(
         yk = bf(y.x); yv = bf(y.y);
         float2 ss = simd_sum(float2(yk * yk, yv * yv));
         if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
+    } else {
         qrawv = qraw[qc] * widen(qscale[qc]);
         float sq = simd_sum(qrawv * qrawv);
-        if (simd_is_first()) partQ[sg] = sq;
-    }
-    // rel vector (every thread computes the same 16 values, matching query threadgroup order)
-    float r[16];
-    float rs = 0;
-    for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs += r[d] * r[d]; }
-    float rgain = clip_gain(rs, REL_LIMIT);
-    for (uint d = 0; d < 16; d++) {
-        r[d] = bf(r[d] * rgain);
-        if (a.tau > 0) r[d] = bf(r[d] * a.tau);
-    }
-    for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 256) {
-        float b = 0;
-        for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
-        biasS[dist] = bf(b);
+        if (simd_is_first()) partQ[sg - 4] = sq;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (tid < 128) {
         float sK = partK[0] + partK[1] + partK[2] + partK[3];
         float sV = partV[0] + partV[1] + partV[2] + partV[3];
-        float kbits_f = widen(bf_bits(yk * clip_gain(sK, QK_LIMIT)));
-        float vbits_f = widen(bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS))));
-        kcur[tid] = kbits_f;
-        vcur[tid] = vbits_f;
+        kcur[tid] = widen(bf_bits(yk * clip_gain(sK, QK_LIMIT)));
+        vcur[tid] = widen(bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS))));
         if (head % 3 == 0) {
             K[a.pos * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
             V[a.pos * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
         }
+    } else {
         float sQ = partQ[0] + partQ[1] + partQ[2] + partQ[3];
         float qv = bf(qrawv * clip_gain(sQ, QK_LIMIT));
-        qcur[tid] = a.tau > 0 ? bf(qv * a.tau) : qv;
-        qout[qc] = qcur[tid];
+        qcur[qi] = a.tau > 0 ? bf(qv * a.tau) : qv;
+        qout[qc] = qcur[qi];
+    }
+    // rel/bias rows: only threads that own a distance <= min(pos,1023) need to compute r[16]
+    uint activeDist = min(a.pos, 1023u);
+    if (tid <= activeDist) {
+        float r[16];
+        float rs = 0;
+        for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs += r[d] * r[d]; }
+        float rgain = clip_gain(rs, REL_LIMIT);
+        for (uint d = 0; d < 16; d++) {
+            r[d] = bf(r[d] * rgain);
+            if (a.tau > 0) r[d] = bf(r[d] * a.tau);
+        }
+        for (uint dist = tid; dist <= activeDist; dist += 256) {
+            float b = 0;
+            for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
+            biasS[dist] = bf(b);
+        }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float4 qv4 = float4(qcur[lane * 4], qcur[lane * 4 + 1], qcur[lane * 4 + 2], qcur[lane * 4 + 3]);
@@ -263,3 +267,4 @@ kernel void attention_all(
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
+

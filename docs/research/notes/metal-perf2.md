@@ -66,3 +66,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-CTRL-GEMV-ENVFP4.md`: controller_up+norm rejected (61.0 vs 63.2 tok/s, threadgroup
   starvation); dense gemv4 neutral (63.5 vs 63.6, trace identical); E-NVFP4-DOT independently
   verified 63.3/63.5 -> 65.8/65.8 tok/s (+3.8%, trace identical) and landed; unroll 3/12 slower.
+- `ENGINE-ATTN-OPT.md`: profile of edb400b (expert_nvfp4 3.96, dense 3.46+0.64, wo_conv 1.57,
+  attention_all 1.10 ms); attention_all parallel KV/Q halves + guarded rel/bias bit-identical,
+  stage 1.103->1.060 ms (e2e neutral); wo_conv2 rejected neutral.

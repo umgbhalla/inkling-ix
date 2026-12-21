@@ -7,50 +7,53 @@ All speeds are ceilings at 500 GB/s [E] unless tagged.
 - reflexivity engine, lossy IQ4_NL: 65.8 tok/s without drafting [unverified, HF blog in notes/hf-discussions.md].
 
 ## M1 Certified output head (token-exact)
-Read a 6-bit head (0.36 GB) instead of 0.93 GB, prove which rows can still win, read only those in full.
+Read a 5-bit head (0.302 GB) instead of 0.93 GB, prove which rows can still win, read only those in full.
 Sampling: Gumbel-max with fixed seeded noise turns sampling into argmax, so the same bound covers temperature > 0.
-Fallback: too many candidates -> read the full head. Evidence: probes/results/HEAD-SCREEN.md (proxy states).
-Lean: screen_sound, the discarded rows cannot be the argmax.
+Real activations: median 5 rows left, worst 3,778 of 200,058 [M, probes/results/REAL-ACTIVATIONS.md]. Too many rows left -> read the full head.
 
 ## M2 Bit-identical speculation
 With M1's fixed noise per position, the target's token is a deterministic function of (prefix, seed). Accept a draft iff it equals that token.
 Output is then bit-identical to no speculation, stronger than L2. Cost: may accept fewer drafts than rejection sampling. Measure both.
 
-## M3 Zero-skip experts (exact)
-Expert inputs are fake-quantised to 4-bit (E2M1). Small values become exactly 0, and a zero input makes its whole weight column irrelevant.
-Store experts column-first and skip those reads. Zero rate unknown: needs real activations. Kill below ~15%.
+## M3 Zero-skip experts (exact): PARKED
+At most 12.7% of NVFP4 expert bytes sit under exact zeros [M], below our 15% kill line, and column-first storage would complicate the kernel.
+The proofs stay. Revisit only if everything else is done.
 
-## M4 Lossless bf16 block code: spec/17.
+## M4 Lossless bf16 code: NOT YET A SPEEDUP
+The variable-width code is bit-exact but slower than raw on GPU so far [M]. Next: fixed 12-bit code, 2.655 GB instead of 3.503, almost no decoding work. Keep only if GPU time <= 0.85x raw.
 
 ## M5 Expert-aware drafting
-Experts are the wall: 8 tokens hit 38-52 distinct experts [unverified], near the uniform prediction of 52.
-Choose drafts by expected accepted tokens per new expert byte, not by probability alone.
+8 neighbouring tokens use 28.8 distinct experts [M], where random routing gives 51.6. Drafting is far cheaper than we assumed.
+Next: choose drafts by expected accepted tokens per new expert byte, not by probability alone.
 
 ## M6 Copy mode
-For edits, code and quoting, prompt lookup gives long drafts for free. If every token is accepted:
+For edits, code and quoting, prompt lookup gives long drafts for free. If every token is accepted (M1 only, no M4):
 
 | Tokens per step | GB | tok/s ceiling |
 |---|---|---|
-| 1 | 4.4 | 114 |
-| 4 | 9.26 | 216 |
-| 8 | 14.43 | 277 |
-| 16 | 21.51 | 372 |
-| 32 | 28.26 | 566 |
+| 1 | 5.03 | 99 |
+| 4 | 7.60 | 263 |
+| 8 | 9.81 | 408 |
+| 16 | 12.64 | 633 |
 
 ## M7 Never prefill twice
 Save KV + conv state to SSD, keyed by token prefix + weights + cspec hash. 128K context is ~4.5 GB. Recompute ceiling is ~144 s; reload is about a second at several GB/s. Bit-exact by R2.
 
-## Stack (M1 + M4)
-No drafting: 4.40 GB/token -> 114 tok/s ceiling.
-With 8-token steps at 3.84 accepted (Instruct figure, traps.md) and a 0.64 GB drafter: ~127 tok/s. M3 is extra.
+## Stack
+| | M1 only | M1 + M4, if M4 ever pays |
+|---|---|---|
+| no drafting | 5.03 GB, 99 tok/s | 4.41 GB, 113 tok/s |
+| 8-token steps, 3.84 accepted, 0.64 GB drafter | 184 tok/s | 195 tok/s |
+
+3.84 is the Instruct figure (traps.md); Base is unmeasured. Reading memory is the only limit modelled here, GPU arithmetic is not.
 Goal: **>= 100 tok/s exact on ordinary text, >= 300 in copy mode.**
 
 ## Killed
 - 1-pass self-draft (spec/17).
 - Running different loop passes of different tokens side by side to share weight reads: plain batching shares more for the same tokens in flight.
 
-## First experiment
-One instrumented run of the official weights, dumping final hidden states, expert picks and expert inputs. It decides M1, M3 and M5.
+## Next experiment
+Draft acceptance on Base with the three published drafters. It is now the largest unknown.
 
 ## Proof status (lean/spec, no sorry, standard axioms only)
 

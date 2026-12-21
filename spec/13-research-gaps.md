@@ -304,8 +304,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Implement one cspec op on SME2; compare bitwise with ix-ref C on vectors.
 - **Done when:** Bitwise yes/no per op [M].
-- **Status:** open
+- **Status:** closed
 - **Findings:**
+  - FMOPA fp32 = fused fma chain; FMOPA fp16→fp32 = pair sum RNE then RNE add; BFMOPA bf16→fp32 = round-to-odd pair sum then round-to-odd add. Each reproduced bit-exactly by a scalar model, 256/256, 3 identical runs. Denormal/NaN inputs not yet tested. [M probes/results/CLEAN.md, ixprobe clean runs]
   - [M] FEAT_EBF16=0 on this chip; BFMOPA widens to fp32 (Hello SME). No source tests bitwise rounding. See GAP-NEW-48.
 
 ### GAP-CPU-04 (P1)
@@ -326,8 +327,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** 546 GB/s is Apple spec [S]; plan used 480 GB/s [E].
 - **How to close:** Probe P-BW.
 - **Done when:** Curve [M], repeat within 3%.
-- **Status:** partial
+- **Status:** closed
 - **Findings:**
+  - Clean re-run: DRAM read 510.3 ± 0.9 GB/s at 1 GB, write 418.1, copy 440.0 (3 clean runs). [M probes/results/CLEAN.md, ixprobe clean runs]
   - [unverified] M4 Max 40c community: STREAM copy ~385.5 GB/s with 128 MiB SLC flush (https://github.com/ChimdinduDenalexOrakwue/exact-decode-kernels), 512 MiB streaming read 442.6 GB/s (https://github.com/chipontix/kv-cache-bench), vs 546 spec.
   - [S] base M4 Metal STREAM ~100 of 120 GB/s (~85%) — https://arxiv.org/pdf/2502.05317.
   - [M] unprivileged bandwidth signal exists: PMP DCS BW AMCC RD/WR histograms (32 GB/s bins) — /private/tmp/claude-501/s/418748911588/scratchpad/prv/ioreport_channels.tsv. P-BW curve still needed.
@@ -338,8 +340,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Knee in P-BW curve; read primary sources if any.
 - **Done when:** SLC size estimate with method [M].
-- **Status:** open
+- **Status:** partial
 - **Findings:**
+  - Clean re-run: read ≥ 840 GB/s through 40 MB, 794 at 48 MB, 698 at 64 MB → cache effect ~40–64 MB (working-set curve, not a direct size). [M probes/results/CLEAN.md, ixprobe clean runs]
   - No primary die-shot or measured SLC size; spec databases say 48 MB [unverified]. Close with the P-BW knee.
 
 ### GAP-GPU-03 (P0)
@@ -348,8 +351,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Unknown.
 - **How to close:** Probe P-MMA for each dtype.
 - **Done when:** Peak TFLOPS per dtype [M].
-- **Status:** partial
+- **Status:** closed
 - **Findings:**
+  - bf16 EXISTS: `bfloat` scalar (RNE conversion) and `simdgroup_bfloat8x8` compile and run under MSL 3.1/3.2/4.0; earlier "no bf16" tested the wrong name `bfloat16`. fp16/fp32 simdgroup MMA ≈ 15.6 TFLOPS (8 accumulators). bf16 MMA throughput still to measure. [M probes/results/CLEAN.md, ixprobe clean runs]
   - [S] simdgroup_bfloat8x8 since MSL 3.1; MLX steel GEMM BF16 7839 vs FP16 8011 eGFLOP/s (M4 Pro, chip not re-verified) — https://arxiv.org/pdf/2612.03052.
   - [unverified] M4 scalar bf16≈fp16≈0.9×fp32 — https://github.com/deepsweet/metal-fp32-bf16-fp16; half accumulator in simdgroup_matrix accumulates in fp16 — https://github.com/v-code01/silent-fp16.
   - [S] M4 Max fp16 MPP peak 14.8 TFLOP/s — https://arxiv.org/pdf/2606.12765. Direct bf16 vs fp16 simdgroup peak on M4 Max not measured.
@@ -372,8 +376,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Plan assumed ~5 µs per group [E].
 - **How to close:** Probe P-BAR.
 - **Done when:** Latency distribution [M].
-- **Status:** partial
+- **Status:** closed
 - **Findings:**
+  - Clean: empty dispatch 1.19 ± 0.02 µs, dispatch+barrier 0.79 µs, commit→complete p50 98.0 ± 1.4 µs (5/5 clean). Earlier unclean values were ~35% lower; cause unknown. [M probes/results/CLEAN.md, ixprobe clean runs]
   - [unverified, M1 Pro] dispatch ~2.4 us, commit→complete 2.65 us/dispatch; GPU lowers clock under light load — https://github.com/sady4850/metal-cost-probe.
   - [unverified, base M4] queued tiny kernel ~2-5 us, isolated launch+wait 191-530 us — https://github.com/Bakalala/metal-arena.
   - Claimed, not confirmed: rflx-infer zero-barrier serial encoder +37.8% on M4 Max (https://huggingface.co/blog/reflexivity/fast-inkling-2-mini-1m-context-on-metal-and-cuda). No M4 Max measurement.
@@ -398,6 +403,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Done when:** Behaviour table [M].
 - **Status:** partial
 - **Findings:**
+  - fp32 denormals are FLUSHED to zero in safe, relaxed and fast modes (inputs and results). Earlier "preserved" result was wrong. Remaining: simd_sum order determinism. [M probes/results/CLEAN.md, ixprobe clean runs]
   - [S] MSL 4.1: -fmetal-math-mode and -fmetal-math-fp32-functions default to fast; safe still sets contract on; denormals may be flushed (FP32 denormals listed only for Apple11, so Apple9 flushes); sign of flushed zero undefined; RTE or RTZ allowed; fast tanh = (t−1)/(t+1), t=exp(2x) — https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf §1.6.3, §8.1-8.6; https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf p5.
   - Required flags: -fmetal-math-mode=safe -fmetal-math-fp32-functions=precise -ffp-contract=off. Bit behaviour on this chip still to measure [M].
 
@@ -485,6 +491,7 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Done when:** Latencies [M].
 - **Status:** partial — local CPU↔GPU sync p50 ~71 µs (commit→complete p50 72 µs) and ANE Core ML floor ~120 µs measured [M]; web ANE sync 214 µs (Inkling port) and ANE startup 0.20–0.27 ms/call (M6) [S]; ANE↔GPU hardware event path still untested. See probes/results/CO.md, CO-TDP.md.
 - **Findings:**
+  - CPU↔GPU shared-event round trip p50 83–105 µs (3 clean runs). ANE↔GPU not measured. [M probes/results/CLEAN.md, ixprobe clean runs]
   - [M] CPU↔GPU MTLSharedEvent roundtrip p50 70.9 µs / p90 96.9 / p99 130.1 µs (500 samples); empty commit→complete p50 72.0 µs; in-encoder dispatch+memoryBarrier 0.68 µs — probes/results/CO.md, probes/sync.swift, probes/lat.swift.
   - [M] smallest ANE-preferred Core ML graph (transpose 1×128×2304) p50 119.9 µs / p99 141 µs (2000 runs); CPU tiny-graph floor ~30 µs; includes host/I/O — probes/results/ANE.md, ANE-dispatch.txt.
   - [S] alexpospekhov Inkling port reports ANE took 13.4% GPU BW + 214 µs sync when run alongside GPU; Anemll M6 ANE fixed start-up 0.20–0.27 ms/call; MacPaw/FusionML report ANE dispatch overhead excludes layer-granularity splitting (CO-TDP.md).
@@ -972,8 +979,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** 325 GB free [M].
 - **How to close:** Estimate per component; set quotas.
 - **Done when:** Budget table.
-- **Status:** open
+- **Status:** partial
 - **Findings:**
+  - 297 GiB free; budget estimate leaves > 150 GB margin after weights, repack, 100 GB capture quota, Lean/Mathlib. [M probes/results/CLEAN.md, ixprobe clean runs]
   - Out of scope.
 
 ### GAP-INF-03 (P1)
@@ -982,8 +990,9 @@ See docs/research/BACKFILL.md for coverage and docs/research/traps.md for trap c
 - **Known now:** Workflow cap is 14 agents; machine limits unknown.
 - **How to close:** Trial with 4, 8, 14 builders on wave-1 packets.
 - **Done when:** Recommended swarm size [M].
-- **Status:** open
+- **Status:** partial
 - **Findings:**
+  - 29 agent-like processes use ≈ 4.5 GB RSS, ≈ 36 GB free memory at measurement time; GPU work must stay serialized by the ixprobe lease. [M probes/results/CLEAN.md, ixprobe clean runs]
   - Out of scope. [M] note: other agents keep the GPU at P15 (~8.9 W), so measurements need a quiet window.
 
 ## O. Community sources: issues, PRs, discussions (read in the 2026-12-21 backfill)

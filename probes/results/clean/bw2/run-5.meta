@@ -1,0 +1,6 @@
+probe=bw2 run=5 clean=0 reasons= gpu_busy_after=99%
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/bw2
+wall_s=4.988
+pre_load=1.35 pre_gpu=0 post_load=1.25 post_gpu=99 max_other_cpu=17.4
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311722812 after=311722736

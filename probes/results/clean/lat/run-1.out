@@ -1,7 +1,7 @@
-empty_dispatch groups=1 tpg=32 gpu_us=2.29 wall_us=2.52
-empty_dispatch groups=1 tpg=256 gpu_us=1.23 wall_us=1.46
-empty_dispatch groups=64 tpg=256 gpu_us=1.52 wall_us=1.77
-empty_dispatch groups=2048 tpg=256 gpu_us=13.65 wall_us=13.89
-commit_complete_wall_us p50=95.96 p90=130.06 p99=151.04
-dispatch_plus_barrier_us=0.80
+empty_dispatch groups=1 tpg=32 gpu_us=2.64 wall_us=2.89
+empty_dispatch groups=1 tpg=256 gpu_us=1.24 wall_us=1.45
+empty_dispatch groups=64 tpg=256 gpu_us=1.02 wall_us=1.26
+empty_dispatch groups=2048 tpg=256 gpu_us=13.71 wall_us=13.94
+commit_complete_wall_us p50=99.90 p90=138.04 p99=176.07
+dispatch_plus_barrier_us=0.72
 spin timeout at round 1 ack=0

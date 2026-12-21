@@ -1,0 +1,6 @@
+probe=mma run=2 clean=0 reasons= gpu_busy_after=99%
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/mma
+wall_s=0.633
+pre_load=1.14 pre_gpu=0 post_load=1.21 post_gpu=99 max_other_cpu=4.8
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311727132 after=311727096

@@ -1,0 +1,6 @@
+probe=mma run=5 clean=1 reasons=none
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/mma
+wall_s=0.631
+pre_load=1.10 pre_gpu=0 post_load=1.09 post_gpu=0 max_other_cpu=15.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311724016 after=311723888

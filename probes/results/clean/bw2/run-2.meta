@@ -1,0 +1,6 @@
+probe=bw2 run=2 clean=1 reasons=none
+cmd=/Users/umang/hub/umgbhalla/inkling-ix/probes/.bin/bw2
+wall_s=4.922
+pre_load=1.21 pre_gpu=0 post_load=1.11 post_gpu=0 max_other_cpu=12.5
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=311723808 after=311723832

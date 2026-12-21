@@ -1,0 +1,6 @@
+half accum=1: time=6.68ms TFLOPS=9.65
+float accum=1: time=4.47ms TFLOPS=14.41
+half accum=4: time=16.74ms TFLOPS=15.39
+float accum=4: time=16.75ms TFLOPS=15.38
+half accum=8: time=33.07ms TFLOPS=15.59
+float accum=8: time=33.02ms TFLOPS=15.61

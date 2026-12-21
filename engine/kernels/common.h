@@ -5,7 +5,7 @@ using namespace metal;
 // Activations are f32 buffers that hold bf16-rounded values. Tags (L15) etc. are equations in spec/refmath.md.
 constant uint H = 2304;
 constant float EPS = 1e-6f;
-constant uint RING = 1024 + 128;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
+constant uint RING = 1024 + 256;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
 
 inline float widen(ushort b) { return as_type<float>(uint(b) << 16); }
 inline float4 widen(ushort4 b) { return as_type<float4>(uint4(b) << 16); }
@@ -15,3 +15,25 @@ inline ushort bf_bits(float x) {  // nearest-even to bf16
 }
 inline float bf(float x) { return widen(bf_bits(x)); }
 inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
+#define UNROLL _Pragma("clang loop unroll(full)")
+
+// Sum order of every weight matrix product (measured and explained in probes/chunk-mm):
+//   part[p] = chain of fused multiply-adds over the column blocks p, p + P, p + 2P, ..., columns ascending, from 0
+//   output  = ((0 + part[0]) + part[1]) + ... + part[P - 1]
+// Dense matrices: P = 16, blocks of 16 columns. Experts: P = 8, blocks of 8 (NVFP4) or 16 (MXFP8). One-token kernels give each chain its own lane. Chunk kernels run the
+// chains one after another with simdgroup_multiply_accumulate, which adds in the same order. So both give the same bits.
+inline float chain(float s, float4 x, float4 w) {
+    s = fma(x.x, w.x, s);
+    s = fma(x.y, w.y, s);
+    s = fma(x.z, w.z, s);
+    return fma(x.w, w.w, s);
+}
+// One dense chain. w and x start at the chain's first block.
+inline float dense_chain(device const ushort4 *w, device const float4 *x, uint cols) {
+    float s = 0;
+    for (uint b = 0; b < cols / 4; b += 64)
+        UNROLL for (uint i = 0; i < 4; i++) s = chain(s, x[b + i], widen(w[b + i]));
+    return s;
+}
+// The two elements of an 8x8 matrix that this lane holds.
+inline thread float2 &mine(thread simdgroup_float8x8 &m) { return reinterpret_cast<thread float2 &>(m); }

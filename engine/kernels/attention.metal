@@ -112,25 +112,19 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
 
-// Fused attention-output projection (wo_ud gemv, rms-free) + static short conv, one barrier saved
-// per visit. Arithmetic is bit-identical to dense.metal gemv (round=true) followed by conv_static.
+// Fused attention-output projection (wo_ud, as gemv does it) + static short conv. Saves one barrier per visit.
 struct WoConvArgs { uint cols, pos; };
-kernel void wo_conv(device const ushort2 *W [[buffer(0)]], device const float2 *x [[buffer(1)]],
+kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *x [[buffer(1)]],
                     device float *hist [[buffer(2)]], device const ushort4 *w [[buffer(3)]],
                     device float *y [[buffer(4)]], constant WoConvArgs &a [[buffer(5)]],
-                    uint c [[threadgroup_position_in_grid]], uint lane [[thread_position_in_threadgroup]]) {
-    uint nb = a.cols / 64;
-    device const ushort2 *wc = W + ulong(c) * nb * 32;
-    float2 acc = 0;
-    #pragma clang loop unroll_count(12)
-    for (uint b = 0; b < nb; b++)
-        acc += as_type<float2>(uint2(wc[b * 32 + lane]) << 16) * x[b * 32 + lane];
-    threadgroup float2 part[32];
-    part[lane] = acc;
+                    uint group [[threadgroup_position_in_grid]], uint tid [[thread_index_in_simdgroup]]) {
+    uint lane = tid % 16, c = group * 2 + tid / 16;
+    threadgroup float part[32];
+    part[tid] = dense_chain(W + ulong(c) * (a.cols / 4) + lane * 4, x + lane * 4, a.cols);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (lane == 0) {
         float s = 0;
-        for (uint i = 0; i < 32; i++) { s += part[i].x; s += part[i].y; }
+        for (uint i = 0; i < 16; i++) s += part[tid + i];
         float now = bf(s);
         hist[(a.pos & 3) * H + c] = now;
         float4 t = widen(w[c]);

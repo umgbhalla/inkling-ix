@@ -17,6 +17,13 @@ Standalone copies without Git metadata keep local leases.
 Run `python3 probes/harness/test_lease.py` to check contention and release
 in a temporary repository. It runs only small shell commands.
 
+On macOS, ixprobe watches the requested lease directory with kqueue.
+A release triggers a fresh idle check and an atomic attempt to take
+the lease. Timed retries still handle stale holders, a busy system,
+and hosts without the Python helper. The remaining `--max-wait` budget
+limits each wait. Run `python3 probes/harness/test_wait.py` to check
+handoff, unrelated releases, and timeout behavior in a private copy.
+
 The runner executes the command and arguments after `--` literally.
 Use `bash -c` explicitly for shell expressions. When a command fails,
 ixprobe marks the run dirty, finishes the requested repetitions, and

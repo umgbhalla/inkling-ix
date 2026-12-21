@@ -35,3 +35,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   aliasing, bf16 cast bugs, static extents, disassembly, MTL4).
 - `PERF2-IXLEAN-KERNELS.md`: block-code layout coordination + GEMV probe plan; head-screen bound/FP
   hazards; ix-lean real activations now favor 5-bit head screen (median 2 rows on 26 positions).
+- `METAL-PERF2-HEADSCREEN.md`: 5-bit head screen GPU on real activations; unpacked-byte screen
+  pipeline 1.44× faster than full raw head (median 14 candidates, winner kept 151/151, gather
+  bit-exact), table 490MB vs 922MB; packed 5-bit decode too slow (164 GB/s) → rejected.

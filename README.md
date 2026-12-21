@@ -35,6 +35,8 @@ Status: specification. No engine code yet.
 - spec/15-perf-search.md — self-improving search for max prefill/decode across token ranges
 - spec/16-formal-system.md — end-to-end correctness theorem, proof chain, trusted base
 - spec/17-strategy.md — weight format, lossless compression, drafters, build order
+- ref/README.md — readable CPU reference that runs the official weights
+- probes/results/REAL-ACTIVATIONS.md — which ideas survive on real activations
 - spec/18-moonshots.md — certified head, zero-skip experts, bit-identical speculation, copy mode
 | [packets/BOARD.md](packets/BOARD.md) | Packet board |
 | [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |

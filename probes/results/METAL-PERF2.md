@@ -188,6 +188,16 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   code bandwidth vs raw 316–515 GB/s; 27.3% fewer bytes): ALU/instruction-bound. **Fails keep gate**
   (≤0.85×) and hits kill gate (≥1.00×) → do not adopt as-is; ix-astra P-BLOCK-GEMV tests fast decode.
 
+## 5-bit head screen GPU probe (`METAL-PERF2-HEADSCREEN.md`) [M]
+- Real weights + 151 real positions (`chat.npz`, y float32, median ||y||=182.7): candidate counts
+  median 14 / p90 113 / max 2708, 0 over cap; **winner kept 151/151, gather bit-exact 151/151,
+  top1 agree 151/151**.
+- Packed 5-bit decode (317 MB table) only 164 GB/s, slower than raw baseline (0.94x) → reject.
+- Unpacked-byte 5-bit codes (490 MB table vs 922 MB raw): screen8 kernel 1.13 ms vs baseline
+  1.83 ms (1.61x); single-command-buffer screen8→reduce→indirect-gather **1271 vs 1828 µs =
+  1.44x** speedup (meets ≥1.15x gate). Reduce ~102 µs is next optimization target. Formal
+  certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
+
 ## No clear gain / cautions
 - Attention fusion via cooperative tensors: web reports 3.6–9× loss [S]; not attempted.
 - MPP int4b on M4: expected no native speed win; not runtime-benchmarked (host packing/hazard); compile-only

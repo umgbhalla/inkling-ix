@@ -27,3 +27,4 @@
 | E-EXPERTS | T-MODEL | built | - | ix-astra |
 | E-QUANT-NV | T-MODEL | built | - | ix-astra |
 | P-SHARED-LEASE | T-HW | built | - | ix-astra |
+| P-PROBE-EXIT | T-HW | ready | - | - |

@@ -22,3 +22,7 @@ was flagged for external CPU activity. Its provisional W13 / W2 [S]
 throughput was 386 / 345 GB/s [M] versus 287 / 248 GB/s [M] for the paired
 kernel and 476 / 488 GB/s [M] for reads. No raw-speed claim.
 [Method](../probes/weights/experts/README.md).
+
+Clean repeat supersedes provisional timing. W13 and W2 [S] reached
+392.27 and 348.17 GB/s [M], respectively. All words matched.
+See [the raw run](../probes/weights/experts/clean.txt).

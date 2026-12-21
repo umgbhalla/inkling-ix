@@ -1,0 +1,12 @@
+probe=ixperf-nv-final run=1 clean=1 reasons=none
+wall_s=0.253
+pre_load=3.87 pre_gpu=0 post_load=3.87 post_gpu=0 max_other_cpu=21.7
+on_ac=1 macos=25F84 model=Mac16,6
+w13 visits=8 experts=8 rows=2304 cols=2304 bytes_per_visit=23887872
+read_weights mismatches=0 gpu_min=46.49 gpu_us=47.51 gpu_max=72.38 wall_us=51.79 GBps=502.82
+expert_pair mismatches=0 gpu_min=82.52 gpu_us=84.83 gpu_max=215.28 wall_us=89.50 GBps=281.59
+expert_eight mismatches=0 gpu_min=59.59 gpu_us=60.90 gpu_max=98.46 wall_us=65.76 GBps=392.27
+w2 visits=8 experts=8 rows=2304 cols=1152 bytes_per_visit=11943936
+read_weights mismatches=0 gpu_min=21.47 gpu_us=22.16 gpu_max=22.74 wall_us=27.59 GBps=539.06
+expert_pair mismatches=0 gpu_min=47.33 gpu_us=49.23 gpu_max=50.67 wall_us=54.23 GBps=242.63
+expert_eight mismatches=0 gpu_min=33.34 gpu_us=34.31 gpu_max=36.16 wall_us=39.24 GBps=348.17

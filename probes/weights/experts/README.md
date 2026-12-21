@@ -51,3 +51,16 @@ same planes and verifies every page against CPU. It does no matrix arithmetic.
 The wider kernel improved over the paired implementation. It did not reach
 read-only throughput. These are projection measurements only. They exclude
 routing, quantization, activation, combine and all other model work.
+
+## Clean repeat
+
+[Recorded measurements](clean.txt) on Mac16,6 [M], build 25F84 [M], normal
+GPU scheduling via ixprobe. Load gate 4 [S]. The CPU checked all pair
+table values including signed zero. Both paths matched all 294912 [M]
+output words. The read-only checksums matched too. Use this run instead
+of the earlier timing with competing CPU activity.
+
+| Matrix | Packed bytes per visit [M] | Read GB/s [M] | Pair GB/s [M] | Wider GB/s [M] | Pair us [M] | Wider us [M] |
+|---|---:|---:|---:|---:|---:|---:|
+| W13 [S] | 23887872 | 502.82 | 281.59 | 392.27 | 84.83 | 60.90 |
+| W2 [S] | 11943936 | 539.06 | 242.63 | 348.17 | 49.23 | 34.31 |

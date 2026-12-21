@@ -3,7 +3,7 @@
 Date: 2026-12-22. Owner: ix-metal. Sources: `probes/metal-undoc/head_screen.metal`,
 `probes/metal-undoc/head_screen_probe.swift`, `probes/metal-undoc/head_screen_prep.py`.
 Raw output: `probes/results/METAL-PERF2-headscreen.txt`, clean ixprobe run
-`probes/results/clean/METAL-perf2-headscreen/run-1.{out,meta}` (clean=1, wall 11.88 s,
+`probes/results/clean/METAL-perf2-headscreen/run-1.{out,meta}` (clean=1, wall 16.25 s,
 no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
 
 ## Data and layout
@@ -52,19 +52,36 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
   temperature are not exercised (greedy logits only), NaN/Inf/tie fallback and Lean integration
   remain per `PERF2-IXLEAN-KERNELS.md`; ix-lean asks NaN/Inf → full-head fallback.
 
+## NaN/Inf-to-full-head fallback + softcap/temperature/Gumbel validation [M]
+- Reducer (`head_max_partial` resets `count=0, fallback=0`; `head_compact` sets `fallback=1` on
+  any non-finite low/high or candidate overflow `pos >= cap`) now supports full-head fallback.
+  `FALLBACK_TEST nan=1 inf=1 clean=0` confirms injected NaN and +Inf row errors trigger fallback
+  and clean data does not. (During development the seeded Gumbel `u` could round to 1.0 in f32,
+  producing +Inf noise and triggering fallback on 6/471 positions; caught by fallback, fixed by
+  clamping `u` to `[1e-7, 0.9999999]`.)
+- **Softcap + temperature + seeded Gumbel path** (`head_screen5f_final` applies monotone
+  `30*tanh(x/30)`, divides by T, adds deterministic per-row Gumbel noise before bounds; parallel
+  `head_baseline_final` and `head_gather_final` use the identical formula/seed):
+  - T=0.7, seed=12345, 471 positions: median 10, p90 153, max 2962, fallback 0, over_cap 0,
+    **kept_winner 471/471, gather_bit_exact 471/471, top1_agree 471/471**.
+  - T=0.5, seed=777, 471 positions: median 6, p90 155, max 4860, fallback 0, over_cap 0,
+    **kept_winner 471/471, gather_bit_exact 471/471, top1_agree 471/471**.
+  - Final-score batched pipeline T=0.7: **747 µs vs 1778 µs full final baseline = 2.38×**.
+
 ## Timing (M=1 head phase) [M]
 - Interleaved ABAB same process (median of 5 rounds):
-  baseline **1861 µs** (495 GB/s, 922 MB); `head_screen5f` **674 µs** (471 GB/s, 317 MB) →
-  **2.76×** screen-only; `head_screen8` 1143 µs (1.63×).
+  baseline **1782 µs** (517 GB/s, 922 MB); `head_screen5f` **672 µs** (471 GB/s, 317 MB) →
+  **2.65×** screen-only; `head_screen8` 1132 µs (1.57×).
 - **Batched full pipeline vs baseline** (each token = screen→reduce→indirect gather in one
   command buffer; 10 tokens/batch, ABAB 5 rounds):
-  **fast-packed pipeline 717 µs/token vs baseline 1812 µs/token = 2.53× speedup**
-  (meets ≥1.15× gate with margin; count0=1 expected); unpacked-byte pipeline 1184 vs 1820 µs
-  = 1.54×.
+  **fast-packed pipeline 718 µs/token vs baseline 1780 µs/token = 2.48× speedup**
+  (meets ≥1.15× gate with margin; count0=1 expected); unpacked-byte pipeline 1178 vs 1789 µs
+  = 1.52×.
 - Byte effect: packet table 316.9 MB vs raw head 922 MB (−605 MB/token, 2.91× fewer head bytes).
   Screen kernel is at 94% of measured bandwidth roof; reduce 40 µs is the remaining overhead.
 - Separated per-position sync loops show lower ratios (host sync/GPU clock gaps dominate);
   production must batch/pipeline screen→reduce→gather and avoid host readback (indirect works).
 - Verdict: **fast-packed 5-bit head screen is a clear win on real activations** (471 positions,
-  median 5 rows, winner kept 471/471, gather bit-exact, 2.53× head-phase speedup, 605 MB/token saved), pending
-  formal certificate hardening and validation on more/mixed texts.
+  median 5 rows, winner kept 471/471, gather bit-exact, 2.48× greedy / 2.38× final-score pipeline
+  speedup, 605 MB/token saved, NaN/Inf fallback tested, softcap/temperature/seeded-Gumbel path
+  471/471 exact). Remaining: formal hnorm interval proof + production integration.

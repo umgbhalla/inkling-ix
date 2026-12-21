@@ -61,8 +61,10 @@ no kernel panic/GPU reset; lease free.
   follow-up P-BLOCK-GEMV with ix-astra.
 - Head-screen GPU probe (`METAL-PERF2-HEADSCREEN.md`): 5-bit screen on 471 real positions
   (chat/prose/code): conservative margin + outward rounding, median 5 candidates, p90 149, max
-  3926, winner kept 471/471, gather bit-exact; fast-packed 5f screen 674us vs baseline 1861us =
-  2.76x; parallel reduce 105→42us; batched pipeline **717 vs 1812us = 2.53x**, table 317MB vs 922MB.
+  3926, winner kept 471/471, gather bit-exact; NaN/Inf full-head fallback tested; softcap+temp+
+  seeded-Gumbel path 471/471 exact (T=0.7/0.5); fast-packed 5f screen 672us vs baseline 1782us =
+  2.65x; pipeline **718 vs 1780us = 2.48x**; final-score pipeline **747 vs 1778us = 2.38x**;
+  table 317MB vs 922MB.
 - Ix-lean kernel designs (`PERF2-IXLEAN-KERNELS.md`): confirmed blockpack descriptor layout matches
   BlockCode.lean; realistic codec ~2.58–2.59 GB/token (saves ~0.91 GB vs raw); GPU GEMV probe plan
   bitwise identical accumulation order. Head screen: fp16-scale 6-bit copy 0.3745 GB; real ||y||≈250–270

@@ -193,9 +193,12 @@ matmul: column 0 = 2048 at k=0 + 1.0×255; exact fp32 sum **2303.0**. MPP bf16�
   conservative gamma_D margin + outward kernel rounding; candidate counts median 5 / p90 149 /
   max 3926, 0 over cap; **winner kept 471/471, gather bit-exact 471/471, top1 agree 471/471**.
 - Naive packed 5-bit decode 164 GB/s (0.94x, reject); unpacked-byte 490 MB screen 1.12 ms (1.61x).
-- **Fast packed 5f** (4 lanes/block, 8 codes/lane from 5 bytes): 674 µs vs baseline 1861 µs =
-  **2.76x screen-only** at 471 GB/s reading only 317 MB. Parallel two-stage reduce cut 105→42 µs;
-  batched screen5f→reduce→indirect-gather pipeline **717 vs 1812 µs = 2.53x** (meets ≥1.15x gate).
+- **Fast packed 5f** (4 lanes/block, 8 codes/lane from 5 bytes): 672 µs vs baseline 1782 µs =
+  **2.65x screen-only** at 471 GB/s reading only 317 MB. Parallel two-stage reduce cut 105→42 µs;
+  batched screen5f→reduce→indirect-gather pipeline **718 vs 1780 µs = 2.48x** (meets ≥1.15x gate).
+- NaN/Inf-to-full-head fallback in reducer tested (`nan=1 inf=1 clean=0`); softcap+temp+seeded
+  Gumbel path validated 471/471 exact for T=0.7/seed=12345 and T=0.5/seed=777, final pipeline
+  **747 vs 1778 µs = 2.38x**.
   Formal certificate hardening (outward rounding, screen/prod error, softcap/Gumbel) still required.
 
 ## No clear gain / cautions

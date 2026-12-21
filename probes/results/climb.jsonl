@@ -14,7 +14,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"lossless-bf16","title":"Lossless bf16 block code: 3.50 → 2.56 GB per token","kind":"ceiling","label":"E","value":106,"unit":"tok/s","exactness":"L1","note":"Size is measured on the real weights. GPU unpack speed is not measured.","source":"probes/results/WEIGHT-ENTROPY.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -46,7 +78,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"drafting-8","title":"8-token drafting, Instruct acceptance of 3.84","kind":"ceiling","label":"E","value":127,"unit":"tok/s","exactness":"token-exact","note":"Acceptance on Base is unknown.","source":"spec/18-moonshots.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -78,7 +142,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"bar-mlx","title":"MLX, official weights, M4 Max","kind":"bar","label":"S","value":39.3,"unit":"tok/s","exactness":"","note":"Other people's number.","source":"spec/18-moonshots.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -110,7 +206,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"dram","title":"DRAM read bandwidth","kind":"hardware","label":"M","value":510,"unit":"GB/s","exactness":"","note":"","source":"probes/results/CLEAN.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -142,7 +270,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"mtl4","title":"8-dispatch step on a Metal 4 queue: 142.1 → 71.0 µs","kind":"hardware","label":"M","value":71,"unit":"µs","exactness":"","note":"2× faster submission","source":"probes/results/METAL-UNDOC.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -174,7 +334,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"proof-slots","title":"Cache slot mapping is a bijection","kind":"proof","label":"M","value":1,"unit":"proved","exactness":"","note":"Lean, S1","source":"lean/spec/IxSpec/Slots.lean"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -206,7 +398,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:11:24Z","id":"proof-softmax","title":"Softmax shift invariance and sink identity","kind":"proof","label":"M","value":1,"unit":"proved","exactness":"","note":"Lean, A3 and A4","source":"lean/spec/IxSpec/Softmax.lean"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -238,7 +462,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-rejection","title":"Rejection sampling keeps the exact distribution","note":"Lean, L2, by ix-metal","source":"lean/spec/IxSpec/Speculation.lean"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -270,7 +526,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-spec","title":"Drafting gives the same tokens as no drafting","note":"Lean, M2. Batched and single-token steps must give identical bits.","source":"lean/spec/IxSpec/NoLoss.lean"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -302,7 +590,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:13:14Z","value":1,"unit":"proved","kind":"proof","label":"M","exactness":"","id":"proof-blockcode","title":"Compressed weights decode to identical bits","note":"Lean, M4, for every 16-bit value.","source":"lean/spec/IxSpec/BlockCode.lean"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -334,7 +654,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t": "2026-12-21T20:14:38Z", "id": "metal-mtl4-ring", "title": "Metal 4 pipelined ring: 8-dispatch step 82.0 → 28.4 µs", "kind": "hardware", "label": "M", "value": 28.4, "unit": "µs", "exactness": "", "note": "2.89× host throughput over sync MTL4 (4 allocators/buffers in flight, 200 steps)", "source": "probes/results/METAL-PERF2.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -366,7 +718,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t": "2026-12-21T20:14:38Z", "id": "metal-bf16-accum", "title": "MPP bf16→f32 accumulates in fp32", "kind": "hardware", "label": "M", "value": 1, "unit": "verified", "exactness": "L4", "note": "Crafted 2048+255×1 gives 2303.0 exactly; no bf16 accumulation loss", "source": "probes/results/METAL-PERF2.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -398,7 +782,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t": "2026-12-21T20:14:38Z", "id": "metal-exact-tax", "title": "Precise math exactness tax: tanh 3.28× slower", "kind": "hardware", "label": "M", "value": 3.28, "unit": "×", "exactness": "L1", "note": "fast 100.51→precise 30.64 Gelem/s; tanh ULP 403→1; exp 1.29×, rsqrt 2.29×, log 1.73×, sigmoid 1.23×", "source": "probes/results/METAL-PERF2.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -430,7 +846,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:33:09Z","id":"certified-head","title":"Certified output head, 5 bits: 0.93 → 0.30 GB per token","kind":"ceiling","label":"E","value":99,"unit":"tok/s","exactness":"token-exact","note":"Pruning measured on 471 real positions: median 5 of 200,058 rows left. No kernel yet.","source":"probes/results/REAL-ACTIVATIONS.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -462,7 +910,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:33:09Z","id":"drafting-8","title":"Certified head + 8-token drafting, 3.84 accepted","kind":"ceiling","label":"E","value":184,"unit":"tok/s","exactness":"token-exact","note":"Expert sharing measured (28.8 for 8 tokens). Acceptance on Base is unknown.","source":"spec/18-moonshots.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -494,7 +974,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:33:09Z","id":"ref-model","title":"CPU reference runs the official weights","kind":"measured","label":"M","value":2.13,"unit":"nats","exactness":"","note":"Loss on 151 tokens of a fresh story. Paper 2.20, code 1.77. Not yet compared with SGLang.","source":"probes/results/REAL-ACTIVATIONS.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -526,6 +1038,22 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 {"t":"2026-12-21T20:33:09Z","id":"kill-zeroskip","title":"Skip expert columns under zero inputs","kind":"killed","label":"M","value":12.7,"unit":"% of bytes","exactness":"","note":"Proved exact, but below our 15% line. Parked.","source":"probes/results/REAL-ACTIVATIONS.md"}
 
 
@@ -542,8 +1070,32 @@
 
 
 
-{"t": "2026-12-21T20:43:04Z", "id": "metal-headscreen-5bit", "title": "5-bit head screen GPU (fast packed): 2.54× faster pipeline, real activations", "kind": "hardware", "label": "M", "value": 2.53, "unit": "×", "exactness": "greedy-token-exact", "note": "Conservative-margin 471 real positions (chat+prose+code): median 5, p90 149, max 3926 rows; kept winner 471/471, gather bit-exact; fast-packed 5f screen 674us vs raw 1861us (2.76x), batched pipeline 717 vs 1812us=2.53x; table 317MB vs 922MB; parallel reduce 42us", "source": "probes/results/METAL-PERF2-HEADSCREEN.md"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{"t": "2026-12-21T20:43:04Z", "id": "metal-headscreen-5bit", "title": "5-bit head screen GPU (fast packed): 2.54× faster pipeline, real activations", "kind": "hardware", "label": "M", "value": 2.48, "unit": "×", "exactness": "greedy-token-exact", "note": "471 real positions chat/prose/code: greedy median 5/max 3926, final softcap+temp+Gumbel T=0.7/T=0.5 471/471 exact, winner kept 471/471, gather bit-exact; NaN/Inf fallback tested; fast-packed 5f 672us vs raw 1782us (2.65x), pipeline 718 vs 1780us=2.48x, final pipeline 747 vs 1778us=2.38x; table 317MB vs 922MB", "source": "probes/results/METAL-PERF2-HEADSCREEN.md"}
 {"t":"2026-12-21T20:46:15Z","id":"head-gpu","title":"Certified 5-bit output head on the GPU: 1788 → 704 µs per token","kind":"measured","label":"M","value":2.54,"unit":"× faster","exactness":"token-exact","note":"Same bits as the ordinary head on 151 of 151 real positions. By ix-metal. Rounding margin not in the kernel yet.","source":"probes/results/METAL-PERF2-HEADSCREEN.md"}
+
+
+
+
+
+
+
+
 
 
 
@@ -555,7 +1107,15 @@
 
 
 
+
+
+
+
 {"t":"2026-12-21T20:46:59Z","id":"lossless-bf16","title":"Lossless compressed weights: smaller, but not faster","kind":"killed","label":"M","value":1.15,"unit":"× the time of raw","exactness":"L1","note":"Fixed 12-bit code against the best raw kernel, two of three cold sweeps (the third: 0.90). Bits identical. Not adopted.","source":"spec/18-moonshots.md"}
+
+
+
+
 
 
 

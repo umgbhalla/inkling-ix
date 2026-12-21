@@ -1,13 +1,17 @@
 HEADSCREEN positions=471 rows=200058 table_MB=316.9 hnorm_med=177.0
 CANDIDATES median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
-GPU_PER_POS screen_us=2883.5 reduce_us=48.9 baseline_us=2029.3 gather_us=19.0 total_head_us=2951.5 baseline_over_total=0.69x
+GPU_PER_POS screen_us=3200.0 reduce_us=55.8 baseline_us=2114.8 gather_us=20.6 total_head_us=3276.4 baseline_over_total=0.65x
 CANDIDATES8 median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
-GPU_PER_POS8 screen_us=2034.0 reduce_us=62.5 baseline_us=2175.6 gather_us=22.7 total_head_us=2119.2 baseline_over_total=1.03x
+GPU_PER_POS8 screen_us=2095.8 reduce_us=67.4 baseline_us=2201.8 gather_us=24.7 total_head_us=2187.9 baseline_over_total=1.01x
 CANDIDATES5F median=5 p90=149 max=3926 mean=84.97452229299363 fallback_over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
-PIPELINE8 positions=471 indirect=1 median=5 mean=85.0 over_cap=0 kept=471/471 bitexact=471/471 top1=471/471 total_wall_ms=1232.36 baseline_wall_ms=1187.59 wall_ratio=0.96x gpu_pipe_ms=1124.00 gpu_base_ms=1089.10 gpu_ratio=0.97x
-KERNEL_AB baseline_us=1860.6 (495 GB/s) screen5_us=1940.3 (163 GB/s) screen8_us=1142.6 (429 GB/s) screen5f_us=673.5 (471 GB/s) base/s5=0.96x base/s8=1.63x base/s5f=2.76x
-BATCH_REDUCE us=42.2
-BATCH_PIPE8 vs BASE pipeline_us=1184 baseline_us=1820 speedup=1.54x (count0=1 expected=1)
-BATCH_PIPE5F vs BASE pipeline_us=717 baseline_us=1812 speedup=2.53x (count0=1 expected=1)
-DIAG_SINGLE_SCREEN8 gpu_med_us=1120 wall_med_us=1281
-DIAG_SEQ_CMDBUF_SCREEN8 med_us=1276
+PIPELINE8 positions=471 indirect=1 median=5 mean=85.0 over_cap=0 kept=471/471 bitexact=471/471 top1=471/471 total_wall_ms=1221.07 baseline_wall_ms=1171.42 wall_ratio=0.96x gpu_pipe_ms=1111.07 gpu_base_ms=1071.46 gpu_ratio=0.96x
+KERNEL_AB baseline_us=1782.1 (517 GB/s) screen5_us=1940.4 (163 GB/s) screen8_us=1132.4 (432 GB/s) screen5f_us=672.3 (471 GB/s) base/s5=0.92x base/s8=1.57x base/s5f=2.65x
+BATCH_REDUCE us=41.8
+BATCH_PIPE8 vs BASE pipeline_us=1178 baseline_us=1781 speedup=1.51x (count0=1 expected=1)
+BATCH_PIPE5F vs BASE pipeline_us=718 baseline_us=1780 speedup=2.48x (count0=1 expected=1)
+DIAG_SINGLE_SCREEN8 gpu_med_us=1113 wall_med_us=1293
+DIAG_SEQ_CMDBUF_SCREEN8 med_us=1302
+FINAL softcap+temp+gumbel T=0.7 seed=12345 positions=471 median=10 p90=153 max=2962 fallback=0 over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
+FINAL softcap+temp+gumbel T=0.5 seed=777 positions=471 median=6 p90=155 max=4860 fallback=0 over_cap=0 kept_winner=471/471 gather_bit_exact=471/471 top1_agree=471/471
+FALLBACK_TEST nan=1 inf=1 clean=0 (nonzero => full-head fallback; clean=0 expected)
+BATCH_PIPE5F_FINAL vs BASE_FINAL T=0.7 pipeline_us=747 baseline_us=1778 speedup=2.38x

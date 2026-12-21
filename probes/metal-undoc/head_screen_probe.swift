@@ -17,6 +17,9 @@ let pScreen5f = pipe("head_screen5f")
 let pReduce = pipe("head_reduce")
 let pMaxPart = pipe("head_max_partial")
 let pCompact = pipe("head_compact")
+let pScreenFinal = pipe("head_screen5f_final")
+let pBaseFinal = pipe("head_baseline_final")
+let pGatherFinal = pipe("head_gather_final")
 let pBase = pipe("head_baseline")
 let pGather = pipe("head_gather")
 let q = dev.makeCommandQueue()!
@@ -49,6 +52,9 @@ let idsb = dev.makeBuffer(length: cap * 4, options: .storageModeShared)!
 let countb = dev.makeBuffer(length: 12, options: .storageModeShared)!
 let loOutb = dev.makeBuffer(length: 4, options: .storageModeShared)!
 let partialb = dev.makeBuffer(length: 128 * 4, options: .storageModeShared)!
+let fallbackb = dev.makeBuffer(length: 4, options: .storageModeShared)!
+let finalb = dev.makeBuffer(length: rows * 4, options: .storageModeShared)!
+let candFinalb = dev.makeBuffer(length: cap * 4, options: .storageModeShared)!
 let candLogitsb = dev.makeBuffer(length: cap * 4, options: .storageModeShared)!
 
 // Load raw unembed BF16 rows from safetensors.
@@ -87,6 +93,9 @@ for t in 0..<T {
 }
 let countp = countb.contents().bindMemory(to: UInt32.self, capacity: 3)
 countp[1] = 1; countp[2] = 1
+let fallbackp = fallbackb.contents().bindMemory(to: UInt32.self, capacity: 1)
+let finalp = finalb.contents().bindMemory(to: Float.self, capacity: rows)
+let candFinalp = candFinalb.contents().bindMemory(to: Float.self, capacity: cap)
 let logitsp = logitsb.contents().bindMemory(to: Float.self, capacity: rows)
 let idsp = idsb.contents().bindMemory(to: UInt32.self, capacity: cap)
 let candp = candLogitsb.contents().bindMemory(to: Float.self, capacity: cap)
@@ -157,6 +166,7 @@ func encReduce(_ e: MTLComputeCommandEncoder) {
   e.setBuffer(countb, offset: 0, index: 2)
   var rr = UInt32(rows)
   e.setBytes(&rr, length: 4, index: 3)
+  e.setBuffer(fallbackb, offset: 0, index: 4)
   e.dispatchThreadgroups(MTLSize(width: ng, height: 1, depth: 1),
                          threadsPerThreadgroup: MTLSize(width: nt, height: 1, depth: 1))
   e.memoryBarrier(scope: .buffers)
@@ -170,6 +180,8 @@ func encReduce(_ e: MTLComputeCommandEncoder) {
   e.setBytes(&rr2, length: 4, index: 5)
   e.setBytes(&cc, length: 4, index: 6)
   e.setBytes(&ngg, length: 4, index: 7)
+  e.setBuffer(lowb, offset: 0, index: 8)
+  e.setBuffer(fallbackb, offset: 0, index: 9)
   e.dispatchThreadgroups(MTLSize(width: ng, height: 1, depth: 1),
                          threadsPerThreadgroup: MTLSize(width: nt, height: 1, depth: 1))
 }
@@ -207,6 +219,123 @@ func encGatherIndirect(_ e: MTLComputeCommandEncoder, _ t: Int) {
   e.setBytes(&kk, length: 4, index: 5)
   e.dispatchThreadgroups(indirectBuffer: countb, indirectBufferOffset: 0,
                          threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
+}
+
+func encScreen5fFinal(_ e: MTLComputeCommandEncoder, _ t: Int, _ seed: UInt32, _ Tval: Float) {
+  e.setComputePipelineState(pScreenFinal)
+  e.setBuffer(codesb, offset: 0, index: 0)
+  e.setBuffer(scalesb, offset: 0, index: 1)
+  e.setBuffer(errb, offset: 0, index: 2)
+  e.setBuffer(hb, offset: t * D * 4, index: 3)
+  e.setBuffer(lowb, offset: 0, index: 4)
+  e.setBuffer(highb, offset: 0, index: 5)
+  var rr = UInt32(rows), nbb = UInt32(nb), hn = hnorm[t], pos = UInt32(t), sd = seed
+  var invT = 1.0 / Tval
+  e.setBytes(&rr, length: 4, index: 6)
+  e.setBytes(&nbb, length: 4, index: 7)
+  e.setBytes(&hn, length: 4, index: 8)
+  e.setBytes(&pos, length: 4, index: 9)
+  e.setBytes(&sd, length: 4, index: 10)
+  e.setBytes(&invT, length: 4, index: 11)
+  e.dispatchThreadgroups(MTLSize(width: rows, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+}
+func encBaseFinal(_ e: MTLComputeCommandEncoder, _ t: Int, _ seed: UInt32, _ Tval: Float) {
+  e.setComputePipelineState(pBaseFinal)
+  e.setBuffer(rawb, offset: 0, index: 0)
+  e.setBuffer(hb, offset: t * D * 4, index: 1)
+  e.setBuffer(finalb, offset: 0, index: 2)
+  var kk = UInt32(D), pos = UInt32(t), sd = seed
+  var invT = 1.0 / Tval
+  e.setBytes(&kk, length: 4, index: 3)
+  e.setBytes(&pos, length: 4, index: 4)
+  e.setBytes(&sd, length: 4, index: 5)
+  e.setBytes(&invT, length: 4, index: 6)
+  e.dispatchThreadgroups(MTLSize(width: rows, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
+}
+func encGatherFinal(_ e: MTLComputeCommandEncoder, _ t: Int, _ seed: UInt32, _ Tval: Float, _ n: Int) {
+  e.setComputePipelineState(pGatherFinal)
+  e.setBuffer(rawb, offset: 0, index: 0)
+  e.setBuffer(hb, offset: t * D * 4, index: 1)
+  e.setBuffer(idsb, offset: 0, index: 2)
+  e.setBuffer(countb, offset: 0, index: 3)
+  e.setBuffer(candFinalb, offset: 0, index: 4)
+  var kk = UInt32(D), pos = UInt32(t), sd = seed
+  var invT = 1.0 / Tval
+  e.setBytes(&kk, length: 4, index: 5)
+  e.setBytes(&pos, length: 4, index: 6)
+  e.setBytes(&sd, length: 4, index: 7)
+  e.setBytes(&invT, length: 4, index: 8)
+  e.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
+                         threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
+}
+func encGatherFinalIndirect(_ e: MTLComputeCommandEncoder, _ t: Int, _ seed: UInt32, _ Tval: Float) {
+  e.setComputePipelineState(pGatherFinal)
+  e.setBuffer(rawb, offset: 0, index: 0)
+  e.setBuffer(hb, offset: t * D * 4, index: 1)
+  e.setBuffer(idsb, offset: 0, index: 2)
+  e.setBuffer(countb, offset: 0, index: 3)
+  e.setBuffer(candFinalb, offset: 0, index: 4)
+  var kk = UInt32(D), pos = UInt32(t), sd = seed
+  var invT = 1.0 / Tval
+  e.setBytes(&kk, length: 4, index: 5)
+  e.setBytes(&pos, length: 4, index: 6)
+  e.setBytes(&sd, length: 4, index: 7)
+  e.setBytes(&invT, length: 4, index: 8)
+  e.dispatchThreadgroups(indirectBuffer: countb, indirectBufferOffset: 0,
+                         threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
+}
+
+// Final-score path validation (softcap 30*tanh(x/30), temperature, seeded Gumbel).
+func validateFinal(_ Tval: Float, _ seed: UInt32, _ label: String) {
+  var cc: [Int] = []
+  var kept = 0, bitExact = 0, topOk = 0, fb = 0, overCap = 0
+  for t in 0..<T {
+    do {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encScreen5fFinal(e, t, seed, Tval); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    do {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encReduce(e); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    let n = Int(countp[0])
+    let bad = fallbackp[0]
+    cc.append(n)
+    if bad != 0 { fb += 1 }
+    if n > cap { overCap += 1 }
+    let ng = min(n, cap)
+    do {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encBaseFinal(e, t, seed, Tval); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    var win = 0
+    var best = -Float.infinity
+    for i in 0..<rows { let v = finalp[i]; if v > best { best = v; win = i } }
+    if ng > 0 {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encGatherFinal(e, t, seed, Tval, ng); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    var found = false, badBits = 0
+    var bestCand = -Float.infinity
+    var bestId = -1
+    for j in 0..<ng {
+      let id = Int(idsp[j])
+      if id == win { found = true }
+      if candFinalp[j].bitPattern != finalp[id].bitPattern { badBits += 1 }
+      if j == 0 || candFinalp[j] > bestCand { bestCand = candFinalp[j]; bestId = id }
+    }
+    if found { kept += 1 }
+    if badBits == 0 { bitExact += 1 }
+    if bestId == win { topOk += 1 }
+  }
+  let scc = cc.sorted()
+  print("FINAL \(label) T=\(Tval) seed=\(seed) positions=\(T) median=\(scc[scc.count/2]) p90=\(scc[Int(Double(scc.count-1)*0.9)]) max=\(scc.last!) fallback=\(fb) over_cap=\(overCap) kept_winner=\(kept)/\(T) gather_bit_exact=\(bitExact)/\(T) top1_agree=\(topOk)/\(T)")
 }
 
 // Correctness + GPU-timed per-position pass.
@@ -581,4 +710,77 @@ do {
   }
   seqW.sort()
   print(String(format: "DIAG_SEQ_CMDBUF_SCREEN8 med_us=%.0f", seqW[seqW.count / 2]))
+}
+
+
+// Softcap / temperature / seeded Gumbel validation on all real positions.
+validateFinal(0.7, 12345, "softcap+temp+gumbel")
+validateFinal(0.5, 777, "softcap+temp+gumbel")
+
+// NaN/Inf weight/row-error fallback check.
+do {
+  let errp = errb.contents().bindMemory(to: Float.self, capacity: rows)
+  let orig = errp[0]
+  func runFallbackCheck() -> UInt32 {
+    countp[0] = 0
+    fallbackp[0] = 0
+    do {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encScreen5f(e, 0); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    do {
+      let cmd = q.makeCommandBuffer()!
+      let e = cmd.makeComputeCommandEncoder()!
+      encReduce(e); e.endEncoding(); cmd.commit(); cmd.waitUntilCompleted()
+    }
+    return fallbackp[0]
+  }
+  errp[0] = Float.nan
+  let fNaN = runFallbackCheck()
+  errp[0] = Float.infinity
+  let fInf = runFallbackCheck()
+  errp[0] = orig
+  let fClean = runFallbackCheck()
+  print("FALLBACK_TEST nan=\(fNaN) inf=\(fInf) clean=\(fClean) (nonzero => full-head fallback; clean=0 expected)")
+  if fNaN == 0 || fInf == 0 || fClean != 0 { print("FALLBACK_TEST FAIL"); exit(7) }
+}
+
+// Final-score timing: fast-packed final pipeline vs full final baseline (T=0.7 seed=12345).
+do {
+  let Tval: Float = 0.7, seed: UInt32 = 12345
+  var bp: [Double] = [], bb: [Double] = []
+  func batchPipeF() -> Double {
+    let reps = 10
+    let cmd = q.makeCommandBuffer()!
+    for _ in 0..<reps {
+      let e1 = cmd.makeComputeCommandEncoder()!
+      encScreen5fFinal(e1, 0, seed, Tval); e1.endEncoding()
+      let e2 = cmd.makeComputeCommandEncoder()!
+      encReduce(e2); e2.endEncoding()
+      let e3 = cmd.makeComputeCommandEncoder()!
+      encGatherFinalIndirect(e3, 0, seed, Tval); e3.endEncoding()
+    }
+    let t0 = CFAbsoluteTimeGetCurrent()
+    cmd.commit(); cmd.waitUntilCompleted()
+    return (CFAbsoluteTimeGetCurrent() - t0) / Double(reps)
+  }
+  func batchBaseF() -> Double {
+    let reps = 10
+    let cmd = q.makeCommandBuffer()!
+    for _ in 0..<reps {
+      let e = cmd.makeComputeCommandEncoder()!
+      encBaseFinal(e, 0, seed, Tval); e.endEncoding()
+    }
+    let t0 = CFAbsoluteTimeGetCurrent()
+    cmd.commit(); cmd.waitUntilCompleted()
+    return (CFAbsoluteTimeGetCurrent() - t0) / Double(reps)
+  }
+  _ = batchPipeF(); _ = batchBaseF()
+  for _ in 0..<5 {
+    bp.append(batchPipeF()); bb.append(batchBaseF())
+    bb.append(batchBaseF()); bp.append(batchPipeF())
+  }
+  let mpb = bp.sorted()[bp.count / 2], mbb = bb.sorted()[bb.count / 2]
+  print(String(format: "BATCH_PIPE5F_FINAL vs BASE_FINAL T=0.7 pipeline_us=%.0f baseline_us=%.0f speedup=%.2fx", mpb * 1e6, mbb * 1e6, mbb / mpb))
 }

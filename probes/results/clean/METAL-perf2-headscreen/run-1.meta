@@ -1,6 +1,6 @@
 probe=METAL-perf2-headscreen run=1 clean=1 reasons=none
-cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix && timeout 140 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/head_screen_probe /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/head_screen.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/headscreen /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors
-wall_s=11.883
-pre_load=3.01 pre_gpu=0 post_load=2.79 post_gpu=0 max_other_cpu=101
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix && timeout 170 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/head_screen_probe /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/head_screen.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/headscreen /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors
+wall_s=16.249
+pre_load=2.37 pre_gpu=0 post_load=2.00 post_gpu=0 max_other_cpu=28.3
 on_ac=1 macos=25F84 model=Mac16,6
-disk_free_kb_before=294061944 after=293899808
+disk_free_kb_before=290168932 after=290003704

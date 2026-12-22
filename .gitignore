@@ -1,6 +1,5 @@
 # Built by our scripts, never by hand
-/engine/build/
-/engine/build-instruct/
+/engine/build*/
 /vectors/
 lean/**/.lake/
 __pycache__/
@@ -21,6 +20,12 @@ probes/.bin/
 probes/.lease/
 .DS_Store
 
-# Large or throwaway data. Evidence that a page cites is added with git add -f.
+# Every run of probes/harness/ixprobe writes a folder here. If a page cites a run, add its .out and .meta with git add -f.
+/probes/results/clean/
+# These list the programs running on the Mac. Never add them.
+*.trace
+*.therm
+
+# Large or throwaway data
 *.npz
-/probes/results/clean/ixl-*/
+*.hidden

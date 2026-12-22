@@ -1,0 +1,16 @@
+====BASE
+prompt 26 tokens in 0.31 s | decode 31 tokens: 64.9 tok/s, 15.41 ms wall, 15.33 ms GPU per token
+  1.078 ms  48 x    22.5 us  attention_all
+  0.619 ms  44 x    14.1 us  attn_res_norm
+  0.548 ms  52 x    10.5 us  attn_res
+  0.329 ms  54 x     6.1 us  rms_norm
+  0.223 ms  48 x     4.6 us  pair_norm
+ 16.246 ms in stages, 20.335 ms first start to last end
+====NEW
+prompt 26 tokens in 0.33 s | decode 31 tokens: 63.9 tok/s, 15.66 ms wall, 15.61 ms GPU per token
+  1.083 ms  48 x    22.6 us  attention_all
+  0.574 ms  44 x    13.0 us  attn_res_norm
+  0.536 ms  52 x    10.3 us  attn_res
+  0.310 ms  54 x     5.7 us  rms_norm
+  0.214 ms  48 x     4.5 us  pair_norm
+ 15.954 ms in stages, 20.183 ms first start to last end

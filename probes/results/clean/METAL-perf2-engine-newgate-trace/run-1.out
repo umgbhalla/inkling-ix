@@ -1,0 +1,3 @@
+TRACE_IDENTICAL_VS_F88=0
+prompt 26 tokens in 0.30 s | decode 127 tokens: 66.4 tok/s, 15.05 ms wall, 15.04 ms GPU per token
+prompt 26 tokens in 0.31 s | decode 127 tokens: 67.0 tok/s, 14.92 ms wall, 14.91 ms GPU per token

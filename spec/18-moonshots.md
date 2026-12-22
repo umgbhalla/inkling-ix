@@ -63,6 +63,7 @@ Draft acceptance on Base with the three published drafters. It is now the larges
 |---|---|---|
 | M1 | NoLoss.screen_sound, bounds_transfer, SumError.error_bound, SumError.certified_head | Row error norms, |h| and the radius computed with upward rounding, rounding margin included; the final cap, temperature and noise computed monotonically; NaN or Inf -> full head |
 | M2 | NoLoss.spec_bit_identical | Same bits for a token whether run alone or in a batch |
+| M2 in the engine | DraftLoop.engine_eq_plain: rings of 32 and 1,280 rows, steps of up to 29 tokens, stale rows of rejected guesses, any drafter | A chunk equals one-token steps (tested, matrix part proved in SumOrder); the Lean model matches the Swift loop and what each kernel reads (by eye) |
 | M3 | NoLoss.zero_skip (reals), zero_skip_float (any rounding, fixed order) | Hardware fact: fma(w, 0, acc) = acc for finite w and acc other than -0. Columns must stay in their original SIMD lane |
 | M4 | BlockCode.decode_encode, encode_lt | The packer checks exponent <= top and the width for every block |
 

@@ -1,0 +1,75 @@
+diff --git a/engine/Engine.swift b/engine/Engine.swift
+index 50ee11f..921f699 100644
+--- a/engine/Engine.swift
++++ b/engine/Engine.swift
+@@ -322 +322,4 @@ final class Engine {
+-    private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref) {
++    /// One group per token. R and the output move with the token. The query
++    /// and optional norm gain are shared weights. Only large prompt chunks
++    /// consistently saved substantial CPU time in the paired encoding test.
++    private func residualGroups(_ kernel: String, _ buffers: [Ref], _ sources: [Int], _ plus: Int?, _ queries: Int) {
+@@ -327 +330,9 @@ final class Engine {
+-        groups("attn_res", [at("R"), query, out], a, 1, by: 768)
++        if active.count >= 128, (pipes[kernel + "_chunk"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 768 {
++            group(kernel + "_chunk", buffers, (a, UInt32(arena.size / 4)),
++                  active.count, by: 768, token: active.lowerBound)
++        } else {
++            groups(kernel, buffers, a, 1, by: 768)
++        }
++    }
++    private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref) {
++        residualGroups("attn_res", [at("R"), query, out], sources, plus, queries)
+@@ -330,5 +341 @@ final class Engine {
+-        struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
+-        let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
+-        let a = Args(nsrc: UInt32(sources.count), nq: 1, add: Int32(plus ?? -1),
+-                     src: (s[0], s[1], s[2], s[3], s[4], s[5]))
+-        groups("attn_res_norm", [at("R"), query, weight(gain), out], a, 1, by: 768)
++        residualGroups("attn_res_norm", [at("R"), query, weight(gain), out], sources, plus, 1)
+diff --git a/engine/kernels/stream.metal b/engine/kernels/stream.metal
+index f579316..c461a09 100644
+--- a/engine/kernels/stream.metal
++++ b/engine/kernels/stream.metal
+@@ -50,0 +51,10 @@ struct ResArgs { uint nsrc, nq; int add; uint src[6]; };
++struct ResChunkArgs { ResArgs row; uint stride; };
++
++// The host binds token zero of this dispatch. Only the chunk kernels
++// need a stride. Keep the original arguments for one-token calls.
++inline constant ResArgs &row_args(constant ResArgs &a) { return a; }
++inline constant ResArgs &row_args(constant ResChunkArgs &a) { return a.row; }
++inline uint row_stride(constant ResArgs &) { return 0; }
++inline uint row_stride(constant ResChunkArgs &a) { return a.stride; }
++
++template <typename Args>
+@@ -52,2 +62,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q
+-                     device float *out [[buffer(2)]], constant ResArgs &a [[buffer(3)]],
+-                     uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
++                     device float *out [[buffer(2)]], constant Args &args [[buffer(3)]],
++                     uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
++                     uint token [[threadgroup_position_in_grid]]) {
++    constant ResArgs &a = row_args(args);
++    uint off = token * row_stride(args);
++    R += off;
++    out += off;
+@@ -145,0 +161,4 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q
++template [[host_name("attn_res")]] kernel void attn_res<ResArgs>(
++    device const float *, device const float *, device float *, constant ResArgs &, uint, uint, uint);
++template [[host_name("attn_res_chunk")]] kernel void attn_res<ResChunkArgs>(
++    device const float *, device const float *, device float *, constant ResChunkArgs &, uint, uint, uint);
+@@ -283,0 +303 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist
++template <typename Args>
+@@ -286,2 +306,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
+-                          constant ResArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
+-                          uint sg [[simdgroup_index_in_threadgroup]]) {
++                          constant Args &args [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
++                          uint sg [[simdgroup_index_in_threadgroup]],
++                          uint token [[threadgroup_position_in_grid]]) {
++    constant ResArgs &a = row_args(args);
++    uint off = token * row_stride(args);
++    R += off;
++    out += off;
+@@ -363,0 +389,4 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
++template [[host_name("attn_res_norm")]] kernel void attn_res_norm<ResArgs>(
++    device const float *, device const float *, device const ushort *, device float *, constant ResArgs &, uint, uint, uint);
++template [[host_name("attn_res_norm_chunk")]] kernel void attn_res_norm<ResChunkArgs>(
++    device const float *, device const float *, device const ushort *, device float *, constant ResChunkArgs &, uint, uint, uint);

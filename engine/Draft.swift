@@ -40,7 +40,7 @@ struct DraftPace {
     var plain = 15.1
     /// Steps left without drafting.
     private(set) var rest = 0
-    private var pause = 8, recent = 5.0
+    private var pause = 8, recent = 10.0  // recent: ms saved per round, averaged
     /// CPU ms to encode a step that was not encoded ahead.
     var encode = 4.0
     /// How often each guess count was chosen lately.
@@ -74,11 +74,11 @@ struct DraftPace {
     }
     /// After a round of drafting and checking that took `ms` and gave `tokens`.
     mutating func learn(tokens: Int, ms: Double) {
-        recent = 0.75 * recent + 0.25 * (Double(tokens) * plain - ms)
+        recent += 0.1 * (Double(tokens) * plain - ms - recent)
         if recent < 0 {
             rest = pause
-            pause = min(2 * pause, 64)
-            recent = 2
+            pause = min(2 * pause, 16)
+            recent = 5
         } else if recent > 6 { pause = 8 }
     }
     mutating func rested(_ steps: Int = 1) { rest = max(rest - steps, 0) }

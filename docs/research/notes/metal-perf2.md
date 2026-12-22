@@ -103,3 +103,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   trace identical, 128 IDs match; clean profile 15.640ms stages / 67.1 tok/s). Rejected hash-equal
   attention variants: shared local scores, shared/tid0/explicit/loop r. Leaves wo_conv/head_screen to
   ix-lean/ix-astra; rebase on new sum-order gate after merge.
+- `ENGINE-ATTN-NORM-CACHE.md` sec 4: attn_res/attn_res_norm per-source reductions now run in
+  parallel lanes (same per-source order) and norm write pass caches 9 uS values; hash-equal
+  1.08-1.14x res/norm; clean paired A/B +0.43 tok/s (-0.095 ms GPU), profile attn_res 0.527ms,
+  attn_res_norm 0.547ms; trace identical + 128 IDs.
+- New sum-order/head gate `f88f664` rebase verified: bit-identical trace vs `f88f664`, 128 IDs
+  match, check.py final y error 0.7282, loss 1.1171 vs ref 1.1144 (top1 .840, KL .00318).
+  `ENGINE-ATTN-NORM-CACHE.md` sec 5.

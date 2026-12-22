@@ -56,57 +56,46 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         if (simd_is_first()) part[sg][n] = sum;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup float rS[5];
+    threadgroup float4 eS[5];
+    if (tid < a.nsrc) {
+        float4 sum = 0;
+        for (uint i = 0; i < 24; i++) sum += part[i][tid];
+        float r = 1.0f / sqrt(sum.x / H + EPS);
+        rS[tid] = r;
+        eS[tid] = float4(sum.y, sum.z, sum.w, 0.0f) * r;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     threadgroup float4 pS[5];
     threadgroup float3 zS;
     if (tid == 0) {
         if (many) {
-            float r[5];
             float3 e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) {
-                float4 sum = 0;
-                for (uint i = 0; i < 24; i++) sum += part[i][n];
-                r[n] = 1.0f / sqrt(sum.x / H + EPS);
-                e[n] = sum.yzw * r[n];
-                top = max(top, e[n]);
-            }
+            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].xyz; top = max(top, e[n]); }
             for (uint n = 0; n < a.nsrc; n++) {
                 float3 p = exp(e[n] - top);
                 z += p;
-                p *= r[n];
+                p *= rS[n];
                 pS[n] = float4(p, 0.0f);
             }
             zS = z;
         } else if (two) {
-            float r[5];
             float2 e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) {
-                float4 sum = 0;
-                for (uint i = 0; i < 24; i++) sum += part[i][n];
-                r[n] = 1.0f / sqrt(sum.x / H + EPS);
-                e[n] = float2(sum.y, sum.z) * r[n];
-                top = max(top, e[n]);
-            }
+            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].xy; top = max(top, e[n]); }
             for (uint n = 0; n < a.nsrc; n++) {
                 float2 p = exp(e[n] - top);
                 z += p;
-                p *= r[n];
+                p *= rS[n];
                 pS[n] = float4(p.x, p.y, 0.0f, 0.0f);
             }
             zS = float3(z.x, z.y, 1.0f);
         } else {
-            float r[5];
             float e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) {
-                float4 sum = 0;
-                for (uint i = 0; i < 24; i++) sum += part[i][n];
-                r[n] = 1.0f / sqrt(sum.x / H + EPS);
-                e[n] = sum.y * r[n];
-                top = max(top, e[n]);
-            }
+            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].x; top = max(top, e[n]); }
             for (uint n = 0; n < a.nsrc; n++) {
                 float p = exp(e[n] - top);
                 z += p;
-                p *= r[n];
+                p *= rS[n];
                 pS[n] = float4(p, 0.0f, 0.0f, 0.0f);
             }
             zS = float3(z, 1.0f, 1.0f);
@@ -186,12 +175,12 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
 }
 
 // (L7) Static short conv over a chunk of tokens, `stride` floats apart. Thread i is channel i % H of token i / H.
-// hist is a ring of the last 4 inputs before the chunk; unwritten slots are 0.
+// hist is a ring of the last PAST inputs before the chunk; unwritten slots are 0.
 struct ChunkArgs { uint pos, stride, tokens; };
 inline float conv_chunk(device const float *x, device const float *hist, float4 w, uint pos, uint stride, uint t, uint c) {
     float past[4];
     for (uint lag = 1; lag < 4; lag++)
-        past[lag] = lag <= t ? x[(t - lag) * stride + c] : hist[((pos + t - lag) & 3) * H + c];
+        past[lag] = lag <= t ? x[(t - lag) * stride + c] : hist[((pos + t - lag) % PAST) * H + c];
     float now = x[t * stride + c];
     float acc = w.x * past[3] + w.y * past[2] + w.z * past[1] + w.w * now;
     return bf((acc + now) / sqrt(5.0f));
@@ -203,12 +192,12 @@ kernel void conv_static(device const float *x [[buffer(0)]], device const float 
     y[t * a.stride + c] = conv_chunk(x, hist, widen(w[c]), a.pos, a.stride, t, c);
 }
 
-// Keep the chunk's last 4 conv inputs for the next chunk or token. Runs after every reader of the ring.
+// Keep the chunk's last conv inputs for the next chunk or token. Runs after every reader of the ring.
 struct SaveArgs { uint pos, stride, tokens, width; };
 kernel void save_history(device const float *x [[buffer(0)]], device float *hist [[buffer(1)]],
                          constant SaveArgs &a [[buffer(2)]], uint i [[thread_position_in_grid]]) {
     uint t = a.tokens - 1 - i / a.width, c = i % a.width;
-    hist[((a.pos + t) & 3) * H + c] = x[t * a.stride + c];
+    hist[((a.pos + t) % PAST) * H + c] = x[t * a.stride + c];
 }
 
 // Chunk form of the epilogue below, in two steps: sum the expert rows, then conv and residual update.
@@ -239,9 +228,9 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist 
     for (uint k = 0; k < 8; k++) now += rows[k * H + c];
     moe[c] = now;
     float4 t = widen(w[c]);
-    hist[(a.pos & 3) * H + c] = now;
-    float acc = t.x * hist[((a.pos + 1) & 3) * H + c] + t.y * hist[((a.pos + 2) & 3) * H + c]
-              + t.z * hist[((a.pos + 3) & 3) * H + c] + t.w * now;
+    hist[(a.pos % PAST) * H + c] = now;
+    float acc = t.x * hist[((a.pos - 3) % PAST) * H + c] + t.y * hist[((a.pos - 2) % PAST) * H + c]
+              + t.z * hist[((a.pos - 1) % PAST) * H + c] + t.w * now;
     float f = bf((acc + now) / sqrt(5.0f));
     F[c] = f;
     next[c] = a.boundary ? bf(A[c] + f) : bf(P[c] + A[c] + f);
@@ -269,22 +258,25 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         if (simd_is_first()) part[sg][n] = sum;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup float rS[5];
+    threadgroup float2 eS[5];
+    if (tid < a.nsrc) {
+        float4 sum = 0;
+        for (uint i = 0; i < 24; i++) sum += part[i][tid];
+        float r = 1.0f / sqrt(sum.x / H + EPS);
+        rS[tid] = r;
+        eS[tid] = float2(sum.y, 0.0f) * r;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     threadgroup float2 pS[5];
     threadgroup float zS;
     if (tid == 0) {
-        float r[5];
         float e[5], top = -INFINITY, z = 0;
-        for (uint n = 0; n < a.nsrc; n++) {
-            float4 sum = 0;
-            for (uint i = 0; i < 24; i++) sum += part[i][n];
-            r[n] = 1.0f / sqrt(sum.x / H + EPS);
-            e[n] = sum.y * r[n];
-            top = max(top, e[n]);
-        }
+        for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].x; top = max(top, e[n]); }
         for (uint n = 0; n < a.nsrc; n++) {
             float p = exp(e[n] - top);
             z += p;
-            p *= r[n];
+            p *= rS[n];
             pS[n] = float2(p, 0.0f);
         }
         zS = z;
@@ -298,9 +290,15 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     uS[c.z] = o0.z / zS;
     threadgroup float partN[8];
     threadgroup_barrier(mem_flags::mem_threadgroup);
+    float uv[9];
     if (tid < 256) {
         float s = 0;
-        for (uint cc = tid; cc < H; cc += 256) s += uS[cc] * uS[cc];
+        #pragma clang loop unroll(full)
+        for (uint k = 0; k < 9; k++) {
+            float v = uS[tid + k * 256];
+            uv[k] = v;
+            s += v * v;
+        }
         s = simd_sum(s);
         if (simd_is_first()) partN[sg] = s;
     }
@@ -309,6 +307,10 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         float s = 0;
         for (uint i = 0; i < 8; i++) s += partN[i];
         float rst = 1.0f / sqrt(s / H + EPS);
-        for (uint cc = tid; cc < H; cc += 256) out[cc] = bf(uS[cc] * rst * widen(w[cc]));
+        #pragma clang loop unroll(full)
+        for (uint k = 0; k < 9; k++) {
+            uint cc = tid + k * 256;
+            out[cc] = bf(uv[k] * rst * widen(w[cc]));
+        }
     }
 }

@@ -2,9 +2,8 @@
 #include "common.h"
 
 // (L23-L25) zeta -> 8 expert ids (best first, ties to the lower id) and their weights.
-kernel void route(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
-                  device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
-                  uint lane [[thread_index_in_simdgroup]]) {
+inline void route_row(device const float *zeta, device const float *bias,
+                      device uint *ids, device float *gamma, uint lane) {
     // One SIMD group. Bias only affects selection, never the mixture weights.
     float p[4], score[4];
     for (uint j = 0; j < 4; j++) {
@@ -27,6 +26,19 @@ kernel void route(device const float *zeta [[buffer(0)]], device const float *bi
     }
     if (lane < 8) gamma[lane] = 8.0f * g / total;
 }
+kernel void route(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
+                  device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
+                  uint lane [[thread_index_in_simdgroup]]) {
+    route_row(zeta, bias, ids, gamma, lane);
+}
+
+kernel void route_chunk(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
+                        device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
+                        constant uint &stride [[buffer(4)]], uint2 g [[threadgroup_position_in_grid]],
+                        uint lane [[thread_index_in_simdgroup]]) {
+    uint off = g.y * stride;
+    route_row(zeta + off, bias, ids + off, gamma + off, lane);
+}
 
 inline float e4m3(float x) {  // nearest-even, saturating at 448
     int ex;
@@ -48,12 +60,10 @@ inline float scaled_e2m1(float v, float s) {
 }
 
 // (Q2) NVFP4 fake quantisation. One threadgroup per row, one thread per block of 16.
-kernel void quant_nvfp4(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
-                        uint row [[threadgroup_position_in_grid]], uint b [[thread_position_in_threadgroup]],
-                        uint blocks [[threads_per_threadgroup]], uint lane [[thread_index_in_simdgroup]],
-                        uint group [[simdgroup_index_in_threadgroup]], uint groups [[simdgroups_per_threadgroup]]) {
+inline void quant_nvfp4_row(device const float *x, device float *y,
+                            uint row, uint b, uint blocks, uint lane, uint group, uint groups,
+                            threadgroup float *peaks) {
     // The 72- and 144-block rows end in 8 and 16 lanes. Both cover all group peaks.
-    threadgroup float peaks[5];
     device const float *in = x + (row * blocks + b) * 16;
     float peak = 0;
     for (uint i = 0; i < 16; i++) peak = max(peak, abs(in[i]));
@@ -73,16 +83,42 @@ kernel void quant_nvfp4(device const float *x [[buffer(0)]], device float *y [[b
     }
     for (uint i = 0; i < 16; i++) y[(row * blocks + b) * 16 + i] = (err4 < err6 ? q4[i] : q6[i]) * (amax / 1536.0f);
 }
+kernel void quant_nvfp4(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                        uint row [[threadgroup_position_in_grid]], uint b [[thread_position_in_threadgroup]],
+                        uint blocks [[threads_per_threadgroup]], uint lane [[thread_index_in_simdgroup]],
+                        uint group [[simdgroup_index_in_threadgroup]], uint groups [[simdgroups_per_threadgroup]]) {
+    threadgroup float peaks[5];
+    quant_nvfp4_row(x, y, row, b, blocks, lane, group, groups, peaks);
+}
+
+kernel void quant_nvfp4_chunk(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                              constant uint &stride [[buffer(2)]], uint2 g [[threadgroup_position_in_grid]],
+                              uint2 b [[thread_position_in_threadgroup]], uint2 blocks [[threads_per_threadgroup]],
+                              uint lane [[thread_index_in_simdgroup]], uint group [[simdgroup_index_in_threadgroup]],
+                              uint groups [[simdgroups_per_threadgroup]]) {
+    threadgroup float peaks[5];
+    uint off = g.y * stride;
+    quant_nvfp4_row(x + off, y + off, g.x, b.x, blocks.x, lane, group, groups, peaks);
+}
 
 // (X2) MXFP8 fake quantisation. One thread per block of 32.
-kernel void quant_mxfp8(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
-                        uint b [[thread_position_in_grid]]) {
+inline void quant_mxfp8_row(device const float *x, device float *y, uint b) {
     float peak = 0;
     for (uint i = 0; i < 32; i++) peak = max(peak, abs(x[b * 32 + i]));
     int ex;
     float m = frexp(peak / 448.0f, ex);
     int k = clamp(m > 0.5f ? ex : ex - 1, -127, 127);
     for (uint i = 0; i < 32; i++) y[b * 32 + i] = ldexp(e4m3(ldexp(x[b * 32 + i], -k)), k);
+}
+kernel void quant_mxfp8(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                        uint b [[thread_position_in_grid]]) {
+    quant_mxfp8_row(x, y, b);
+}
+
+kernel void quant_mxfp8_chunk(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                              constant uint &stride [[buffer(2)]], uint2 i [[thread_position_in_grid]]) {
+    uint off = i.y * stride;
+    quant_mxfp8_row(x + off, y + off, i.x);
 }
 
 // Two signed E2M1 nibbles occupy the low bits of adjacent 16-bit words.
@@ -159,10 +195,21 @@ kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const 
 }
 
 // (Q4) Rows of h alternate gate and up.
-kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
-                   device float *act [[buffer(2)]], uint i [[thread_position_in_grid]]) {
+inline void swiglu_row(device const float *h, device const float *gamma,
+                       device float *act, uint i) {
     float g = h[2 * i], u = h[2 * i + 1];
     act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(u / 25) * gamma[i / 1152]);
+}
+kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
+                   device float *act [[buffer(2)]], uint i [[thread_position_in_grid]]) {
+    swiglu_row(h, gamma, act, i);
+}
+
+kernel void swiglu_chunk(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
+                         device float *act [[buffer(2)]], constant uint &stride [[buffer(3)]],
+                         uint2 i [[thread_position_in_grid]]) {
+    uint off = i.y * stride;
+    swiglu_row(h + off, gamma + off, act + off, i.x);
 }
 
 // ---- Prompt chunks: tokens that chose the same expert share one read of its weights ----

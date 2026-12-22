@@ -253,6 +253,23 @@ final class Engine {
                                 threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
         }
     }
+    /// Dispatch one grid row per token. With a group width, n counts
+    /// full threadgroups. Otherwise it counts individual threads.
+    private func acrossTokens(_ kernel: String, _ buffers: [Ref], _ n: Int, by width: Int? = nil) {
+        if active.count > 1 {
+            let batch = kernel + "_chunk"
+            if pipes[batch] != nil {
+                bind(batch, buffers, UInt32(arena.size / 4), token: active.lowerBound)
+                let grid = MTLSize(width: n, height: active.count, depth: 1)
+                let size = MTLSize(width: width ?? min(n, 256), height: 1, depth: 1)
+                if width != nil { enc.dispatchThreadgroups(grid, threadsPerThreadgroup: size) }
+                else { enc.dispatchThreads(grid, threadsPerThreadgroup: size) }
+                return
+            }
+        }
+        if let width { groups(kernel, buffers, none, n, by: width) }
+        else { each(kernel, buffers, none, n) }
+    }
     private func threads<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, token t: Int) {
         bind(kernel, buffers, args, token: t)
         enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
@@ -406,7 +423,7 @@ final class Engine {
         gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, round: false)
         quantise(nv, at("moe_x"), at("xq"), rows: 1, cols: H)
         then()
-        groups("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], none, 1, by: 32)
+        acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)
         then()
         if active.count > 1 {
             group("plan_experts", [at("ids"), at("tiles"), at("grid")],
@@ -415,14 +432,14 @@ final class Engine {
         }
         expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)
         then()
-        each("swiglu", [at("h13"), at("gamma"), at("act")], none, 8 * 1152)
+        acrossTokens("swiglu", [at("h13"), at("gamma"), at("act")], 8 * 1152)
         then()
         quantise(nv, at("act"), at("actq"), rows: 8, cols: 1152)
         then()
         expert(nv, e + "w2_weight", at("actq"), at("rows"), cols: 1152, perSlot: true)
         then()
         if active.count > 1 {
-            each("sum_experts", [at("rows"), at("moe_out")], none, H)
+            acrossTokens("sum_experts", [at("rows"), at("moe_out")], H)
             then()
             threads("residual", [at("moe_out"), hist(3), weight(L + "mlp_sconv.weight"), slot(partial), slot(A), slot(next)],
                     SIMD4(p, UInt32(arena.size / 4), UInt32(active.count), boundary ? 1 : 0), active.count * H, token: 0)
@@ -488,8 +505,8 @@ final class Engine {
         return out
     }
     private func quantise(_ nv: Bool, _ x: Ref, _ y: Ref, rows: Int, cols: Int) {
-        if nv { groups("quant_nvfp4", [x, y], none, rows, by: cols / 16) }
-        else { each("quant_mxfp8", [x, y], none, rows * cols / 32) }
+        if nv { acrossTokens("quant_nvfp4", [x, y], rows, by: cols / 16) }
+        else { acrossTokens("quant_mxfp8", [x, y], rows * cols / 32) }
     }
     private func expert(_ nv: Bool, _ name: String, _ x: Ref, _ y: Ref, cols: Int, perSlot: Bool) {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]

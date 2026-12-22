@@ -47,4 +47,4 @@
 | P-CHAIN-RERUN | T-HW | built | - | ix-astra |
 | R-BF16-ROWS | T-REF | built | - | ix-astra |
 | R-HEAD-MEM | T-REF | built | - | ix-astra |
-| R-HEAD-PACK | T-REF | ready | - | - |
+| R-HEAD-PACK | T-REF | claimed | - | ix-astra |

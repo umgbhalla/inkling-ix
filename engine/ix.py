@@ -15,10 +15,23 @@ import tempfile
 from tokenizers import Tokenizer
 
 SYSTEM, USER, TEXT, THINKING, END, STOP = 200002, 200000, 200004, 200008, 200010, 200006  # tokenizer_config.json
+EFFORTS = {"none": 0.0, "minimal": 0.1, "low": 0.2, "medium": 0.7, "high": 0.9, "xhigh": 0.99, "max": 0.99}  # chat_template.jinja
+
+
+def effort(s):
+    """The effort as chat_template.jinja writes it, so that the model reads the text it was trained on."""
+    try:
+        x = EFFORTS[s.strip()] if s.strip() in EFFORTS else float(s)
+    except ValueError:
+        x = -1.0
+    if not 0 <= x <= 0.99:
+        raise argparse.ArgumentTypeError(f"{s!r} is not a number from 0 to 0.99 or one of {', '.join(EFFORTS)}")
+    return str(x) if x else "0"
+
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument("--chat", action="store_true")
-p.add_argument("--effort", default="0.9", help="how much Instruct thinks, 0 to 1")
+p.add_argument("--effort", type=effort, default="0.9", help="how much Instruct thinks: 0 to 0.99, or none, minimal, low, medium, high, xhigh, max")
 p.add_argument("--build", type=pathlib.Path)
 p.add_argument("model", type=pathlib.Path)
 p.add_argument("prompt")

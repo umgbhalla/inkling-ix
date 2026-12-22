@@ -140,3 +140,8 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   j+1024<=pos (no bias) vs bias suffix, removing per-key guard; output-hash-equal isolated
   1.19-1.26x dyn1 long context, local unchanged; decode trace/128 IDs/1208-token state/long
   decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-LONGWINDOW.md` sec 2: `#pragma clang loop unroll_count(2)` on attention_all
+  phase-2 score/V loops; output-hash-equal isolated pos1200 1.156-1.223x local / 1.158-1.160x
+  global, pos512 1.126-1.144x, pos57 1.022-1.037x; long decode profile attention_all
+  5.701->4.935ms (-13.4%), short profile 1.074->1.050ms, short A/B neutral; trace/128 IDs/
+  1208-token state/long decode IDs identical, loss 1.1171 vs1.1144. Rejected rel/rscale float4.

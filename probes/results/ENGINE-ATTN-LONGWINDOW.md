@@ -65,3 +65,35 @@ Rebased cleanly; re-verified against baseline `498ee5a` (`METAL-perf2-engine-new
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
 `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282, `engine/loss.py`
 engine 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+
+## 2. `#pragma clang loop unroll_count(2)` on attention_all score/V loops [M]
+
+After the local-shared/global-split change, added `#pragma clang loop unroll_count(2)` to the
+five attention_all phase-2 loops (local score, global score prefix/suffix, local V, global V).
+Arithmetic/order unchanged; output hash-equal.
+
+Output-hash-equal isolated ABBA (`attention_long_ab.swift`, base `08448e4`, 2 runs,
+`METAL-perf2-attn-all-unroll2`):
+```
+run1: pos57 dyn0 40.46->39.58 us (1.022x), pos512 dyn0 54.32->48.26 (1.126x),
+      pos1200 dyn0 88.66->76.68 (1.156x), pos1200 dyn1 105.97->91.50 (1.158x)
+run2: pos57 dyn0 41.22->39.76 us (1.037x), pos512 dyn0 139.94->122.30 (1.144x),
+      pos1200 dyn0 86.89->71.04 (1.223x), pos1200 dyn1 105.79->91.18 (1.160x)
+HASH_OUT_EQUAL true for all eight
+```
+Reloading `rel`/`rscale` via explicit float4/ushort4 in attention_all rel/bias was hash-equal
+but only 1.002-1.016x local / 0.973-0.993x global (`METAL-perf2-attn-relvec`); rejected.
+
+Engine gates vs `08448e4` (`METAL-perf2-engine-attn-unroll2-gate`):
+`TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
+`LONG_DECODE_IDS_IDENTICAL=0` (8 tokens after 1208-token prompt); `engine/check.py` final y
+error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
+KL 0.00318.
+
+Profiles:
+- short decode (`METAL-perf2-engine-attn-unroll2-profile`): attention_all 1.074 -> **1.050 ms**
+  (48x21.9us), 67.6 tok/s / 14.73 ms; short paired A/B (`...-ab`, 3 ABBA passes) essentially
+  neutral: BASE avg 66.77 vs NEW 66.89 tok/s (isolated short gain 1.02-1.04x).
+- long context (`METAL-perf2-engine-promptprofile-u2` vs `...-promptprofile-084`): final
+  single-token `attention_all` at pos1196 **5.701 -> 4.935 ms** (`48 x 118.8 -> 102.8 us`,
+  -13.4%), matching the isolated long-context 1.15-1.22x.

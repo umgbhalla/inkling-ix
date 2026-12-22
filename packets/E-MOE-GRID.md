@@ -2,8 +2,8 @@
 id:         E-MOE-GRID
 track:      T-MODEL
 module:     Engine.swift MoE calls, moe.metal and stream.metal sum_experts
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Share one dispatch per independent MoE operation across the active tokens
 ladder:     L4 [S] measured. Preserve each token's reduction, quantizer rounding and expert order.

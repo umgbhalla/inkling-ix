@@ -1,0 +1,21 @@
+probe=ixh-v4-linear-new-b run=1 clean=1 reasons=none
+wall_s=1.446
+pre_load=1.97 pre_gpu=0 post_load=1.97 post_gpu=0 max_other_cpu=10.1
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Setup linear 84.64554161764681 ms [M]
+Prepared dispatches 14 [M]
+Matched 14 chunks of 4 tokens, 12 timed pairs [M], head table true
+first median GPU 27.202 ms, wall 28.911 ms [M]
+first median encode 1.044 ms [M]
+Encode ms [M] 1.030 1.037 1.000 1.033 1.051 1.110 1.028 1.565 2.105 1.436 1.141 1.010
+GPU ms [M] 27.167 27.101 27.530 26.866 27.082 27.119 27.291 27.446 27.373 27.238 27.817 27.154
+Wall ms [M] 28.899 28.417 29.250 28.233 28.884 28.468 28.926 29.696 30.313 28.923 29.777 28.386
+second median GPU 27.310 ms, wall 28.930 ms [M]
+second median encode 0.987 ms [M]
+Encode ms [M] 0.987 0.977 0.986 0.958 0.987 0.967 1.059 1.378 3.787 1.762 0.980 0.988
+GPU ms [M] 27.142 27.472 27.432 27.479 27.189 26.780 26.626 27.083 26.267 27.445 27.564 28.029
+Wall ms [M] 28.317 29.154 28.644 29.111 28.399 28.389 27.912 29.096 31.000 30.068 28.765 29.677
+Median encode change, second minus first -0.052 ms [M]
+Median wall change, second minus first -0.283 ms [M]
+Median GPU change, second minus first -0.062 ms [M]

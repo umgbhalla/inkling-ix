@@ -1,0 +1,21 @@
+probe=ixh-v4-packed-new-b run=1 clean=1 reasons=none
+wall_s=1.411
+pre_load=2.55 pre_gpu=0 post_load=2.50 post_gpu=0 max_other_cpu=15.6
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Setup packed 67.12229177355766 ms [M]
+Prepared dispatches 14 [M]
+Matched 14 chunks of 4 tokens, 12 timed pairs [M], head table true
+first median GPU 26.874 ms, wall 28.564 ms [M]
+first median encode 1.143 ms [M]
+Encode ms [M] 1.469 1.283 1.015 1.009 0.977 1.009 1.001 1.270 1.462 3.137 1.656 1.012
+GPU ms [M] 27.227 26.797 27.120 26.446 26.799 26.647 27.030 25.581 27.048 25.896 27.429 26.949
+Wall ms [M] 29.376 28.387 28.849 27.677 28.474 27.881 28.653 27.088 29.184 29.819 29.842 28.137
+second median GPU 27.602 ms, wall 29.165 ms [M]
+second median encode 0.999 ms [M]
+Encode ms [M] 1.624 1.430 0.993 0.954 0.979 0.955 0.963 0.951 1.820 2.696 1.149 1.005
+GPU ms [M] 27.945 27.443 27.554 27.310 27.144 27.656 27.445 26.576 27.650 27.715 27.703 28.045
+Wall ms [M] 30.097 29.615 28.765 28.945 28.328 29.247 28.626 28.141 30.149 31.137 29.084 29.727
+Median encode change, second minus first -0.030 ms [M]
+Median wall change, second minus first +1.009 ms [M]
+Median GPU change, second minus first +0.682 ms [M]

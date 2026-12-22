@@ -4,6 +4,8 @@ Used by ix.py --chat when it gets no question. The line protocol is described in
 """
 import string
 import subprocess
+import sys
+import tempfile
 
 SYSTEM, USER, MODEL, TEXT, THINKING, END, STOP = 200002, 200000, 200001, 200004, 200008, 200010, 200006  # tokenizer_config.json
 HELP = """/more   goes on with an answer that was cut
@@ -16,8 +18,9 @@ class Engine:
     """The process `ix chat`. One command in, tokens out, then one line that says how it ended."""
 
     def __init__(self, command):
+        self.notes = tempfile.TemporaryFile("w+", errors="replace")  # the engine's stderr: speed lines, or why it failed
         # its own session: Ctrl-C at the prompt must not reach the engine
-        self.process = subprocess.Popen(list(map(str, command)), text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.process = subprocess.Popen(list(map(str, command)), text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.notes,
                                         start_new_session=True)
 
     def open(self, room):
@@ -32,7 +35,13 @@ class Engine:
             if word != "+":
                 return [word, *rest]
             show([int(i) for i in rest])
-        raise SystemExit(f"the engine stopped, exit code {self.process.wait()}")
+        code = self.process.wait()
+        raise SystemExit(f"{self.note()}\nthe engine stopped, exit code {code}")
+
+    def note(self):
+        """All that the engine has written to stderr. Its speed line is there before the closing line of an answer."""
+        self.notes.seek(0)
+        return self.notes.read().strip()
 
     def send(self, *words, show=None):
         try:
@@ -101,7 +110,7 @@ def message():
             return "/exit", None
 
 
-def talk(program, weights, room, encode, decode, effort, count):
+def talk(program, weights, room, encode, decode, effort, count, speed):
     try:
         import readline  # noqa: F401  arrow keys and history in input()
     except ImportError:
@@ -109,13 +118,13 @@ def talk(program, weights, room, encode, decode, effort, count):
     engine, now = Engine([program, "chat", weights, room, STOP]), True
     try:
         engine.open(room)
-        turns(engine, encode, decode, effort, count)
+        turns(engine, encode, decode, effort, count, speed)
         now = False
     finally:
         engine.close(now)
 
 
-def turns(engine, encode, decode, effort, count):
+def turns(engine, encode, decode, effort, count, speed):
     start = [SYSTEM, TEXT, *encode(f"Thinking effort level: {effort}"), END]
     printer, state = Printer(decode), "new"
     print(HELP, end="\n\n")
@@ -152,3 +161,5 @@ def turns(engine, encode, decode, effort, count):
                 print(f"\n[cut after {count} tokens: /more goes on, /reset starts again]\n")
             elif state == "room":
                 print("\n[the chat is full: /reset starts again]\n")
+            if speed:
+                print(*engine.note().splitlines()[-1:], file=sys.stderr)

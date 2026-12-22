@@ -30,7 +30,9 @@ for line in sys.stdin:
         print("ready", sys.argv[3], flush=True)
         continue
     if not replies:
+        print("out of paper", file=sys.stderr)
         sys.exit(3)
+    print("speed", len(replies), file=sys.stderr, flush=True)
     reply = replies.pop(0)
     print(*[x for x in reply if x != "hang"], sep="\\n", flush=True)
     if "hang" in reply:
@@ -65,6 +67,7 @@ def run(lines, replies, *flags, interrupt=None):
         command, text = [sys.executable, cli, "--chat", *flags, "--build", d, model], "".join(x + "\n" for x in lines)
         if interrupt is None:
             r = subprocess.run(command, input=text, capture_output=True, text=True, timeout=60)
+            run.stderr = r.stderr
             return (d / "log").read_text().splitlines(), r.stdout, r.returncode
         first, marker = interrupt
         r = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -154,7 +157,12 @@ except ProcessLookupError:
 check("Ctrl-C in an answer ends the engine too", code == 130 and not alive)
 
 sent, seen, code = run(["Hi", "Still there?"], [plus(a1) + done])
-check("a dead engine is an error", code != 0)
+check("a dead engine is an error, and says why", code == 1 and "out of paper" in run.stderr and "speed" not in seen)
+
+sent, seen, code = run(["Hi", "And?"], [plus(a1) + done, plus(a2) + done])
+check("no speed lines unless asked", run.stderr == "")
+sent, seen, code = run(["Hi", "And?"], [plus(a1) + done, plus(a2) + done], "--speed")
+check("--speed", run.stderr == "speed 2\nspeed 1\n")
 
 print(f"chat_talk: {total - bad} of {total} ok")
 sys.exit(bad > 0)

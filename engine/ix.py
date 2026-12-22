@@ -36,6 +36,7 @@ p.add_argument("--chat", action="store_true")
 p.add_argument("--effort", type=effort, default="0.9", help="how much Instruct thinks: 0 to 0.99, or none, minimal, low, medium, high, xhigh, max")
 p.add_argument("--room", type=int, default=16384, help="most tokens in one conversation")
 p.add_argument("--most", type=int, default=2048, help="most tokens in one answer of a conversation")
+p.add_argument("--speed", action="store_true", help="show the speed after each answer of a conversation")
 p.add_argument("--build", type=pathlib.Path)
 p.add_argument("model", type=pathlib.Path)
 p.add_argument("prompt", nargs="?", help="with --chat and no question: a conversation")
@@ -50,7 +51,7 @@ build = a.build or pathlib.Path(__file__).parent / ("build-instruct" if a.chat e
 weights = a.model / "model-00001-of-00001.safetensors"
 if a.prompt is None:
     try:
-        talk(build / "ix", weights, a.room, encode, tok.decode, a.effort, a.most)
+        talk(build / "ix", weights, a.room, encode, tok.decode, a.effort, a.most, a.speed)
     except KeyboardInterrupt:
         raise SystemExit(130)
     raise SystemExit

@@ -104,7 +104,12 @@ final class Drafter {
     /// of them would overwrite rows that were never read. One row stays free: a single step stores its own features before
     /// it reads.
     @discardableResult func makeRoom(at n: Int) -> MTLCommandBuffer? {
-        guard n + KVLayout.draft - ready >= Self.featRows else { return nil }
+        n + KVLayout.draft - ready >= Self.featRows ? catchUp(to: n) : nil
+    }
+    /// Bring the drafter's cache to exactly the first n tokens. It can be ahead of them, by tokens that were thrown away.
+    @discardableResult func catchUp(to n: Int) -> MTLCommandBuffer? {
+        ready = min(ready, n)
+        guard ready < n else { return nil }
         cb = queue.makeCommandBuffer()!
         open()
         read(enc, to: n)

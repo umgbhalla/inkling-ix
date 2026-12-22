@@ -22,6 +22,15 @@ struct CopyDraft {
         }
     }
 
+    /// Forget the tokens from index n on, and what was learned from them.
+    mutating func cut(to n: Int) {
+        guard n < tokens.count else { return }
+        var kept = CopyDraft()
+        for id in tokens[..<n] { kept.append(id) }
+        kept.prompt = prompt
+        self = kept
+    }
+
     /// Guesses for one step, more after a longer match. Small steps are dear: 4 tokens cost about 1.8 single steps,
     /// 8 about 2.7 [M], so short matches are not worth a try.
     func guesses(limit: Int) -> [Int] {

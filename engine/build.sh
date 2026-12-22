@@ -10,4 +10,4 @@ for f in kernels/*.metal; do
   xcrun metal -O2 -fno-fast-math -Wall -Wno-unused-variable -c "$f" -o "$out/$(basename "$f" .metal).air"
 done
 xcrun metallib "$out"/*.air -o "$out/ix.metallib"
-taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Table.swift Engine.swift Draft.swift Drafter.swift Together.swift main.swift -o "$out/ix"
+taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Table.swift Engine.swift Draft.swift Drafter.swift Together.swift Writer.swift Chat.swift main.swift -o "$out/ix"

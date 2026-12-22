@@ -200,3 +200,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   unroll6 (0.944x) and unroll12 (mixed 1.004-1.047x); kept u8.
 - `ENGINE-MICRO-REJECTS.md`: 724d62b reprofile 68.5 tok/s/14.56ms; rejected attention_all
   rel 16-term inner-loop partial unroll u8 (0.82-0.88x) and u4 (0.64-0.88x); kept full.
+- `ENGINE-MICRO-REJECTS.md`: 3496eeb reprofile 69.9 tok/s/14.25ms, gates pass (check .7282,
+  loss 1.1171 vs1.1144, chunk state identical); rejected attn_res inner-sum partial unrolls
+  (norm u8/u4 ~0.96-0.98x;
+  res u8/full mixed or ~0.99x).

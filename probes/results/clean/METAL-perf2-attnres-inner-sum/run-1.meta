@@ -1,0 +1,7 @@
+probe=METAL-perf2-attnres-inner-sum run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn35 && for tag in u8 full; do echo ==== $tag; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_res_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_96/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_ar$tag.metallib; done
+wall_s=0.545
+pre_load=3.74 pre_gpu=0 post_load=3.76 post_gpu=0 max_other_cpu=43.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259367632 after=259367540
+leases=gpu

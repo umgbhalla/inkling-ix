@@ -1,0 +1,16 @@
+==== u8
+ARG_SIZE 36
+HASH res2 true old_ms 0.0320 new_ms 0.0321
+ATTN_RES_res2 old_us=11.50 new_us=11.44 speedup=1.005x
+HASH res3 true old_ms 0.0119 new_ms 0.0119
+ATTN_RES_res3 old_us=14.14 new_us=14.11 speedup=1.002x
+HASH norm true old_ms 0.0100 new_ms 0.0107
+ATTN_RES_NORM old_us=9.97 new_us=10.27 speedup=0.971x
+==== u4
+ARG_SIZE 36
+HASH res2 true old_ms 0.0129 new_ms 0.0120
+ATTN_RES_res2 old_us=13.40 new_us=13.54 speedup=0.990x
+HASH res3 true old_ms 0.0149 new_ms 0.0156
+ATTN_RES_res3 old_us=10.50 new_us=10.51 speedup=1.000x
+HASH norm true old_ms 0.0061 new_ms 0.0064
+ATTN_RES_NORM old_us=6.01 new_us=6.26 speedup=0.960x

@@ -134,3 +134,16 @@ pair_norm 0.228 ms, epilogue 0.229 ms (`METAL-perf2-engine-reprofile-724`).
 Rejected attention_all rel 16-term inner loop partial unroll (full unroll is best):
 u8 0.816-0.879x and u4 0.639-0.878x slower across pos57/512/1200 local/global
 (`METAL-perf2-attn-reldu`, hash-out equal); kept `unroll(full)`.
+
+## 3496eeb reprofile + attn_res inner-sum unroll variants rejected [M]
+
+Fresh worktree `3496eeb`: decode 31 tokens **69.9 tok/s / 14.25 ms GPU**, stages 15.348 ms;
+attention_all 0.836 ms, attn_res 0.563 ms, attn_res_norm 0.477 ms, controller_up 0.295 ms,
+epilogue 0.254 ms, pair_norm 0.235 ms (`METAL-perf2-engine-reprofile-349`).
+Gate: clean 68.8 tok/s/14.51ms trace; `STATE_CHUNK_IDENTICAL=0` (IX_CHUNK=1 vs default,
+300-token prompt); `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref 1.1144 nats,
+top-1 0.840, same top token 1.000, KL 0.00318; 128-ID output 801 bytes.
+Rejected hash-equal attn_res/attn_res_norm inner 24-part sum partial unrolls:
+norm sum u8 0.971-0.982x norm, u4 0.959-0.960x norm (`METAL-perf2-attnres-sum-unroll`);
+attn_res inner sum u8 0.832-1.084x mixed, full 0.984-0.997x res
+(`METAL-perf2-attnres-inner-sum`); kept current unrolls.

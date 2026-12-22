@@ -161,3 +161,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-PROMPT-ATTN.md` sec 9: prompt kv_store hoists dynamic branch and unrolls 4-tap
   conv; hash-equal K/V isolated dyn0 1.040-1.057x, dyn1 1.081-1.104x; trace/128 IDs/
   1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs1.1144.
+- `ENGINE-ATTN-NORM-CACHE.md` sec 8: attn_res/norm nsrc/output loops unroll2->4; hash-equal
+  res2 1.020-1.024x, res3 1.011-1.012x, norm 1.022-1.023x; gates trace/128 IDs/1208-token
+  state/long decode IDs identical, check 0.7282, loss 1.1171 vs1.1144.

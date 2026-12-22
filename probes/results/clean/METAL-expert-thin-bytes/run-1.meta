@@ -1,0 +1,7 @@
+probe=METAL-expert-thin-bytes run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-thin && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && IDS=/Users/umang/hub/umgbhalla/inkling-ix-perf/hyperion-evidence-df804da/greedy-128.ids && for tag in base new; do IX_CHUNK=8 taskpolicy -b nice -n 19 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/eng_$tag/ix hidden $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/$tag.hidden && IX_CHUNK=8 taskpolicy -b nice -n 19 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/eng_$tag/ix state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/$tag.state >/dev/null 2>&1; done; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base.hidden /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/new.hidden; echo HIDDEN_IDENTICAL=$?; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base.state /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/new.state; echo STATE_IDENTICAL=$?; wc -c /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base.hidden /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base.state
+wall_s=6.590
+pre_load=1.37 pre_gpu=0 post_load=1.34 post_gpu=0 max_other_cpu=31.8
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=251160272 after=251080196
+leases=gpu

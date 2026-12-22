@@ -34,7 +34,7 @@ Today the proofs cover models written by hand. The missing link is the compiled 
 
 - `metal-objdump --disassemble` prints our kernels as LLVM IR. The five engine files are 13,384 lines [M].
 - We compile with `-fno-fast-math`, and no float operation in that IR carries a fast-math flag [M]. So the written order of additions is still there.
-- **But not every rounding is pinned.** `s += a * b` compiles to `llvm.fmuladd`, which may round once or twice. Found by the checker, 2026-12-22. See [checker/README.md](../checker/README.md).
+- **Every shared rounding is pinned.** `s += a * b` compiled to `llvm.fmuladd`, which may round once or twice. The checker found this in the attention and stream kernels. They now say `fma()`, and the engine state kept the same bits [M]. The output head still has loose ones, and its error bound covers both choices.
 - Sizes are fixed, because the engine runs one model. The checker can run a kernel on symbols at its real size. It needs no general loop proofs.
 - One token against many needs no facts about `exp`, `sqrt` or `simd_sum`. They can stay unknown functions, if both sides call them on the same inputs.
   That covers attention, norms and controllers, which are only tested today.

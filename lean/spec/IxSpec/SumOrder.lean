@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Data.Real.Basic
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Tactic
 
 /-!
 # The engine's sum order: a chunk step equals one-token steps

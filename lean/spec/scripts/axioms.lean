@@ -38,3 +38,5 @@ import IxSpec
 #print axioms IxSpec.ExactExpert.partial_bound
 #print axioms IxSpec.ExactExpert.int64_any_order
 #print axioms IxSpec.ExactExpert.block_isF32
+#print axioms IxSpec.Engine.memory_floor
+#print axioms IxSpec.Engine.one_token_cap

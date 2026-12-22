@@ -82,4 +82,4 @@
 | P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |
 | E-DENSE | T-MODEL | built | - | ix-astra |
 | E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |
-| E-RES-GRID | T-MODEL | ready | E-LONG-GRID | - |
+| E-RES-GRID | T-MODEL | claimed | E-LONG-GRID | ix-astra |

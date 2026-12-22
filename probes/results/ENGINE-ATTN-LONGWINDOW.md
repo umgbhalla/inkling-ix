@@ -1,0 +1,67 @@
+# ENGINE-ATTN-LONGWINDOW — local shared scores + split global score loop in attention_all [M]
+
+Date: 2026-12-22. Owner: ix-metal. File: `engine/kernels/attention.metal` (`attention_all`
+only; prompt attention/`wo_conv` untouched). Base: `origin/main` `e1c7709`.
+
+## Motivation
+ix-lean measured long-context decode falling from ~66 tok/s to ~40 at 1200 tokens, with
+`attention_all` 6.4 ms of 21.6 ms there (vs ~1 ms at short context). At pos ~1200 the local
+window is 1024 keys and global layers attend to ~1200 keys, so per-key loop overhead dominates.
+
+## Change
+Both branches preserve exact key order, dot order, top/max, exp, z and acc accumulation:
+- **Local (`!dyn`)**: `first = max(0, pos+1-1024)` guarantees every `dist = pos-j <= 1023`, so
+  the per-key `if (dist < 1024)` guard is dropped; rows wrap incrementally
+  (`row += 8; if (row >= RING) row -= RING`, RING=1280 8-aligned). Scores for the local
+  threadgroup now live in `threadgroup float scoresS[1024]` instead of device `scoreOut`
+  (`scoreOut` is scratch, not part of trace/state). Both score and V loops are split for
+  local vs global uniform branch.
+- **Global (`dyn`)**: rows stay absolute `j`; the score loop is split at `j + 1024 <= pos`
+  into a no-bias prefix loop and a `biasS[pos-j]` suffix loop, removing the per-key
+  `if (dist < 1024)` branch while preserving increasing-j order. Current token
+  (`sg == own`) is still handled last using `kcur/vcur` and writes/reads `scoresS` for local or
+  `scoreOut` for global.
+
+## Isolated output-hash-equal ABBA (`attention_long_ab.swift`, deterministic buffer reset)
+`METAL-perf2-attn-long-splitglobal` (base e1c vs final):
+```
+pos 57 dyn0   41.16/42.33 us 1.028x
+pos 512 dyn0 137.91/155.58 us 1.128x
+pos 1200 dyn0 88.58/101.19 us 1.142x  (first=177 window)
+pos 1100 dyn1 99.04/110.83 us 1.119x  (first=0 full history)
+pos 1200 dyn1 72.11/79.30 us 1.100x
+HASH_OUT_EQUAL true for all five
+```
+Supporting runs: local shared+hoist without split (`METAL-perf2-attn-long-variants`,
+`...variants2`): local pos1200 1.095-1.146x, global 1.02x; plain hoist+no-guard local
+pos1200 1.089x. Shared local scores add 4 KB/threadgroup; attention_all launches only 24
+groups on a 40-core GPU so occupancy is unaffected here (unlike the rejected 6144-group prompt
+chunk shared-score variant).
+
+## Engine gates on `e1c7709` (`METAL-perf2-engine-attn-longsplit-gate`)
+- Decode full 26-token trace byte-identical: `TRACE_IDENTICAL=0`
+- 128/128 decode IDs match: `IDS_MATCH=0`
+- 1208-token chunked prompt `ix state` (242 MB) byte-identical: `LONG_STATE_IDENTICAL=0`
+- 8-token decode after 1208-token prompt IDs identical: `LONG_DECODE_IDS_IDENTICAL=0`
+  (exercises local attention_all with `first=177>0` shared scores and global `dyn=1` split loop)
+- `engine/check.py` final y error 0.7282; `engine/loss.py` engine 1.1171 vs ref 1.1144 nats,
+  top-1 0.840, same top token 1.000, KL 0.00318.
+
+## Engine A/B (`METAL-perf2-engine-attn-longsplit-ab`)
+System was in a heavily throttled/contended state (~30 tok/s short decode vs normal ~66), but
+paired BASE/NEW/NEW/BASE x3 still had NEW faster in 5 of 6 adjacent pairs:
+```
+pass1 BASE 27.5/30.9 tok/s (36.31/32.36 ms GPU) NEW 31.7/31.2 (31.49/32.02)
+pass2 BASE 30.1/30.0 (33.24/33.34)             NEW 30.4/31.3 (32.91/31.91)
+pass3 BASE 29.9/29.7 (33.40/33.68)             NEW 30.5/29.3 (32.81/34.15)
+overall avg BASE 29.68 tok/s vs NEW 30.73 tok/s
+```
+Short-context A/B is noisy under contention; the long-context isolated hash-equal ABBA
+(1.10-1.14x) and identical long-chunk state/IDs are the primary evidence. Expected long-context
+saving on ix-lean's profile: ~10-13% of 6.4 ms attention_all = ~0.6-0.8 ms of 21.6 ms.
+
+## Rebase onto `498ee5a` (thin expert merge) [M]
+Rebased cleanly; re-verified against baseline `498ee5a` (`METAL-perf2-engine-newgate3-longsplit`):
+`TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
+`LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282, `engine/loss.py`
+engine 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

@@ -122,3 +122,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   the local branch; output-hash-equal isolated 1.19-1.21x local (global 1.01x), long 1208-token
   state and decode IDs identical. Rejected attn_res shuffle broadcast (0.91-0.98x) and
   attention_all hoist+no-guard (isolated 1.02-1.09x but engine A/B neutral).
+- `ENGINE-ATTN-LONGWINDOW.md`: attention_all local layers drop always-true dist guard, wrap
+  rows, store local scores in shared[1024]; global layers split score loop at pos-j=1024 to drop
+  per-key guard. Output-hash-equal isolated pos1200 local 1.142x, dyn1 1.100x, pos512 1.128x,
+  pos57 1.028x; trace + 1208-token state + long decode IDs identical; paired A/B under heavy
+  throttling still NEW faster in 5/6 pairs (+3.5% avg). Targets 40 tok/s long-context decode.
+- Long-window attention_all rebased onto `498ee5a` (thin expert merge): trace/IDs/1208-token
+  state/long decode IDs identical, check.py 0.7282, loss 1.1171 vs 1.1144.

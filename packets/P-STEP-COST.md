@@ -2,8 +2,8 @@
 id:         P-STEP-COST
 track:      T-HW
 module:     probes/chunk-mm/steps.swift
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Measure each short verification step without a paired reference or interpolation
 ladder:     L4 [S] measured on real inputs. No engine changes.

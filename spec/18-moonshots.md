@@ -95,6 +95,7 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 | + chunks of 32, then 128 tokens, 4x4 tiles | 195, then 258-295 |
 | + matrix instruction, 256 tokens | 365 |
 | + thin tiles for small expert groups | 401 (three clean runs, 3.01 s each) |
+| + dense chains in parallel (ix-astra), prompt attention loops (ix-metal) | 430 (three clean runs, 2.81 to 2.82 s) |
 
 Any chunk size gives the same bits as one token at a time. Tested on prompts of 151 and 1,359 tokens, not proved.
 Accuracy on 1,600 tokens: engine loss 1.6724, reference 1.6754, difference -0.0030 +- 0.0064. The remaining gap (KL 0.0193) is the size

@@ -210,17 +210,16 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
     }
 }
 
-// Tiles of up to USERS users with one chain per lane, like the one-token kernels: 4 rows, 8 chains per row.
 struct TileArgs { uint cols, perSlot, stride; };
+
+// Four rows, eight chains per row. Load and decode each weight once for all actual users.
 template <uint USERS, bool NVFP4>
-kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
-                        device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
-                        device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
-                        device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
-                        device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
-                        uint tid [[thread_index_in_simdgroup]]) {
-    device const Tile &tile = tiles[group.y];
-    uint first = group.x * 4 + tid / 8, lane = tid % 8, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
+inline void thin_rows(device const uint *codes, device const uchar *scales,
+                      device const float *amax, device const float *denom,
+                      device const Tile &tile, device const float *x, device float *y,
+                      constant TileArgs &a, device const float *fp8, uint group,
+                      uint tid, threadgroup float (*part)[32]) {
+    uint first = group * 4 + tid / 8, lane = tid % 8, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
     ulong row = ulong(tile.expert) * H + first;
     float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
     device const uint *w = codes + row * words;
@@ -250,7 +249,6 @@ kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uch
             }
         }
     }
-    threadgroup float part[USERS][32];
     UNROLL for (uint t = 0; t < USERS; t++) part[t][tid] = sum[t];
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (lane < tile.count) {
@@ -258,6 +256,24 @@ kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uch
         for (uint i = 0; i < 8; i++) total += part[lane][tid - lane + i];
         uint item = tile.item[lane];
         y[item / 8 * a.stride + item % 8 * H + first] = bf(total);
+    }
+}
+
+template <uint USERS, bool NVFP4>
+kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
+                        device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
+                        device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
+                        device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
+                        device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
+                        uint tid [[thread_index_in_simdgroup]]) {
+    device const Tile &tile = tiles[group.y];
+    threadgroup float part[USERS][32];
+    // The planner sends one or two users to a pair, three or four to a quad.
+    // Select once per group so the inner loop has no checks for padding.
+    if (tile.count == USERS) {
+        thin_rows<USERS, NVFP4>(codes, scales, amax, denom, tile, x, y, a, fp8, group.x, tid, part);
+    } else {
+        thin_rows<USERS - 1, NVFP4>(codes, scales, amax, denom, tile, x, y, a, fp8, group.x, tid, part);
     }
 }
 

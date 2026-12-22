@@ -1,0 +1,6 @@
+Matched 8 chunks of 8 tokens, 6 timed pairs [M], head table true
+first median GPU 57.937 ms, wall 72.397 ms [M]
+GPU ms [M] 56.035 53.456 55.928 59.839 62.604 66.073
+second median GPU 51.405 ms, wall 65.820 ms [M]
+GPU ms [M] 49.553 48.551 51.106 51.705 55.257 55.110
+Median GPU change, second minus first -6.914 ms [M]

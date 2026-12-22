@@ -68,4 +68,4 @@
 | E-NORM-GRID | T-MODEL | built | - | ix-astra |
 | P-CHUNK-COMPACT | T-HW | ready | - | - |
 | R-OFFLINE | T-SEARCH | ready | - | - |
-| R-MEGAKERNELS | T-SEARCH | ready | - | - |
+| R-MEGAKERNELS | T-SEARCH | claimed | - | ix-astra |

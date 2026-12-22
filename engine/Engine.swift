@@ -296,10 +296,12 @@ final class Engine {
                          args, rows / 2, by: 32, token: 0)
         }
         let tile = rows > 128 && rows % 32 == 0 ? 32 : 8  // small matrices need more, smaller groups
-        bind("gemm_\(tile)", [weight(matrix), x, y],
+        let prompt = "gemm_prompt\(tile)"
+        let parallel = (pipes[prompt]?.maxTotalThreadsPerThreadgroup ?? 0) >= 512
+        bind(parallel ? prompt : "gemm_\(tile)", [weight(matrix), x, y],
              SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
         enc.dispatchThreadgroups(MTLSize(width: rows / tile, height: (active.count + 15) / 16, depth: 1),
-                                 threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+                                 threadsPerThreadgroup: MTLSize(width: parallel ? 512 : 32, height: 1, depth: 1))
     }
     private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
         groups("rms_norm", [x, weight(gain), y], none, 1, by: 256)

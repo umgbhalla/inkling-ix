@@ -255,6 +255,21 @@ func dense(cols: Int, rows: Int) throws {
         var slab = [UInt32](repeating: .max, count: 16 * pitch)
         for i in want.indices { slab[i / rows * pitch + i % rows] = want[i] }
         check("gemm_\(tile) cols=\(cols) round=\(round)", chunk, slab)
+        for width in [8, 32] where rows % width == 0 {
+            let name = "gemm_prompt\(width)"
+            if !lib.functionNames.contains(name) { continue }
+            let two = buffer(x + x.reversed()), reference = output(32 * pitch)
+            try run("gemm_\(tile)", [weights, two, reference, args(cols, round, pitch, 17)], rows / tile, 2)
+            let words = reference.contents().assumingMemoryBound(to: UInt32.self)
+            let both = Array(UnsafeBufferPointer(start: words, count: 32 * pitch))
+            for count in [9, 16, 17, 31, 32] {
+                let tiles = (count + 15) / 16
+                let prompt = output(tiles * 16 * pitch)
+                try run(name, [weights, two, prompt, args(cols, round, pitch, count)], rows / width, tiles, threads: 512)
+                let expected = tiles == 1 ? slab : both
+                check("\(name) cols=\(cols) tokens=\(count) round=\(round)", prompt, expected)
+            }
+        }
         if thin {
             for count in 2...8 {
                 let kernel = count <= 4 ? "gemm_thin4" : "gemm_thin8"

@@ -1,0 +1,124 @@
+Measured runs only [M]. old and new in each job name refer to argument order.
+The first library is named in each job. Every step alternates the execution order.
+
+probe=ixf-1-old-a run=1 clean=1 reasons=none
+wall_s=1.601
+pre_load=1.79 pre_gpu=0 post_load=1.79 post_gpu=0 max_other_cpu=51.8
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 32 chunks of 1 token, 30 timed pairs [M], head table true
+first median GPU 15.158 ms, wall 16.535 ms [M]
+first median encode 0.734 ms [M]
+Encode ms [M] 0.808 0.849 0.755 0.882 0.964 1.231 1.377 0.756 0.658 0.689 0.684 0.666 0.656 0.685 0.664 0.718 0.659 0.870 0.840 1.563 2.830 1.982 1.479 0.749 0.709 0.661 0.655 0.691 0.655 0.691
+GPU ms [M] 16.226 15.637 17.018 15.750 15.549 15.119 15.633 15.007 15.170 14.959 15.145 14.905 15.410 14.868 15.046 14.931 15.203 14.522 15.448 15.319 14.413 15.327 17.669 14.974 15.368 15.034 15.010 15.033 15.294 15.029
+Wall ms [M] 17.610 16.755 18.374 16.837 17.195 16.537 17.736 16.014 16.532 15.818 16.459 15.819 16.752 15.697 16.325 15.858 16.491 15.649 16.999 17.511 18.242 18.101 19.966 15.932 16.736 15.901 16.336 15.929 16.626 15.926
+second median GPU 15.154 ms, wall 16.591 ms [M]
+second median encode 0.764 ms [M]
+Encode ms [M] 0.737 0.831 0.793 0.878 1.046 1.126 1.138 0.952 0.706 0.659 0.717 0.668 0.695 0.668 0.791 0.662 0.724 0.851 1.035 1.230 2.940 2.739 1.084 0.883 0.731 0.675 0.708 0.666 0.702 0.662
+GPU ms [M] 14.298 14.492 15.649 15.495 15.372 16.100 15.234 15.208 14.959 15.290 14.997 15.232 15.042 15.313 14.880 15.446 14.228 14.209 14.958 15.361 14.880 14.425 17.295 15.130 15.051 15.390 14.995 15.237 15.035 15.178
+Wall ms [M] 15.229 15.937 16.611 16.917 16.613 17.854 16.580 16.845 15.920 16.604 15.914 16.498 15.908 16.602 15.849 16.777 15.146 15.625 16.224 17.242 18.637 18.058 18.571 16.697 15.988 16.716 15.907 16.623 15.946 16.499
+Median encode change, second minus first +0.018 ms [M]
+Median wall change, second minus first -0.349 ms [M]
+Median GPU change, second minus first -0.171 ms [M]
+
+probe=ixf-1-new-a run=1 clean=1 reasons=none
+wall_s=1.574
+pre_load=1.72 pre_gpu=0 post_load=1.72 post_gpu=0 max_other_cpu=20.5
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 32 chunks of 1 token, 30 timed pairs [M], head table true
+first median GPU 15.013 ms, wall 16.312 ms [M]
+first median encode 0.728 ms [M]
+Encode ms [M] 0.919 0.746 0.857 0.845 0.890 1.215 1.211 0.732 0.689 0.702 0.650 0.663 0.687 0.675 0.709 0.691 0.652 0.725 0.841 1.021 1.204 2.919 2.873 0.899 0.777 0.703 0.658 0.680 0.652 0.683
+GPU ms [M] 16.695 14.174 14.341 16.564 17.593 15.487 16.280 14.805 14.983 14.841 15.330 14.962 15.308 14.941 15.336 14.836 15.109 14.244 14.180 15.043 15.087 14.233 16.564 14.858 15.233 14.982 15.273 14.894 15.437 14.924
+Wall ms [M] 18.264 15.111 15.781 17.636 19.159 16.903 18.171 15.745 16.269 15.762 16.656 15.793 16.665 15.827 16.713 15.737 16.346 15.170 15.598 16.278 17.106 18.035 20.452 15.953 16.778 15.893 16.666 15.784 16.805 15.787
+second median GPU 15.093 ms, wall 16.548 ms [M]
+second median encode 0.693 ms [M]
+Encode ms [M] 0.692 0.681 0.833 0.792 1.005 1.086 1.011 0.838 0.684 0.647 0.644 0.667 0.694 0.676 0.677 0.643 0.643 0.649 0.872 0.986 1.559 3.826 1.605 1.354 0.757 0.696 0.682 0.652 0.668 0.661
+GPU ms [M] 15.018 14.742 16.667 17.785 16.304 16.636 15.451 15.611 14.818 15.215 14.830 14.776 14.765 15.226 14.945 15.292 14.965 14.782 14.595 15.303 15.577 14.251 17.952 15.168 14.841 15.013 14.812 15.228 15.011 15.763
+Wall ms [M] 15.918 16.089 17.690 19.216 17.539 18.369 16.638 17.096 15.726 16.437 15.650 16.089 15.688 16.527 15.828 16.628 15.802 16.069 15.679 16.985 17.720 19.031 20.195 17.351 15.851 16.568 15.679 16.581 15.888 17.112
+Median encode change, second minus first -0.015 ms [M]
+Median wall change, second minus first +0.645 ms [M]
+Median GPU change, second minus first +0.273 ms [M]
+
+probe=ixf-8-old-a run=1 clean=1 reasons=none
+wall_s=1.594
+pre_load=1.28 pre_gpu=0 post_load=1.28 post_gpu=0 max_other_cpu=6.5
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 14 chunks of 8 tokens, 12 timed pairs [M], head table true
+first median GPU 37.355 ms, wall 38.984 ms [M]
+first median encode 1.143 ms [M]
+Encode ms [M] 1.201 2.015 1.231 1.084 1.141 1.077 1.096 3.348 3.143 1.145 1.092 1.097
+GPU ms [M] 37.057 37.953 37.361 37.565 36.461 37.496 36.251 36.837 36.765 37.590 37.777 37.349
+Wall ms [M] 39.024 40.616 39.446 38.880 38.338 38.770 38.032 40.982 40.704 38.944 39.483 38.671
+second median GPU 37.549 ms, wall 39.569 ms [M]
+second median encode 1.242 ms [M]
+Encode ms [M] 1.362 1.711 1.108 1.102 1.104 1.077 1.387 1.662 2.218 1.561 1.104 1.122
+GPU ms [M] 37.118 37.684 37.475 37.816 36.391 37.775 35.743 37.272 37.424 37.624 37.874 37.919
+Wall ms [M] 38.677 40.237 38.806 39.611 37.726 39.526 37.377 39.652 40.388 40.014 39.207 39.727
+Median encode change, second minus first +0.006 ms [M]
+Median wall change, second minus first -0.332 ms [M]
+Median GPU change, second minus first +0.105 ms [M]
+
+probe=ixf-8-new-a run=1 clean=1 reasons=none
+wall_s=1.604
+pre_load=1.42 pre_gpu=0 post_load=1.31 post_gpu=0 max_other_cpu=52.2
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 14 chunks of 8 tokens, 12 timed pairs [M], head table true
+first median GPU 37.181 ms, wall 38.934 ms [M]
+first median encode 1.140 ms [M]
+Encode ms [M] 1.301 2.264 1.560 1.102 1.081 1.089 1.072 3.575 4.719 1.136 1.144 1.106
+GPU ms [M] 36.898 38.080 37.308 37.406 36.213 37.663 35.976 36.747 35.596 37.054 37.455 37.579
+Wall ms [M] 38.837 41.048 39.603 38.685 38.008 38.944 37.661 41.295 41.418 38.380 39.263 38.924
+second median GPU 37.279 ms, wall 39.275 ms [M]
+second median encode 1.272 ms [M]
+Encode ms [M] 1.450 1.719 1.129 1.073 1.093 1.060 1.415 1.690 2.365 1.609 1.108 1.099
+GPU ms [M] 36.726 37.618 37.100 37.482 36.312 37.567 36.059 37.312 36.126 37.246 37.861 37.779
+Wall ms [M] 38.440 40.088 38.418 39.221 37.592 39.394 37.729 39.738 39.329 39.547 39.135 39.600
+Median encode change, second minus first -0.029 ms [M]
+Median wall change, second minus first -0.263 ms [M]
+Median GPU change, second minus first +0.091 ms [M]
+
+probe=ixf-128-old-b run=1 clean=1 reasons=none
+wall_s=3.651
+pre_load=1.58 pre_gpu=0 post_load=1.62 post_gpu=0 max_other_cpu=51.6
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 781 prompt tokens in 7 chunks, width 128, tail 13 [M]
+Full chunks timed without the final head = 4 [M], head table true
+first median GPU 239.662 ms, wall 244.132 ms [M]
+first median encode 5.032 ms [M]
+Encode ms [M] 6.005 3.237 4.059 18.689
+GPU ms [M] 231.754 235.908 243.415 244.686
+Wall ms [M] 238.516 239.963 248.301 264.686
+second median GPU 239.816 ms, wall 244.236 ms [M]
+second median encode 4.318 ms [M]
+Encode ms [M] 4.887 3.749 3.173 6.094
+GPU ms [M] 231.311 238.325 241.307 245.372
+Wall ms [M] 236.864 242.882 245.589 252.381
+Median encode change, second minus first -1.002 ms [M]
+Median wall change, second minus first -2.182 ms [M]
+Median GPU change, second minus first +0.122 ms [M]
+
+probe=ixf-128-new-b run=1 clean=1 reasons=none
+wall_s=3.602
+pre_load=1.75 pre_gpu=0 post_load=1.69 post_gpu=0 max_other_cpu=52.1
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,gpu,mem
+Matched 781 prompt tokens in 7 chunks, width 128, tail 13 [M]
+Full chunks timed without the final head = 4 [M], head table true
+first median GPU 239.297 ms, wall 243.484 ms [M]
+first median encode 4.568 ms [M]
+Encode ms [M] 6.056 3.107 3.567 5.569
+GPU ms [M] 231.827 236.137 242.456 245.194
+Wall ms [M] 238.649 240.117 246.851 251.431
+second median GPU 239.578 ms, wall 245.171 ms [M]
+second median encode 4.621 ms [M]
+Encode ms [M] 5.103 4.138 6.041 3.288
+GPU ms [M] 231.313 237.956 241.200 244.773
+Wall ms [M] 237.060 242.334 248.008 248.747
+Median encode change, second minus first +0.039 ms [M]
+Median wall change, second minus first -0.216 ms [M]
+Median GPU change, second minus first -0.468 ms [M]

@@ -118,8 +118,12 @@ def baseline_abi(signature):
 
 def normalize(module, name, compact, baseline=False):
     signature, lines = entry(module, name)
-    need(signature.endswith("i32 noundef %9, i32 noundef %10, i32 noundef %11) local_unnamed_addr #6 {"),
-         "unexpected group arguments")
+    # Intrinsic declarations can renumber attribute groups. Compare their
+    # definitions in module_info, and require a convergent entry point.
+    attrs = re.search(r"i32 noundef %9, i32 noundef %10, i32 noundef %11\) local_unnamed_addr #(\d+) \{$", signature)
+    need(attrs, "unexpected group arguments")
+    need(re.search(rf"^attributes #{attrs[1]} = \{{ convergent mustprogress nounwind ", module, re.M),
+         "unexpected function attributes")
     if baseline:
         signature = baseline_abi(signature)
     lines, names = remove_prefix(lines, compact)

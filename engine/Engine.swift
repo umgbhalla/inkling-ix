@@ -214,9 +214,25 @@ final class Engine {
             withUnsafeBytes(of: a) { enc.setBytes($0.baseAddress!, length: $0.count, index: buffers.count) }
         }
     }
-    /// One dispatch per active token.
+    /// Each dispatch uses the same kernel, weights and arguments. Only
+    /// scratch buffers move between tokens. Offsets are relative to the
+    /// start of the buffer, including when the active range starts late.
+    private func forEachToken<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, dispatch: () -> Void) {
+        guard let first = active.first else { return }
+        bind(kernel, buffers, args, token: first)
+        dispatch()
+        for t in active.dropFirst() {
+            for (i, b) in buffers.enumerated() where b.0 === scratch {
+                enc.setBufferOffset(b.1 + t * arena.size, index: i)
+            }
+            dispatch()
+        }
+    }
     private func groups<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, by threads: Int) {
-        for t in active { group(kernel, buffers, args, n, by: threads, token: t) }
+        forEachToken(kernel, buffers, args) {
+            enc.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+        }
     }
     private func group<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, by threads: Int, token t: Int) {
         bind(kernel, buffers, args, token: t)
@@ -224,7 +240,10 @@ final class Engine {
                                  threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
     private func each<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int) {
-        for t in active { threads(kernel, buffers, args, n, token: t) }
+        forEachToken(kernel, buffers, args) {
+            enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
+                                threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+        }
     }
     private func threads<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, token t: Int) {
         bind(kernel, buffers, args, token: t)

@@ -37,7 +37,8 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
 
-`ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking.
+`ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
+Without a question it opens a conversation: the engine stays loaded and reads only each new message. `/more` goes on with a cut answer, `/paste` takes several lines, `/reset` starts again.
 
 Several texts at once: put the path of one token id file per line in LIST, then run
 `engine/build/ix together MODEL.safetensors LIST COUNT`. Up to 8 share every step, and each comes out as if it ran alone.

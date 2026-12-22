@@ -2,8 +2,8 @@
 id:         E-STEP-SCREEN
 track:      T-MODEL
 module:     engine/kernels/head_screen.metal and Engine.encode
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Reuse packed rows across short verification steps
 ladder:     L4 [S] measured. Preserve the scalar summation order, interval endpoints and final selection.

@@ -1,0 +1,7 @@
+probe=METAL-perf2-attn-wrapsplit run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn43 && echo ==== prompt; for args in '384 0' '900 0' '1100 0' '900 1' '1200 1'; do echo -- $args; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_prompt_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_pw.metallib $args; done; echo ==== long; for args in '57 0' '256 0' '512 0' '1200 0' '1200 1'; do echo -- $args; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_aw.metallib $args; done
+wall_s=1.591
+pre_load=3.69 pre_gpu=0 post_load=3.69 post_gpu=0 max_other_cpu=34.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259112048 after=259111984
+leases=gpu

@@ -49,16 +49,13 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
 
 // (L9, L10, L13, L14) One threadgroup per query head, 128 threads. Only distances up to pos exist.
 struct QueryArgs { float tau; uint pos; };
-kernel void query(device const float *qraw [[buffer(0)]], device const float *rel [[buffer(1)]],
-                  device const ushort *qscale [[buffer(2)]], device const ushort *rscale [[buffer(3)]],
-                  device const ushort *proj [[buffer(4)]], device float *q [[buffer(5)]],
-                  device float *bias [[buffer(6)]], constant QueryArgs &a [[buffer(7)]],
-                  uint head [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
-                  uint sg [[simdgroup_index_in_threadgroup]]) {
+inline void query_head(device const float *qraw, device const float *rel,
+                       device const ushort *qscale, device const ushort *rscale, device const ushort *proj,
+                       device float *q, device float *bias, QueryArgs a, uint head, uint tid, uint sg,
+                       threadgroup float *part) {
     float tau = a.tau;
     uint c = head * 128 + tid;
     float x = qraw[c] * widen(qscale[c]);
-    threadgroup float part[4];
     float s = simd_sum(x * x);
     if (simd_is_first()) part[sg] = s;
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -79,19 +76,40 @@ kernel void query(device const float *qraw [[buffer(0)]], device const float *re
     }
 }
 
+kernel void query(device const float *qraw [[buffer(0)]], device const float *rel [[buffer(1)]],
+                  device const ushort *qscale [[buffer(2)]], device const ushort *rscale [[buffer(3)]],
+                  device const ushort *proj [[buffer(4)]], device float *q [[buffer(5)]],
+                  device float *bias [[buffer(6)]], constant QueryArgs &a [[buffer(7)]],
+                  uint head [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                  uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float part[4];
+    query_head(qraw, rel, qscale, rscale, proj, q, bias, a, head, tid, sg, part);
+}
+
+// Only scratch buffers advance between tokens. Keep the host-computed tau
+// so positions beyond the scaling threshold use exactly the scalar inputs.
+struct QueryChunkArgs { uint pos, stride; };
+kernel void query_chunk(device const float *qraw [[buffer(0)]], device const float *rel [[buffer(1)]],
+                        device const ushort *qscale [[buffer(2)]], device const ushort *rscale [[buffer(3)]],
+                        device const ushort *proj [[buffer(4)]], device float *q [[buffer(5)]],
+                        device float *bias [[buffer(6)]], constant QueryChunkArgs &a [[buffer(7)]],
+                        constant float *tau [[buffer(8)]], uint group [[threadgroup_position_in_grid]],
+                        uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float part[4];
+    uint t = group / 24, head = group % 24, off = t * a.stride;
+    query_head(qraw + off, rel + off, qscale, rscale, proj, q + off, bias + off,
+               QueryArgs{tau[t], a.pos + t}, head, tid, sg, part);
+}
+
 // (L15-L17) One threadgroup per head, 8 simdgroups, each takes every 8th key.
 struct AttnArgs { uint pos, first, cap, dynamic; };
-kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4 *K [[buffer(1)]],
-                      device const ushort4 *V [[buffer(2)]], device const float *bias [[buffer(3)]],
-                      device const float *sink [[buffer(4)]], device const float4 *gate [[buffer(5)]],
-                      device float *score [[buffer(6)]], device float4 *out [[buffer(7)]],
-                      constant AttnArgs &a [[buffer(8)]], uint head [[threadgroup_position_in_grid]],
-                      uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
+inline void attend_head(device const float4 *q, device const ushort4 *K, device const ushort4 *V,
+                        device const float *bias, device const float *sink, device const float4 *gate,
+                        device float *score, device float4 *out, AttnArgs a, uint head, uint sg, uint lane,
+                        threadgroup float *tops, threadgroup float *zs, threadgroup float4 (*accs)[32]) {
     uint kv = head / 3;
     float4 qv = q[head * 32 + lane];
     device float *mine = score + ulong(head) * a.cap;
-    threadgroup float tops[8], zs[8];
-    threadgroup float4 accs[8][32];
     float top = -INFINITY;
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
@@ -152,6 +170,33 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     float4 g = gate[head * 32 + lane], o = acc / z * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
+}
+
+kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4 *K [[buffer(1)]],
+                      device const ushort4 *V [[buffer(2)]], device const float *bias [[buffer(3)]],
+                      device const float *sink [[buffer(4)]], device const float4 *gate [[buffer(5)]],
+                      device float *score [[buffer(6)]], device float4 *out [[buffer(7)]],
+                      constant AttnArgs &a [[buffer(8)]], uint head [[threadgroup_position_in_grid]],
+                      uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
+    threadgroup float tops[8], zs[8];
+    threadgroup float4 accs[8][32];
+    attend_head(q, K, V, bias, sink, gate, score, out, a, head, sg, lane, tops, zs, accs);
+}
+
+// All tokens share the same visit's caches. A zero window means global attention.
+struct AttnChunkArgs { uint pos, stride, cap, window; };
+kernel void attention_chunk(device const float4 *q [[buffer(0)]], device const ushort4 *K [[buffer(1)]],
+                            device const ushort4 *V [[buffer(2)]], device const float *bias [[buffer(3)]],
+                            device const float *sink [[buffer(4)]], device const float4 *gate [[buffer(5)]],
+                            device float *score [[buffer(6)]], device float4 *out [[buffer(7)]],
+                            constant AttnChunkArgs &a [[buffer(8)]], uint group [[threadgroup_position_in_grid]],
+                            uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
+    threadgroup float tops[8], zs[8];
+    threadgroup float4 accs[8][32];
+    uint t = group / 24, head = group % 24, off = t * a.stride;
+    uint pos = a.pos + t, first = a.window && pos + 1 > a.window ? pos + 1 - a.window : 0;
+    attend_head(q + off / 4, K, V, bias + off, sink + off, gate + off / 4, score + off, out + off / 4,
+                AttnArgs{pos, first, a.cap, uint(a.window == 0)}, head, sg, lane, tops, zs, accs);
 }
 
 // Fused attention-output projection (wo_ud, as gemv does it) + static short conv. Saves one barrier per visit.

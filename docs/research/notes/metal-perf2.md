@@ -237,3 +237,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   hash-out/score-equal 1.02-1.05x isolated; engine attention_chunk 37.463->31.156ms (-16.8%),
   long prompt 2.45->2.39s; long state/IDs byte-identical, gates pass. Rejected prompt attend_head
   u6/u10/u12 (0.91-0.997x).
+- `ENGINE-PROMPT-ATTN.md` §13: fused attention_chunk unroll_count(6) (from 8): hash-equal
+  1.009-1.013x all 6 isolated samples; engine attention_chunk 31.156->30.873ms, prompt stages
+  442.825->442.004ms; gates pass (long state/IDs identical).

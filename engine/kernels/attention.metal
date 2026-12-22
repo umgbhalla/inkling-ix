@@ -215,7 +215,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     float top0 = -INFINITY, top1 = -INFINITY, top2 = -INFINITY;
     if (!dyn) {
         uint row = (first + sg) % RING;
-        #pragma clang loop unroll_count(8)
+        #pragma clang loop unroll_count(6)
         for (uint j = first + sg; j <= pos; j += 8) {
             float4 kf = widen(K[(row * 8 + kv) * 32 + lane]);
             uint dist = pos - j;
@@ -233,7 +233,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
         }
     } else {
         uint j = first + sg;
-        #pragma clang loop unroll_count(8)
+        #pragma clang loop unroll_count(6)
         for (; j + 1024 <= pos; j += 8) {
             float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
             float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
@@ -246,7 +246,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             }
             top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
         }
-        #pragma clang loop unroll_count(8)
+        #pragma clang loop unroll_count(6)
         for (; j <= pos; j += 8) {
             float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
             uint dist = pos - j;
@@ -270,7 +270,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     float4 acc0 = 0, acc1 = 0, acc2 = 0;
     if (!dyn) {
         uint row = (first + sg) % RING;
-        #pragma clang loop unroll_count(8)
+        #pragma clang loop unroll_count(6)
         for (uint j = first + sg; j <= pos; j += 8) {
             float4 vf = widen(V[(row * 8 + kv) * 32 + lane]);
             float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);
@@ -282,7 +282,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             if (row >= RING) row -= RING;
         }
     } else {
-        #pragma clang loop unroll_count(8)
+        #pragma clang loop unroll_count(6)
         for (uint j = first + sg; j <= pos; j += 8) {
             float4 vf = widen(V[(j * 8 + kv) * 32 + lane]);
             float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);

@@ -246,3 +246,19 @@ Gates vs baseline binary (`a428059`): `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDE
 nats, top-1 0.840, same top token 1.000, KL 0.00318.
 Also rejected prompt `attend_head` unroll counts: u6 0.965-0.993x, u10 0.910-0.987x,
 u12 0.975-0.997x slower vs u8 (`METAL-perf2-attn-prompt-u6-u10-u12`); kept u8.
+
+## 13. Fused `attention_chunk` unroll_count(6) instead of 8 [M]
+
+Raised/lowered the five phase-2 loop pragmas in the 3-head fused prompt `attention_chunk` from
+unroll_count(8) to unroll_count(6). Hash-out and hash-score equal in all runs; isolated
+(`METAL-perf2-attn-chunk3-u4-u6`, 2 runs, n=8):
+```
+u6: local 1.009x/1.009x, global 1.010x/1.013x, short 1.011x/1.012x (all 6 positive)
+u4: mixed 0.968-1.022x (rejected)
+```
+Engine profile (`METAL-perf2-engine-chunk3-u6-profile-gate`): `attention_chunk`
+31.156 -> **30.873 ms** (48x643.2 us), prompt stages 442.825 -> **442.004 ms**; decode
+**70.1 tok/s / 14.22 ms GPU** (short; 69.0 tok/s gate run); final attention_all 3.739 ms.
+Gates vs baseline `613c574` binary: `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
+(1208-token state 242,230,276 B), `LONG_IDS_IDENTICAL=0` (49 B), 128-ID 801 B; `check.py`
+0.7282; `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

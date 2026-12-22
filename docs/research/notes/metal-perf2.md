@@ -169,3 +169,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   prompt query distance loop unroll2 (1.03-1.06x); clean paired A/B BASE 67.58 tok/s/14.785ms
   -> NEW 68.75 tok/s/14.54ms (-0.245ms, +1.18 tok/s), profile attention_all 0.809ms,
   decode 69.8 tok/s/14.28ms; trace/128 IDs/1208 state/long decode IDs/check/loss identical.
+- `ENGINE-ATTN-SHORT.md` sec 2: attention_all rel/bias outer loop unroll4 (fully covers max 4
+  iterations); hash-out equal pos256 1.20x, pos512 1.16x, pos1200 1.15-1.17x, pos57 1.04x;
+  long pos1196 attention_all 4.407->3.654ms (-17%, -0.75ms), short profile 0.803ms; gates
+  trace/128 IDs/1208 state/long decode IDs/check/loss identical; short A/B throttled/noisy.

@@ -62,3 +62,4 @@
 | E-DENSE-MID | T-MODEL | built | - | ix-astra |
 | E-PLAN-TILES | T-MODEL | built | - | ix-astra |
 | E-PROMPT-IDS | T-MODEL | built | - | ix-astra |
+| E-ATTN-GRID | T-MODEL | ready | - | - |

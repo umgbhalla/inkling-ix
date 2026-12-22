@@ -19,6 +19,11 @@ retries the whole set. The command starts only with every lease held.
 The report records the requested list in `leases=`. Test with
 `python3 probes/harness/test_lease_set.py`.
 
+The sampler follows parent ids in each process snapshot. It excludes
+the measured command and its descendants when reporting the busiest
+outside CPU process. If a parent is missing, it treats that process as
+external. A wrapper can launch workers without counting them as interference.
+
 Each process sample also checks for another executable named `ix`.
 The trace records its PID as `other_engine=PID`. Engines launched by this
 probe through a shell or another child stay in the measured process tree.

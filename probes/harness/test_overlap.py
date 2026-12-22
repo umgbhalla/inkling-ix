@@ -20,6 +20,13 @@ echo "PID PPID %CPU COMM"
 echo "42 1 12.5 /usr/bin/other"
 echo "43 1 3.4 /tmp/another/tool"
 echo "45 44 4.5 /tmp/my worktree/engine/build/ix"
+if [ "$CASE" = nested ] || [ "$CASE" = busy ]; then
+  echo "49 48 99.9 /tmp/inner/python"
+  echo "48 44 88.8 /tmp/inner/sh"
+fi
+if [ "$CASE" = orphan ]; then
+  echo "50 51 80.1 /tmp/unknown"
+fi
 echo "44 $owner 3.0 /bin/bash"
 echo "$owner 1 3.0 /bin/bash"
 if [ "$CASE" = external ] || [ "$CASE" = gpu_busy ]; then
@@ -54,8 +61,12 @@ echo '"Device Utilization %"='$busy
         assert "other_engine=46" in trace and "12.5 /usr/bin/other" in trace
         meta, trace = run("nested")
         assert "clean=1" in meta and "other_engine" not in trace, meta
+        assert "12.5 /usr/bin/other" in trace and "inner" not in trace, trace
         meta, trace = run("busy")
         assert "clean=0" in meta and "other_cpu=95.2%" in meta, meta
+        assert "95.2 /usr/bin/busy" in trace, trace
+        meta, trace = run("orphan")
+        assert "clean=0" in meta and "other_cpu=80.1%" in meta, meta
         meta, trace = run("gpu_busy", "cpu")
         assert "clean=0" in meta and "other_engine=46" in meta, meta
         print("External engine, nested engine, busy GPU and CPU gate passed.")

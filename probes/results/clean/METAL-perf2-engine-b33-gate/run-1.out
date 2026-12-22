@@ -1,0 +1,6 @@
+prompt 26 tokens in 0.31 s | decode 127 tokens: 68.9 tok/s, 14.51 ms wall, 14.50 ms GPU per token
+STATE_CHUNK_IDENTICAL=0
+     801 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b33_ids.txt
+ 242230276 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b33_stlong.bin
+      49 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b33_long_ids.txt
+ 242231126 total

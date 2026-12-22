@@ -1,0 +1,27 @@
+PASS 1
+RUN BASE
+prompt 26 tokens in 0.35 s | decode 127 tokens: 25.7 tok/s, 38.94 ms wall, 38.93 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.40 s | decode 127 tokens: 26.5 tok/s, 37.75 ms wall, 37.73 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.40 s | decode 127 tokens: 28.0 tok/s, 35.77 ms wall, 35.75 ms GPU per token
+RUN BASE
+prompt 26 tokens in 0.39 s | decode 127 tokens: 29.0 tok/s, 34.50 ms wall, 34.48 ms GPU per token
+PASS 2
+RUN BASE
+prompt 26 tokens in 0.40 s | decode 127 tokens: 30.2 tok/s, 33.10 ms wall, 33.09 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.39 s | decode 127 tokens: 31.8 tok/s, 31.49 ms wall, 31.47 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.36 s | decode 127 tokens: 33.1 tok/s, 30.17 ms wall, 30.16 ms GPU per token
+RUN BASE
+prompt 26 tokens in 0.37 s | decode 127 tokens: 32.8 tok/s, 30.53 ms wall, 30.52 ms GPU per token
+PASS 3
+RUN BASE
+prompt 26 tokens in 0.36 s | decode 127 tokens: 35.5 tok/s, 28.16 ms wall, 28.14 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.35 s | decode 127 tokens: 36.6 tok/s, 27.31 ms wall, 27.30 ms GPU per token
+RUN NEW
+prompt 26 tokens in 0.38 s | decode 127 tokens: 37.4 tok/s, 26.75 ms wall, 26.74 ms GPU per token
+RUN BASE
+prompt 26 tokens in 0.34 s | decode 127 tokens: 37.1 tok/s, 26.92 ms wall, 26.90 ms GPU per token

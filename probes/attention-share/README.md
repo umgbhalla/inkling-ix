@@ -15,4 +15,6 @@
 
 Every output cell of the group: 768 for 2 tokens, 1,536 for 4. Not covered: other key heads, other groups, other positions.
 
-**Still open:** the check with a broken copy (`--broken`), and the speed.
+**Slower, so stopped** [M, ix-astra]: +35.5% with 2 tokens and +144.7% with 4 on a full local window, +25.7% global with 2. First order of runs only.
+
+**Still open:** the check with a broken copy (`--broken`), and `narrow.metal`, which tests whether reads are the limit at all.

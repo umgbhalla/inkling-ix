@@ -40,11 +40,23 @@ Lean does not see the Metal code. That link is the [checker](../checker/README.m
 | Keys and values that differ | about 0.27 GB [E] |
 | Time | 91 ms [M], so about 580 GB/s of requests [E] |
 
-**Hypothesis:** the kernel waits for reads, because the same window is read 256 times. The ratio alone does not prove it. The timing of step A will.
+**Our first guess was that the kernel waits for reads,** because the same window is read 256 times. Step A was built to test it, and it was slower:
+
+| Full window, first order of runs [M, ix-astra] | Time against today |
+|---|---:|
+| Local, 2 tokens share a read | +35.5% |
+| Local, 4 tokens share a read | +144.7% |
+| Global, 2 tokens share a read | +25.7% |
+
+All output bytes matched. The guess has no support now. It is not fully ruled out: the new kernel also holds more values per thread, unrolls less and computes the ring row with a remainder.
+
+**Second guess [E]:** the time goes into instructions around the arithmetic. One step has 321 million query and key pairs. At 91 ms that is roughly 70 SIMD instructions per pair, if the GPU issues 4 per core and cycle. The dot product and the weighted sum need 8. The rest would be the sum across lanes, the exponential, conversions, loads and stores.
+
+[narrow.metal](../probes/attention-share/narrow.metal) separates the two: same instructions, but only 16 KB of keys.
 
 ## Two steps
 
-Step A is written: [shared.metal](../probes/attention-share/shared.metal), with 2 or 4 tokens per group, and its [check](../probes/attention-share/check.py). Not timed yet, not in the engine.
+Step A is written: [shared.metal](../probes/attention-share/shared.metal), with 2 or 4 tokens per group, and its [check](../probes/attention-share/check.py). **Stopped:** slower, see above.
 
 **A. Share the read, same bits.** One threadgroup handles 2 or 4 neighbouring tokens. It loads a key once and forms the scores of all of them, each with today's `simd_sum(dot(...))`. The same for values.
 Each token keeps its own window start, its own 8 chains and its own order. Requests fall by 2 or 4.
@@ -61,6 +73,8 @@ It needs: the proof of the new order, a loss test, new recorded outputs, and a o
 1. A with 2 tokens, isolated, at position 1,280. Stop if it saves under 15%.
 2. A with 4 tokens.
 3. B only if A stays above 50 ms, because B touches the one-token path.
+
+A failed its stop test at 2 and at 4 tokens. Next is `narrow.metal`, then a decision on B.
 
 ## What it is worth
 

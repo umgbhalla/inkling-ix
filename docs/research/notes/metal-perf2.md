@@ -204,3 +204,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   loss 1.1171 vs1.1144, chunk state identical); rejected attn_res inner-sum partial unrolls
   (norm u8/u4 ~0.96-0.98x;
   res u8/full mixed or ~0.99x).
+- `ENGINE-MICRO-REJECTS.md`: 9c54edb fresh reprofile 68.8 tok/s/14.48ms (long 2.82s
+  attention_all 3.745ms), gate 69.2 tok/s/14.45ms with state chunk identical/check .7282/
+  loss 1.1171 vs1.1144; no new engine code gain adopted.

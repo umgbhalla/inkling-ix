@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-reprofile-9c5 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn36 && timeout 55 engine/build/ix profile /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids 32; echo ====LONG; timeout 120 engine/build/ix profile /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids1208.txt 1
+wall_s=4.015
+pre_load=2.66 pre_gpu=0 post_load=2.53 post_gpu=0 max_other_cpu=27.2
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259433524 after=259432316
+leases=gpu

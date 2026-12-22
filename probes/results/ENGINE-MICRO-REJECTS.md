@@ -147,3 +147,15 @@ Rejected hash-equal attn_res/attn_res_norm inner 24-part sum partial unrolls:
 norm sum u8 0.971-0.982x norm, u4 0.959-0.960x norm (`METAL-perf2-attnres-sum-unroll`);
 attn_res inner sum u8 0.832-1.084x mixed, full 0.984-0.997x res
 (`METAL-perf2-attnres-inner-sum`); kept current unrolls.
+
+## 9c54edb fresh reprofile + gate [M]
+
+Fresh worktree `9c54edb`: decode 31 tokens **68.8 tok/s / 14.48 ms GPU**, stages 15.437 ms
+(attention_all 0.776 ms, attn_res 0.537 ms, attn_res_norm 0.446 ms, controller_up 0.295 ms,
+pair_norm 0.239 ms, epilogue 0.214 ms); long prompt 1196 tokens **2.82 s**, final long-token
+attention_all 3.745 ms (`METAL-perf2-engine-reprofile-9c5`).
+Gate run (`METAL-perf2-engine-9c5-gate`): 69.2 tok/s / 14.45 ms;
+`IX_CHUNK=1` vs default `ix state` for 300-token prompt byte-identical
+(`STATE_CHUNK_IDENTICAL=0`); `engine/check.py` final y error 0.7282; `engine/loss.py`
+1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318; 128-ID output
+801 bytes matches gate prefix.

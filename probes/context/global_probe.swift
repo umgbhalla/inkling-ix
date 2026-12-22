@@ -1,7 +1,7 @@
 // Isolated probe for global one-token attention split into 4096-position blocks.
 //   global_probe LIBRARY verify POS...
 //   global_probe LIBRARY time POS...
-// Compares global_split_block + global_split_join against attention_all byte for byte,
+// Compares attention_blocks + attention_join against attention_all byte for byte,
 // and times both for one global visit (K/V for one KV head group of 3 query heads).
 import Foundation
 import Metal
@@ -171,8 +171,8 @@ guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeComman
 print("device \(device.name), maxThreadgroupMemoryLength \(device.maxThreadgroupMemoryLength)")
 let library = try! device.makeLibrary(URL: URL(fileURLWithPath: libraryPath))
 guard let fnAll = library.makeFunction(name: "attention_all"),
-      let fnBlock = library.makeFunction(name: "global_split_block"),
-      let fnJoin = library.makeFunction(name: "global_split_join") else { fail("missing kernel functions") }
+      let fnBlock = library.makeFunction(name: "attention_blocks"),
+      let fnJoin = library.makeFunction(name: "attention_join") else { fail("missing kernel functions") }
 let pipeAll = try! device.makeComputePipelineState(function: fnAll)
 let pipeBlock = try! device.makeComputePipelineState(function: fnBlock)
 let pipeJoin = try! device.makeComputePipelineState(function: fnJoin)

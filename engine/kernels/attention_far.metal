@@ -1,13 +1,13 @@
 // Global one-token attention split into 4096-position blocks. One threadgroup per (KV head, block):
 // the three query heads that share a KV head read each K/V row once. Inside a block the 8 interleaved
 // chains are the same chains attention_all uses (j = blockStart + sg, stride 8). A small join kernel
-// takes the maximum over blocks in order, then the sums in order. With one block (pos < 4096) the
+// takes the maximum over blocks in order, then the sums in order. With one block (pos < BLOCK_ROWS) the
 // arithmetic order matches attention_all and the outputs are byte-identical.
 #include "common.h"
 constant float QK_LIMIT = 22.627416997969522f, REL_LIMIT = 8.0f;
 inline float clip_gain(float ss, float limit) { return min(1.0f, limit / (sqrt(ss) + EPS)); }
 struct GlobalBlockArgs { uint pos, cap, blocks; float tau; };
-kernel void global_split_block(
+kernel void attention_blocks(
     device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
     device const ushort *kw [[buffer(4)]], device const ushort *vw [[buffer(5)]],
@@ -25,12 +25,12 @@ kernel void global_split_block(
     uint kv = group % 8, b = group / 8;
     uint kvbase = kv * 128;
     uint pos = a.pos, blocks = a.blocks;
-    uint blockStart = b * 4096;
-    uint loopEnd = min(pos, blockStart + 4096);  // newest position (pos) is handled by its own chain
-    bool hasNewest = pos >= blockStart && pos < blockStart + 4096;
+    uint blockStart = b * BLOCK_ROWS;
+    uint loopEnd = min(pos, blockStart + BLOCK_ROWS);  // newest position (pos) is handled by its own chain
+    bool hasNewest = pos >= blockStart && pos < blockStart + BLOCK_ROWS;
     bool writeKV = b == 0;
     bool needKV = writeKV || hasNewest;
-    bool needBias = blockStart + 5118 >= pos;
+    bool needBias = blockStart + BLOCK_ROWS + 1022 >= pos;
     threadgroup float partQ[3][4], partK[4], partV[4];
     threadgroup float qcur[3][128], kcur[128], vcur[128];
     threadgroup float biasS[3][1024];
@@ -220,7 +220,7 @@ kernel void global_split_block(
     pacc[(h2 * blocks + b) * 32 + lane] = acc2;
 }
 
-kernel void global_split_join(device const float *ptop [[buffer(0)]], device const float *pz [[buffer(1)]],
+kernel void attention_join(device const float *ptop [[buffer(0)]], device const float *pz [[buffer(1)]],
                               device const float4 *pacc [[buffer(2)]], device const float *sink [[buffer(3)]],
                               device const float4 *gate [[buffer(4)]], device float4 *out [[buffer(5)]],
                               constant uint &blocks [[buffer(6)]],
@@ -231,8 +231,8 @@ kernel void global_split_join(device const float *ptop [[buffer(0)]], device con
     float4 acc = float4(0.0f);
     for (uint b = 0; b < blocks; b++) {
         float f = exp(ptop[head * blocks + b] - top);
-        z += pz[head * blocks + b] * f;
-        acc += pacc[(head * blocks + b) * 32 + lane] * f;
+        z = fma(pz[head * blocks + b], f, z);
+        acc = fma(pacc[(head * blocks + b) * 32 + lane], float4(f), acc);
     }
     float open = sigmoid(top + log(z) - sink[head]);
     float4 g = gate[head * 32 + lane], o = acc / z * open;

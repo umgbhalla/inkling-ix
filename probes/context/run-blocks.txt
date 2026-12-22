@@ -1,0 +1,16 @@
+position  65536: median 21.73 ms, fastest 21.48 ms, 46.0 tok/s by GPU time
+position  32768: median 19.25 ms, fastest 18.55 ms, 52.0 tok/s by GPU time
+position  16384: median 18.75 ms, fastest 17.99 ms, 53.3 tok/s by GPU time
+position   8192: median 18.48 ms, fastest 17.85 ms, 54.1 tok/s by GPU time
+position   2048: median 16.59 ms, fastest 16.38 ms, 60.3 tok/s by GPU time
+position   1024: median 16.74 ms, fastest 16.07 ms, 59.7 tok/s by GPU time
+position    512: median 16.37 ms, fastest 15.20 ms, 61.1 tok/s by GPU time
+position     16: median 15.06 ms, fastest 13.95 ms, 66.4 tok/s by GPU time
+position     16: median 14.01 ms, fastest 13.26 ms, 71.4 tok/s by GPU time
+position    512: median 15.03 ms, fastest 14.67 ms, 66.6 tok/s by GPU time
+position   1024: median 16.08 ms, fastest 15.89 ms, 62.2 tok/s by GPU time
+position   2048: median 17.18 ms, fastest 16.32 ms, 58.2 tok/s by GPU time
+position   8192: median 18.34 ms, fastest 17.66 ms, 54.5 tok/s by GPU time
+position  16384: median 18.10 ms, fastest 17.88 ms, 55.2 tok/s by GPU time
+position  32768: median 19.15 ms, fastest 18.58 ms, 52.2 tok/s by GPU time
+position  65536: median 22.27 ms, fastest 21.66 ms, 44.9 tok/s by GPU time

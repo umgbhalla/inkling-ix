@@ -26,6 +26,7 @@ struct KVLayout {
     static let window = 1024, chunk = 256
     /// Rows of a local visit. A chunk writes its rows before the oldest token of the chunk has read its window.
     static let ring = window + chunk  // RING in kernels/common.h
+    static let block = 4096  // positions that global attention adds up at a time (BLOCK_ROWS in kernels/common.h)
     static let past = 32, draft = past - 3  // conv input ring (PAST in kernels/common.h) and the longest step it can undo
     static let rowBytes = 1024 * MemoryLayout<UInt16>.stride
     private(set) var starts: [Int] = []
@@ -128,6 +129,7 @@ final class Engine {
             ("s", 3 * H), ("u", H), ("msg", 4 * H), ("mixed", 4 * H), ("xi", 3 * H), ("moe_x", H), ("pair", 8 * H), ("ctl", 4 * 64),
             ("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24),
             ("ktap", 32), ("vtap", 32), ("q", 3072), ("bias", 24 * 1024), ("score", 24 * cap), ("attn", 3072),
+            ("parts", 24 * 130 * ((cap + KVLayout.block - 1) / KVLayout.block)),
             ("wo", H), ("zeta", 128), ("ids", 8), ("gamma", 8), ("tiles", (3 * Self.tileSpan + (KVLayout.chunk * 8 + 128 * 7) / 16) * Self.tileWords), ("grid", 12), ("xq", H), ("h13", 8 * H), ("act", 8 * 1152),
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
@@ -428,21 +430,12 @@ final class Engine {
         then()
 
         // attention (L7-L19)
-        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v] + lane * kv.bytes
         if let owners {
             attentionTogether(l, v, owners)
         } else if active.count > 1 {
             attentionChunk(l, v, pos: pos, hist: hist)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
-            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
-            let first = isGlobal ? 0 : max(0, pos + 1 - KVLayout.window)
-            groups("attention_all", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
-                                     weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
-                                     at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
-                                     weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
-                                     at("sink"), at("gate"), at("attn"), at("q"), at("score")],
-                   (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
-            then()
+            attend(l, v, [(lane, pos)])
             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
                 let data = (layout.compact,z.compact)
                 bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
@@ -520,23 +513,42 @@ final class Engine {
         (history, lane * Self.historyBytes + (v * 4 + stream) * KVLayout.past * H * 4)
     }
 
+    /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
+    /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
+    private func attend(_ l: Int, _ v: Int, _ owners: [Owner]) {
+        let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
+        let room = (cap + KVLayout.block - 1) / KVLayout.block
+        let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
+        func blocks(_ o: Owner) -> Int { isGlobal ? o.pos / KVLayout.block + 1 : 1 }
+        for (t, o) in owners.enumerated() {
+            let row = kv.starts[v] + o.lane * kv.bytes, n = blocks(o)
+            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(o.pos + 1) / 8192, 1)) : 0
+            let refs = [at("kraw"), at("vraw"), history(v, 0, o.lane), history(v, 1, o.lane), weight(a + "k_sconv." + tap),
+                        weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
+                        at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
+                        weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
+                        at("sink"), at("gate"), at("attn"), at("q"), at("score")]
+            if n > 1 {
+                group("attention_blocks", refs + parts, (UInt32(o.pos), UInt32(cap), UInt32(n), tau), 8 * n, by: 256, token: t)
+            } else {
+                let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
+                group("attention_all", refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
+                      24, by: 256, token: t)
+            }
+        }
+        then()
+        guard owners.contains(where: { blocks($0) > 1 }) else { return }
+        for (t, o) in owners.enumerated() where blocks(o) > 1 {
+            group("attention_join", parts + [at("sink"), at("gate"), at("attn")], UInt32(blocks(o)), 24, by: 32, token: t)
+        }
+        then()
+    }
+
     /// (L7-L19) for one token each of several texts. Every text attends to its own caches at its own position;
     /// the output projection is shared.
     private func attentionTogether(_ l: Int, _ v: Int, _ owners: [Owner]) {
-        let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
-        let span = UInt32(arena.size / 4)
-        for (t, o) in owners.enumerated() {
-            let row = kv.starts[v] + o.lane * kv.bytes
-            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(o.pos + 1) / 8192, 1)) : 0
-            let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
-            group("attention_all", [at("kraw"), at("vraw"), history(v, 0, o.lane), history(v, 1, o.lane), weight(a + "k_sconv." + tap),
-                                    weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
-                                    at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
-                                    weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
-                                    at("sink"), at("gate"), at("attn"), at("q"), at("score")],
-                  (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256, token: t)
-        }
-        then()
+        let L = "layers.\(l).", a = L + "attn.", span = UInt32(arena.size / 4)
+        attend(l, v, owners)
         gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
         then()
         for (t, o) in owners.enumerated() {

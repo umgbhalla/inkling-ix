@@ -19,7 +19,9 @@ Output is then bit-identical to no speculation, stronger than L2. Cost: may acce
 At most 12.7% of NVFP4 expert bytes sit under exact zeros [M], below our 15% kill line, and column-first storage would complicate the kernel.
 The proofs stay. Revisit only if everything else is done.
 
-## M4 Lossless bf16 code: NOT ADOPTED
+## M4 Lossless bf16 code: ADOPTED LATER
+Update: a later kernel ([whole.metal](../engine/kernels/whole.metal)) made it faster, writing 68 to 73 tokens/s [M]. It is in the engine. The first attempt, below, was not.
+
 Bit-exact, but not reliably faster [M, ix-astra]. Three cold sweeps over 144 real matrices: fixed 12-bit takes 0.90, 1.15 and 1.15 times the time of the best raw kernel. Head: 1.15, 1.22, 0.81.
 What did win: ix-astra's paired raw kernel uses 19-27% less GPU time than our first raw kernel on every dense sweep, same bits. That is the new bar.
 Retry only with a decoder that beats the paired raw kernel in repeated cold sweeps.

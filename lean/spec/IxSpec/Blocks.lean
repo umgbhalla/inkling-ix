@@ -5,6 +5,8 @@ import Mathlib.Tactic.Ring
 Global attention adds up its positions in blocks of `B`, then the blocks in order.
 `value lo hi` is whatever one block computes for the positions `lo ≤ j < hi`, and `add` is any
 operation. Neither has to be associative, so the statements hold for rounded addition too.
+In the kernels a block sums with its own maximum and is scaled by `exp (block maximum - maximum)` when it
+is joined. With one block that factor is `exp 0 = 1`, so `value` is the plain sum.
 -/
 namespace IxSpec.Blocks
 

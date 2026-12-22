@@ -60,3 +60,4 @@
 | E-FULL-STEP | T-MODEL | built | - | ix-astra |
 | P-PROMPT-STEPS | T-HW | built | - | ix-astra |
 | E-DENSE-MID | T-MODEL | built | - | ix-astra |
+| E-PROMPT-IDS | T-MODEL | ready | - | - |

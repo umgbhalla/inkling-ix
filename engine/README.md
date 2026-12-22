@@ -56,4 +56,7 @@ IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=256 build/ix state MODEL I
 Use a prompt longer than 1,280 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
 (verify_eq_gen in lean/spec/IxSpec/NoLoss.lean). It is tested, not proved.
 
+Copy drafting (Draft.swift): when the last 8 or more tokens already occurred earlier, generate checks up to 28 copied guesses in
+one step and keeps those that equal the engine's own greedy picks. Tokens are the same with and without it (IX_DRAFT=0 turns it off).
+
 Still open are sampling and one pinned sum order shared with the reference (cspec).

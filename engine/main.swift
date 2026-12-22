@@ -42,8 +42,11 @@ let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendin
 // Prompt tokens per GPU step. Any size gives the same bits; IX_CHUNK exists to check that.
 let limit = Int(ProcessInfo.processInfo.environment["IX_CHUNK"] ?? "") ?? KVLayout.chunk
 let wanted = ["trace", "features"].contains(mode) ? 1 : min(max(limit, 1), KVLayout.chunk, prompt.count)
-let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64), chunk: wanted)
-let chunk = engine.chunk
+// Copy drafting gives the same tokens, faster when the text repeats itself. IX_DRAFT=0 turns it off.
+let drafting = mode == "generate" && ProcessInfo.processInfo.environment["IX_DRAFT"] != "0"
+let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64),
+                    chunk: drafting ? max(wanted, KVLayout.draft) : wanted)
+let chunk = min(wanted, engine.chunk)
 
 func finish(_ cb: MTLCommandBuffer) {
     cb.waitUntilCompleted()
@@ -92,7 +95,7 @@ if mode == "trace" {
     for pos in stride(from: 0, to: prompt.count, by: chunk) {
         let end = min(pos + chunk, prompt.count)
         if mode == "profile" && pos == chunk { engine.profile = Profile(engine.device) }  // the second chunk
-        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], head: end == prompt.count)
+        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], heads: end == prompt.count ? 1 : 0)
         cb.commit()
         running.append(cb)
         if running.count == 2 || mode == "profile" { retire() }
@@ -105,7 +108,12 @@ if mode == "trace" {
     while !running.isEmpty { retire() }
     if mode == "state" {  // everything the prompt leaves behind
         var out = Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState((prompt.count - 1) % chunk)))
-        for b in [engine.keys, engine.values, engine.history] { out.append(Data(bytes: b.contents(), count: b.length)) }
+        for b in [engine.keys, engine.values] { out.append(Data(bytes: b.contents(), count: b.length)) }
+        // Older conv inputs are never read again, and how many are kept depends on the chunk.
+        for stream in 0..<48 * 4 { for lag in 0..<4 {
+            let slot = (prompt.count - 1 - lag + KVLayout.past) % KVLayout.past
+            out.append(Data(bytes: engine.history.contents() + (stream * KVLayout.past + slot) * H * 4, count: H * 4))
+        } }
         out.append(Data(bytes: engine.generated.contents() + (prompt.count - 1) * 4, count: 4))
         try! out.write(to: URL(fileURLWithPath: args[4]))
         exit(0)
@@ -113,15 +121,45 @@ if mode == "trace" {
     let t1 = ProcessInfo.processInfo.systemUptime
     // Generation: the GPU feeds itself the next token.
     gpu = 0
-    for i in 0..<(count - 1) {
-        let cb = engine.step(pos: prompt.count + i, head: true)
-        cb.commit()
-        running.append(cb)
-        if running.count == 2 { retire() }
-    }
-    while !running.isEmpty { retire() }
-    let wall = ProcessInfo.processInfo.systemUptime - t1
     let ids = engine.generated.contents().bindMemory(to: UInt32.self, capacity: engine.cap)
+    var text = CopyDraft(), issued = prompt.count, steps = 0, guessed = 0, kept = 0
+    for id in prompt { text.append(id) }
+    text.append(Int(ids[prompt.count - 1]))
+    let total = prompt.count + count
+    while text.tokens.count < total {
+        let guesses = drafting ? text.guesses(limit: min(total - text.tokens.count, engine.chunk) - 1) : []
+        if !guesses.isEmpty && !running.isEmpty {  // finish what is under way, then look again
+            retire()
+            text.append(Int(ids[text.tokens.count - 1]))
+        } else if !guesses.isEmpty {
+            let pos = text.tokens.count - 1, input = [text.tokens[pos]] + guesses
+            let cb = engine.step(pos: pos, prompt: input[...], heads: input.count)
+            cb.commit()
+            running.append(cb)
+            retire()
+            steps += 1
+            guessed += guesses.count
+            var n = 0
+            text.append(Int(ids[pos]))
+            while n < guesses.count, guesses[n] == Int(ids[pos + n]) {
+                n += 1
+                text.append(Int(ids[pos + n]))
+            }
+            kept += n
+            issued = text.tokens.count - 1
+            engine.setToken(text.tokens[issued])
+        } else {
+            while running.count < 2 && issued < total - 1 {
+                let cb = engine.step(pos: issued, head: true)
+                cb.commit()
+                running.append(cb)
+                issued += 1
+            }
+            retire()
+            text.append(Int(ids[text.tokens.count - 1]))
+        }
+    }
+    let wall = ProcessInfo.processInfo.systemUptime - t1
     if mode == "profile" {
         engine.profile = Profile(engine.device)
         let cb = engine.step(pos: prompt.count + count - 1, head: true)
@@ -129,12 +167,13 @@ if mode == "trace" {
         finish(cb)
         engine.profile!.report()
     }
-    print((0..<count).map { String(ids[prompt.count - 1 + $0]) }.joined(separator: " "))
+    print(text.tokens[prompt.count...].map(String.init).joined(separator: " "))
     var timing = String(format: "prompt %d tokens in %.2f s | decode %d tokens", prompt.count, t1 - t0, count - 1)
     if count > 1 && wall > 0 {
         let steps = Double(count - 1)
         timing += String(format: ": %.1f tok/s, %.2f ms wall, %.2f ms GPU per token",
                          steps / wall, wall / steps * 1e3, gpu / steps * 1e3)
     }
+    if steps > 0 { timing += " | \(steps) copy steps kept \(kept) of \(guessed) guesses" }
     FileHandle.standardError.write(Data((timing + "\n").utf8))
 }

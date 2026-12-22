@@ -2,8 +2,8 @@
 id:         E-THIN-DENSE
 track:      T-MODEL
 module:     engine/kernels/dense.metal
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Measure and improve small-batch dense matrix steps without changing accumulation
 ladder:     L4 [S] measured performance. Preserve all FMA and final fold orders.

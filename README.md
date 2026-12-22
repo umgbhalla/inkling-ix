@@ -233,7 +233,7 @@ Details: [probes/chunk-mm/README.md](probes/chunk-mm/README.md).
 
 ### 3. Guess ahead, then check
 
-A step for 8 texts takes about 34 ms, against 14 ms for one token, from the speeds above [E]. A step over 8 guesses should cost about the same; it was not timed again. So it pays when a step yields about 3 tokens or more.
+A step for 8 texts takes about 34 ms, against 14 ms for one token, from the speeds above [E]. A step that checks 7 guesses costs about the same: 34 to 35 ms in one recorded run [M]. So it pays when a step yields about 3 tokens or more.
 
 ```mermaid
 sequenceDiagram
@@ -253,6 +253,79 @@ A guess is kept only if the engine would have picked the same token. A bad guess
 
 - **Copying** (on by default): used when the last 8 tokens appeared before. 2.0 to 2.8 times faster on repeating text, no change on fresh text [M].
 - **Neural drafter** (off by default): the published one was trained for the Instruct model. There it writes the first 128 tokens at 121 to 139 tokens/s instead of 72 to 74, on 14 of 14 prompts [M]. On Base it gains about 1.5% on fresh text [E].
+
+#### One real round, as the GPU ran it
+
+The Instruct model is completing Python code and has 250 tokens behind it. The drafter guessed 7 tokens, and 6 were right.
+
+```text
+1  THE ROUND ON THE CLOCK   one mark = 1/3 ms
+
+GPU   ▒▒▒▒▒▒▒▒▒▒ █████████████████████████████████████████████████████████████████████████████████████████████████████ next round
+      │          ╰ big model: ONE job for all 8 tokens, 33.7 ms
+      ╰ drafter, 3.3 ms
+CPU   about 0.6 ms in total: picks how many guesses to check, compares the answers
+
+
+2  GPU FROZEN IN THE MIDDLE OF THAT JOB   layer run 23 of 48 (layer 10, second pass)
+
+slot  token in    kv rows this token may read    layer runs: █ done  ◆ now  · not yet                  its pick, after run 48
+250   '           0-249 + ■·······               ██████████████████████◆·························      )         ✓ = guess in slot 251
+251   )           0-249 + ■■······               ██████████████████████◆·························      newline   ✓ = guess in slot 252
+252   newline     0-249 + ■■■·····               ██████████████████████◆·························      3 spaces  ✓ = guess in slot 253
+253   3 spaces    0-249 + ■■■■····               ██████████████████████◆·························       [        ✓ = guess in slot 254
+254    [          0-249 + ■■■■■···               ██████████████████████◆·························      '         ✓ = guess in slot 255
+255   '           0-249 + ■■■■■■··               ██████████████████████◆·························      (         ✓ = guess in slot 256
+256   (           0-249 + ■■■■■■■·               ██████████████████████◆·························      ()        ✗ guess was '
+257   '           0-249 + ■■■■■■■■               ██████████████████████◆·························      ,         thrown away
+                                                                       ▲
+                                                                       ╰ all 8 tokens are in the same layer at the same moment
+
+
+3  INSIDE THAT ONE LAYER   main steps, in order. Each step handles all 8 tokens before the next one starts
+
+mix ──▶ q k v ──▶ write 8 kv rows ──▶ attention ──▶ router ──▶ group tokens by expert ──▶ experts ──▶ add to each token
+        │                                                                                 │
+        ╰ each weight loaded once, used for 8        each expert loaded once per layer ───╯
+
+
+4  THE REAL EXPERT PICKS IN THAT LAYER   128 experts, one column each
+
+250  ··█······█···········█··█············█····█··························█······█···················································
+251  ··█···██·█···········█··█·····································█································································█
+252  ······██·█···································█················█···█·············································█·············█·
+253  ··█···██·█········█··█·······················█················█·································································
+254  ··█····█·█·······██··█·······················█·············█····································································
+255  ··█··█···············█····················█···█·····················█·························█·········█·······················
+256  ··█············█········█··█··············█··█······················█······················································█····
+257  ··█············█·····█··█··············█··█·························█·························█·································
+load   ▲  ▲▲▲ ▲     ▲ ▲▲  ▲  ▲  ▲         ▲ ▲  ▲  ▲▲            ▲  ▲   ▲ ▲▲      ▲                 ▲         ▲       ▲          ▲  ▲▲
+     28 experts loaded for 64 picks. Average over all 48 layer runs in this job: 27.6
+
+
+5  WEIGHTS READ BY THE BIG MODEL   one mark = 0.3 GB, calculated from the picks and the code
+
+this job      ▒▒▒▒▒▒▒▒▒█████████████████████░░░ 10.0 GB for 7 new tokens   ▒ dense 2.7   █ experts 6.4   ░ output head 0.9
+plain, 7 runs ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒███████████████████████████████████████████░░░░░░░ about 32 GB
+
+
+6  KV CACHE AFTER THE CHECK
+
+slot    0 ··· 249 250       251       252       253       254       255       256       257
+row     final     final     final     final     final     final     final     final     stale
+                                                                                        ▲
+                                                                                        ╰ next round starts here with "()", overwrites it
+```
+
+**7 new tokens in 37.6 ms** [M]. Plain writing took 14.0 ms per token in the same test, so about 98 ms for 7 [E].
+This was a good round. Over all 128 tokens of that text it was 93 against 72 tokens/s, with the same tokens [M].
+
+- **Recorded:** tokens, picks, experts and times. The experts come from running the same step a second time, which gave the same picks.
+- **Taken from the code:** the order inside the job. Which GPU core does what at each moment was not recorded.
+- **Not the whole story:** memory alone explains about 20 of the 34 ms, at 510 GB/s [E]. The drafter's own reads are not in picture 5.
+- **Smaller copies are for single tokens.** A step over several tokens reads the dense weights in 16 bits, and from 4 checked tokens on also the full output head.
+
+Data: [round.json](probes/instruct/round.json).
 
 ### 4. Memory that wraps around
 

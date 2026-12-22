@@ -34,6 +34,11 @@ Up to the end of the answer, at most 3,000 tokens, with 25 seconds of rest betwe
 Tokens were the same every time. The speeds are not a fair race: **a run on a warm Mac is much slower**, so the order decides a lot.
 The gain is smaller than on the first 128 tokens. How much smaller needs longer rests and more prompts.
 
+## One round in detail
+
+[round.txt](round.txt) draws one round of he0: 7 guesses, 6 right, 37.6 ms [M]. [round.json](round.json) holds its tokens, times and the 8 experts of each token in all 48 layer runs.
+It was recorded with a temporary build that is not in the repo.
+
 ## Run it
 
 ```sh

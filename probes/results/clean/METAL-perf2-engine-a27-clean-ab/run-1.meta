@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-a27-clean-ab run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; B=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/wt_5be2/engine/build/ix; N=/Users/umang/hub/umgbhalla/inkling-ix-attn26/engine/build/ix; for pass in 1 2 3; do echo PASS $pass; for tag in BASE NEW NEW BASE; do if [ $tag = BASE ]; then bin=$B; else bin=$N; fi; echo RUN $tag; timeout 30 $bin generate $M $IDS 128 > /dev/null 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/t.err; done; done
+wall_s=56.530
+pre_load=1.99 pre_gpu=0 post_load=1.51 post_gpu=0 max_other_cpu=48.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=257943008 after=257944852
+leases=gpu

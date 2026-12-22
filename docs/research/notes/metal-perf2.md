@@ -173,3 +173,8 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   iterations); hash-out equal pos256 1.20x, pos512 1.16x, pos1200 1.15-1.17x, pos57 1.04x;
   long pos1196 attention_all 4.407->3.654ms (-17%, -0.75ms), short profile 0.803ms; gates
   trace/128 IDs/1208 state/long decode IDs/check/loss identical; short A/B throttled/noisy.
+- `ENGINE-MICRO-REJECTS.md`: reprofile a27a9e2 (69.5 tok/s/14.33ms; long attention_all 3.661ms
+  at 2.91s prompt); rejected hash-equal epilogue unroll (neutral), attention_all rel shortpath
+  (slower), V-loop unroll8 (short regression), query relvec/d4 (neutral/slower), attn_res u8
+  (slower), controller shared h (slower), prompt attention u16 (neutral/slower). Fixed
+  attention_long_ab/attention_phase_ab history buffers to PAST=32 slots.

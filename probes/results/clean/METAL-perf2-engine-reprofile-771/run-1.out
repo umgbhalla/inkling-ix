@@ -1,0 +1,31 @@
+prompt 26 tokens in 0.29 s | decode 31 tokens: 67.9 tok/s, 14.72 ms wall, 14.65 ms GPU per token
+  3.798 ms  88 x    43.2 us  expert_nvfp4
+  3.514 ms  40 x    87.9 us  wq_du.weight gemv wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight
+  1.562 ms  48 x    32.5 us  wo_conv
+  1.006 ms  48 x    21.0 us  attention_all
+  0.659 ms   8 x    82.4 us  wq_du.weight gemv wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight k_sconv.weight_proj v_sconv.weight_proj
+  0.659 ms   1 x   658.8 us  head_screen5f
+  0.601 ms   8 x    75.1 us  expert_mxfp8
+  0.508 ms  52 x     9.8 us  attn_res
+  0.440 ms  44 x    10.0 us  gate.weight gemv quant_nvfp4
+  0.410 ms  44 x     9.3 us  attn_res_norm
+  0.405 ms  44 x     9.2 us  quant_nvfp4
+  0.349 ms  48 x     7.3 us  controller_up
+  0.307 ms  48 x     6.4 us  route
+  0.248 ms  24 x    10.3 us  attn.down_weight gemv k.down_weight v.down_weight
+  0.227 ms  48 x     4.7 us  pair_norm
+  0.223 ms  24 x     9.3 us  mlp.down_weight gemv
+  0.203 ms  48 x     4.2 us  epilogue
+  0.177 ms  48 x     3.7 us  swiglu
+  0.176 ms  54 x     3.3 us  rms_norm
+  0.035 ms   4 x     8.7 us  quant_mxfp8
+  0.034 ms   4 x     8.4 us  gate.weight gemv quant_mxfp8
+  0.018 ms   1 x    17.8 us  head_compact
+  0.017 ms   1 x    16.7 us  head_reduce_max
+  0.007 ms   1 x     7.3 us  head_gather
+  0.007 ms   1 x     7.0 us  embed
+  0.007 ms   1 x     6.7 us  head_pick
+  0.004 ms   1 x     4.0 us  head_hnorm
+  0.000 ms   1 x     0.0 us  head_full_fallback
+ 15.600 ms in stages, 18.930 ms first start to last end
+157314 13 149917 151451 149879 149876 151465 157422 149884 153629 13 149917 151451 149879 149876 151465 151480 149884 156229 11 149950 13 34 13 149917 151451 149879 152817 149884 220 37429 13

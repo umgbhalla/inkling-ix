@@ -152,3 +152,9 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   output-hash-equal decode long 1.067-1.091x, prompt 1.062-1.110x, decode short neutral;
   long pos1196 attention_all 4.935->4.407ms (-0.528ms); gates trace/IDs/state/loss identical.
   Rejected unroll8 (decode short -3-4%, mixed long).
+- `ENGINE-PROMPT-ATTN.md` sec 6-7: prompt attention unroll8 (attention_all stays u4) gives
+  output-hash-equal 1.02-1.10x prompt; attn_res/norm nsrc/output loops unroll2 hash-equal
+  res2 1.02-1.12x, res3 1.01-1.03x, norm 1.02-1.04x; gates trace/128 IDs/1208 state/long
+  decode IDs identical, loss 1.1171 vs1.1144. Rejected attention_all phase1 hoist (neutral).
+- Prompt-u8/attn_res-u2 commit rebased onto `76c31ea` (drafter merge): trace/128 IDs/
+  1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs1.1144.

@@ -28,7 +28,7 @@ flowchart LR
 
 ## Step 1. A checker for the real kernels
 
-**Status, 2026-12-22:** built, and past its stop test. All seven dense chunk kernels and the whole attention chunk path match the one-token path at the sizes checked. [checker/](../checker/README.md)
+**Status, 2026-12-22:** built, and past its stop test. All chunk kernels of a layer visit match the one-token path at the sizes checked, except the tile planner, which is not covered yet. [checker/](../checker/README.md)
 
 Today the proofs cover models written by hand. The missing link is the compiled code.
 

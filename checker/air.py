@@ -7,7 +7,7 @@ as long as the GPU carries out the operations named in the IR (see README.md for
 An IR function is translated to a Python generator. It yields wherever threads must meet: barriers and SIMD-group
 operations. Dispatch.run plays all threads of one threadgroup, and stops on a race or on a read of unset memory.
 """
-import itertools, re, struct, subprocess
+import itertools, random, re, struct, subprocess
 
 
 # ---------------------------------------------------------------- terms
@@ -22,7 +22,7 @@ TERMS, COUNT = {}, itertools.count()
 def forget():
     """Free all terms but the constants, which translated kernels hold on to. Terms from before must not be used again."""
     keep = {k: t for k, t in TERMS.items() if k[0].startswith("const")}
-    TERMS.clear(); TERMS.update(keep)
+    TERMS.clear(); TERMS.update(keep); DECIDED.clear()
 
 SWAP = {"fadd", "fmul", "fma", "fmuladd"}        # a + b = b + a and a * b = b * a, bit for bit, unless both are NaN
 
@@ -139,17 +139,51 @@ def each(f, *vs):
         if type(v) is tuple and not is_ptr(v): return tuple(f(*e) for e in zip(*vs))
     return f(*vs)
 
-def is_ptr(v): return len(v) == 2 and isinstance(v[0], Memory)
+def is_ptr(v): return type(v) is tuple and len(v) == 2 and isinstance(v[0], Memory)
+
+# A symbolic integer is a Term. Its bits are pairs (term, k), lowest first. Moving bits around with masks and shifts
+# gives a ("vec", bits...) term, so two ways to unpack the same bits end in the same term.
+
+def width(t, n):
+    k = t.key
+    if k[0] == "in": return min(n, k[3] * 8)
+    if k[0] == "vec": return min(n, len(k) - 1)
+    if k[0] == "bits": return min(n, 32)
+    m = re.search(r":(\d+)$", k[0])
+    return min(n, int(m[1])) if m else n
+
+def bits_of(v, n):
+    if type(v) is int: return [v >> i & 1 for i in range(n)]
+    w = width(v, n)
+    b = list(v.key[1:1 + w]) if v.key[0] == "vec" else [(v, i) for i in range(w)]
+    return b + [0] * (n - w)
+
+def from_bits(b):
+    while b and b[-1] == 0: b = b[:-1]
+    if all(type(x) is int for x in b): return sum(x << i for i, x in enumerate(b))
+    t = b[0][0] if type(b[0]) is tuple else None
+    if t is not None and len(b) == width(t, 64) and all(x == (t, i) for i, x in enumerate(b)): return t
+    return mk("vec", *b)
+
+def bit_and(a, b): return 0 if a == 0 or b == 0 else b if a == 1 else a if b == 1 or a == b else None
+def bit_or(a, b): return b if a == 0 else a if b == 0 or a == b else 1 if a == 1 or b == 1 else None
 
 def int_op(op, n):
     f, mask = INT[op], (1 << n) - 1
     def g(a, b):
         if type(a) is int and type(b) is int: return f(a, b, n) & mask
         if a is None or b is None: return None
-        if op == "shl" and b == 16 and isinstance(a, Term) and a.key[0] == "zext16": return mk("high16", a.key[1])
-        if op in ("add", "or", "shl", "lshr", "xor") and b == 0: return a
-        return mk(op, a, b)
+        if op == "shl" and type(b) is int: return from_bits(([0] * b + bits_of(a, n))[:n])
+        if op == "lshr" and type(b) is int: return from_bits(bits_of(a, n)[b:])
+        if op in ("and", "or"):
+            out = [(bit_and if op == "and" else bit_or)(x, y) for x, y in zip(bits_of(a, n), bits_of(b, n))]
+            if None not in out: return from_bits(out)
+        if op in ("add", "or", "xor") and b == 0: return a
+        return mk(f"{op}:{n}", a, b)
     return g
+
+def int_fn(name, n, f):
+    return lambda *a: f(*a) & ((1 << n) - 1) if all(type(x) is int for x in a) else mk(f"{name}:{n}", *a)
 
 def icmp(pred, n):
     if pred in ("eq", "ne"): f = CMP[pred]
@@ -159,6 +193,16 @@ def icmp(pred, n):
         if type(a) is int and type(b) is int: return int(f(a, b))
         return mk("icmp " + pred, a, b)
     return g
+
+PATH = [None]           # a seed: which way branches on data go
+
+def decide(c):
+    """A branch on data has no known direction. With a seed set, each condition gets one, the same in every kernel."""
+    if type(c) is int: return c
+    if PATH[0] is None: raise Fault("branch on data: " + show(c))
+    if c not in DECIDED: DECIDED[c] = random.Random(f"{PATH[0]} {len(DECIDED)}").random() < 0.5
+    return DECIDED[c]
+DECIDED = {}
 
 def number(t): return struct.unpack("<f", struct.pack("<I", t.key[1]))[0]
 
@@ -172,41 +216,50 @@ def fcmp(pred):
 def to_float(v):      # reinterpret 32 bits as f32
     if v is None: return None
     if type(v) is int: return const(v)
-    if v.key[0] == "high16": return mk("widen", v.key[1])     # bf16 bits in the high half: the bf16 value in f32
     if v.key[0] == "bits": return v.key[1]
-    if v.key[0] == "and" and v.key[2] == 0xFFFF0000: return mk("widen", mk("trunci16", mk("lshr", v.key[1], 16)))
+    b = bits_of(v, 32)
+    if not any(b[:16]): return mk("widen", from_bits(b[16:]))     # bf16 bits in the high half: the bf16 value in f32
     return mk("float", v)
 
 def to_bits(v):
     if v is None: return None
     if v.key[0] == "const": return v.key[1]
     if v.key[0] == "float": return v.key[1]
+    if v.key[0] == "widen": return from_bits([0] * 16 + bits_of(v.key[1], 16)) if isinstance(v.key[1], Term) else v.key[1] << 16
     return mk("bits", v)
 
 def bitcast(src, dst):
     s = src[2] if src[0] == "vec" else src
     d = dst[2] if dst[0] == "vec" else dst
     if s == d or src[0] == "ptr": return lambda v: v
+    if src == "i32" and dst == ("vec", 2, "half"):
+        return lambda v: tuple(mk("half", from_bits(bits_of(v, 32)[i:i + 16])) for i in (0, 16))
+    if src == "i32" and dst == ("vec", 4, "i8"): return lambda v: tuple(from_bits(bits_of(v, 32)[i:i + 8]) for i in (0, 8, 16, 24))
+    if src == ("vec", 2, "i16") and dst == ("vec", 2, "half"): return lambda v: tuple(mk("half", x) for x in v)
     if SIZES[s] != SIZES[d]: raise NotImplementedError(f"bitcast {src} to {dst}")
     if s == "i32" and d == "float": return lambda v: each(to_float, v)
     if s == "float" and d == "i32": return lambda v: each(to_bits, v)
     raise NotImplementedError(f"bitcast {src} to {dst}")
 
-def zext(bits):
-    def g(v):
-        if type(v) is int or v is None: return v
-        return mk(f"zext{bits}", v)
-    return g
+def zext(bits): return lambda v: v          # a Term knows its width, the bits above are zero
+def trunc(bits): return lambda v: v if v is None else from_bits(bits_of(v, 64)[:bits]) if isinstance(v, Term) else v & (1 << bits) - 1
 
 def select(c, a, b):
     if type(c) is tuple: return tuple(select(*e) for e in zip(c, a, b))
     if type(c) is int: return a if c else b
     if a is b: return a
+    if type(a) is tuple and (is_ptr(a) or is_ptr(b)): return a if decide(c) else b        # an address chosen by data is a branch
     if type(a) is tuple: return tuple(select(c, x, y) for x, y in zip(a, b))
     return mk("select", c, a, b)
 
 def gep(p, off): return (p[0], p[1] + off)
-def idx(v, bits=64): return signed(v, bits)
+class Spot:
+    """A byte offset that depends on a symbol, such as a table entry chosen by a weight byte."""
+    def __init__(self, at, parts): self.at, self.parts = at, parts
+    def __add__(self, o): return Spot(self.at + o.at, self.parts + o.parts) if isinstance(o, Spot) else Spot(self.at + o, self.parts)
+    __radd__ = __add__
+
+def step(i, bits, n): return Spot(0, ((i, n),)) if isinstance(i, Term) else signed(i, bits) * n
 
 
 # ---------------------------------------------------------------- memory
@@ -215,12 +268,19 @@ class Fault(Exception): pass
 
 class Memory:
     """One buffer. Cells are keyed by byte offset. Reading an unset cell of an input makes a symbol."""
-    def __init__(self, name, input=False, limit=None):
+    def __init__(self, name, input=False, limit=None, bytewise=False):
+        self.bytewise = bytewise
         self.name, self.input, self.limit, self.cells = name, input, limit, {}
         self.read, self.wrote = {}, {}        # offset -> thread, since the last barrier
         self.group, self.gread, self.gwrote = 0, {}, {}      # offset -> threadgroup, in this dispatch
     def load(self, off, width, who, f32=False):
         """f32 says how the reader sees the 4 bytes: as a float, or as an integer with the same bits."""
+        if isinstance(off, Spot):
+            parts = sorted(off.parts, key=lambda p: p[0].n)
+            if not self.input:      # a small array of the thread's own: the result depends on the index and on every element
+                if " local " not in self.name: raise Fault(f"{self.name}: read at an address that depends on data")
+                return mk("pick", off.at, *(x for p in parts for x in p), *(c[1] for _, c in sorted(self.cells.items())))
+            return mk("at", self.name, off.at, width, *(x for p in parts for x in p))
         if self.limit is not None and not 0 <= off < self.limit: raise Fault(f"{self.name}: read outside at {off}")
         w = self.wrote.get(off)
         if w is not None and w != who: raise Fault(f"{self.name}+{off}: read by {who}, written by {w}, no barrier between")
@@ -229,12 +289,19 @@ class Memory:
         r = self.read.get(off)
         self.read[off] = who if r is None or r == who else -1
         c = self.cells.get(off)
+        if c is None and self.bytewise and width > 1:       # packed codes: kernels read them as bytes or as words
+            return from_bits([(mk("in", self.name, off + i, 1), k) for i in range(width) for k in range(8)])
         if c is None:
             if not self.input: raise Fault(f"{self.name}+{off}: read before any write")
             c = (width, mk("in", self.name, off, width), width == 4)
         if c[0] != width: raise Fault(f"{self.name}+{off}: read as {width} bytes, written as {c[0]}")
         return c[1] if c[2] == f32 else to_float(c[1]) if f32 else to_bits(c[1])
     def store(self, off, width, v, who, f32=False):
+        if isinstance(off, Spot):
+            if " local " not in self.name: raise Fault(f"{self.name}: write at an address that depends on data")
+            parts = [x for p in sorted(off.parts, key=lambda p: p[0].n) for x in p]
+            for o, c in list(self.cells.items()): self.cells[o] = (c[0], mk("poke", o - off.at, *parts, c[1], v), c[2])
+            return
         if self.limit is not None and not 0 <= off < self.limit: raise Fault(f"{self.name}: write outside at {off}")
         for log, what in ((self.wrote, "written"), (self.read, "read")):
             w = log.get(off)
@@ -255,18 +322,20 @@ def store_vec(p, v, w, who, f32):
 # An IR value <64 x float> is one matrix shared by 32 lanes. Lane l holds two elements, columns 2(l%2) + 4(l/8%2) + {0,1}
 # of row l%8/2 + 4(l/16). That and the left-to-right fused chain are measured, not documented: probes/chunk-mm.
 
+PAD = (None,) * 62      # a lane sees its two elements first, the rest is not its own
+
 def spot(lane): return lane % 8 // 2 + lane // 16 * 4, lane % 2 * 2 + lane // 8 % 2 * 4
 
 def gather(vals):
     m = [[None] * 8 for _ in range(8)]
     for lane, v in vals.items():
-        r, c = spot(lane); m[r][c], m[r][c + 1] = v
+        r, c = spot(lane); m[r][c], m[r][c + 1] = v[:2]
     return m
 
 def scatter(m, lanes):
     out = {}
     for lane in lanes:
-        r, c = spot(lane); out[lane] = (m[r][c], m[r][c + 1])
+        r, c = spot(lane); out[lane] = (m[r][c], m[r][c + 1]) + PAD
     return out
 
 def matrix_op(kind, args, lanes, who):
@@ -406,7 +475,7 @@ class Function:
                 t = elem = t[2]
             n = size(elem, S)
             if re.fullmatch(r"\d+", i): at += signed(int(i), BITS[it]) * n
-            else: off.append(f"signed({i}, {BITS[it]}) * {n}" if BITS[it] < 64 else f"idx({i}) * {n}")
+            else: off.append(f"step({i}, {BITS[it]}, {n})")
         if end: r.need(end)
         return f"gep({p}, {' + '.join(off + [str(at)])})"
 
@@ -425,8 +494,7 @@ class Function:
             if r.eat("label"): return [self.jump(block, r.re(r"%[\w.]+")[1:]), "continue"]
             r.need("i1"); c = self.value(r, "i1"); r.need(","); r.need("label"); a = r.re(r"%[\w.]+")[1:]
             r.need(","); r.need("label"); z = r.re(r"%[\w.]+")[1:]
-            return [f"if type({c}) is not int: raise Fault('branch on a symbol in block {block}: ' + show({c}))",
-                    f"if {c}: {self.jump(block, a)}", f"else: {self.jump(block, z)}", "continue"]
+            return [f"if decide({c}): {self.jump(block, a)}", f"else: {self.jump(block, z)}", "continue"]
         if op == "ret": return ["return"]
         if op == "unreachable": return ["raise Fault('unreachable')"]
         if op == "alloca": t = r.type(); return [f"{dst} = (Memory({(self.name + ' local ' + m[1])!r}), 0)"]
@@ -436,7 +504,7 @@ class Function:
         if op == "store":
             t = r.type(); x = self.value(r, t); r.need(","); p = self.value(r, r.type())
             n, w = self.scalar_width(t)
-            if n == 64: n = 2                                    # a matrix: this lane's two elements
+            if n == 64: x += "[:2]"                              # a matrix: this lane's two elements
             fl = self.is_f32(t)
             return [f"{p}[0].store({p}[1], {w}, {x}, who, {fl})" if n is None else f"store_vec({p}, {x}, {w}, who, {fl})"]
         if op == "call": return self.call(r, dst)
@@ -462,8 +530,8 @@ class Function:
             s, d = (x[2] if x[0] == "vec" else x for x in (t, u))
             if op == "bitcast": f = bitcast(t, u)
             elif op == "zext": f = lambda v: each(zext(BITS[s]), v)
-            elif op == "trunc": f = lambda v: each(lambda x: x & ((1 << BITS[d]) - 1) if type(x) is int else mk("trunc" + d, x), v)
-            elif op == "sext": f = lambda v: each(lambda x: signed(x, BITS[s]) & ((1 << BITS[d]) - 1) if type(x) is int else mk("sext" + d, x), v)
+            elif op == "trunc": f = lambda v: each(trunc(BITS[d]), v)
+            elif op == "sext": f = lambda v: each(lambda x: signed(x, BITS[s]) & ((1 << BITS[d]) - 1) if type(x) is int else mk(f"sext {s}:{BITS[d]}", x), v)
             else: f = lambda v: each(lambda x: mk("widen" if s == "bfloat" else op + " " + s + " " + d, x), v)
             return [f"{dst} = {self.bind(f)}({a})"]
         if op == "extractelement":
@@ -479,8 +547,8 @@ class Function:
 
     def load(self, dst, t, p):
         n, w = self.scalar_width(t)
-        if n == 64: n = 2
         fl = self.is_f32(t)
+        if n == 64: return [f"{dst} = load_vec({p}, 2, {w}, who, {fl}) + PAD"]
         return [f"{dst} = {p}[0].load({p}[1], {w}, who, {fl})" if n is None else f"{dst} = load_vec({p}, {n}, {w}, who, {fl})"]
 
     def is_f32(self, t):
@@ -495,6 +563,8 @@ class Function:
         if name.startswith("llvm.lifetime"): return ["pass"]
         def meet(kind, payload): return [f"{dst or '_'} = yield ({kind!r}, {site!r}, {payload})"]
         if name == "air.wg.barrier": return meet("barrier", "None")
+        if name.startswith("___metal_frexp_float"):
+            return [f"{args[1]}[0].store({args[1]}[1], 4, mk('frexp exponent:32', {args[0]}), who)", f"{dst} = mk('frexp', {args[0]})"]
         m = re.match(r"air\.simdgroup_matrix_8x8_(init_diag|load|store|multiply_accumulate)(.*)", name)
         if m:
             k, suffix = m.groups()
@@ -520,10 +590,12 @@ class Function:
         m = re.match(r"llvm\.(usub\.sat|umin|umax|smin|smax)\.i(\d+)$", name)
         if m:
             n, (a, b) = int(m[2]), args[:2]
-            return [f"{dst} = " + {"usub.sat": f"max({a} - {b}, 0)", "umin": f"min({a}, {b})", "umax": f"max({a}, {b})",
-                                   "smin": f"min({a}, {b}, key=lambda v: signed(v, {n}))", "smax": f"max({a}, {b}, key=lambda v: signed(v, {n}))"}[m[1]]]
-        if name == "air.min.u.i32": return [f"{dst} = min({args[0]}, {args[1]})"]
-        if name == "air.max.u.i32": return [f"{dst} = max({args[0]}, {args[1]})"]
+            return [f"{dst} = " + self.bind(int_fn(m[1], n, {"usub.sat": lambda a, b: max(a - b, 0), "umin": min, "umax": max,
+                    "smin": lambda a, b: min(signed(a, n), signed(b, n)), "smax": lambda a, b: max(signed(a, n), signed(b, n))}[m[1]])) + f"({a}, {b})"]
+        m = re.match(r"air\.(min|max|clamp)\.([us])\.i32$", name)
+        if m:
+            s = (lambda v: signed(v, 32)) if m[2] == "s" else (lambda v: v); pick = {"min": min, "max": max, "clamp": lambda a, lo, hi: min(max(a, lo), hi)}[m[1]]
+            return [f"{dst} = {self.bind(int_fn(m[1] + m[2], 32, lambda *a: pick(*map(s, a))))}({', '.join(args)})"]
         if name.startswith("air.dot."): return [f"{dst} = mk('dot', *{args[0]}, *{args[1]})"]
         m = re.match(r"air\.(fma|sqrt|exp|log|tanh|fmax|fmin|fabs|rint|ldexp|fast_\w+)\.(v\d)?f32", name)
         if m: return [f"{dst} = each(lambda *a: mk({m[1]!r}, *a), {', '.join(args)})" if m[2] else f"{dst} = mk({m[1]!r}, {', '.join(args)})"]
@@ -546,6 +618,9 @@ def simd_op(kind, args, lanes):
         if all(type(v) is int for v in vals): x = {"simd_sum": sum, "simd_max": max, "simd_min": min}[kind](vals)
         else: x = mk(kind, tuple(lanes), *vals)      # same lanes, same values: same result. Nothing else is assumed.
         return {l: x for l in lanes}
+    if kind == "simd_shuffle":
+        vals = [args[l][0] for l in lanes]
+        return {l: args[args[l][1]][0] if type(args[l][1]) is int else mk("shuffle", tuple(lanes), args[l][1], *vals) for l in lanes}
     raise NotImplementedError(kind)
 
 def dispatch(mod, name, args, groups, threads, make):
@@ -589,3 +664,36 @@ def run_group(mod, name, args, threads, make):
         if len(live) != threads: raise Fault(f"{name}: a barrier that {threads - len(live)} threads never reach")
         for m in shared: m.fence()
         send = {t: None for t in live}
+
+
+# ---------------------------------------------------------------- launching by argument name
+
+def signature(mod, name):
+    """[(kind, argument name, is vector)] from the kernel's metadata."""
+    md = getattr(mod, "md", None)
+    if md is None: md = mod.md = dict(re.findall(r"^(!\d+) = (.*)$", mod.text, re.M))
+    line = next(l for l in md.values() if re.search(r"@" + re.escape(name) + r", !\d+, !\d+\}$", l))
+    out = []
+    for ref in re.findall(r"!\d+", md[re.search(r"(!\d+)\}$", line)[1]]):
+        e = md[ref]; ty = re.search(r'"air\.arg_type_name", !"([^"]*)"', e)[1]
+        out.append((re.search(r'!"air\.([a-z_]+)"', e)[1], re.search(r'"air\.arg_name", !"([^"]*)"', e)[1], ty[-1] in "234"))
+    return out
+
+def constants(*vals):
+    m = Memory("args")
+    for i, v in enumerate(vals): m.cells[i * 4] = (4, v, isinstance(v, Term))
+    return (m, 0)
+
+def launch(mod, name, args, groups, threads):
+    """args by the names used in the Metal source. A tuple of numbers becomes a constant buffer. groups: (x, y) positions."""
+    sig = signature(mod, name); buffers = []
+    for kind, arg, _ in sig:
+        if kind == "buffer":
+            v = args[arg]; buffers.append(v if is_ptr(v) else (v, 0) if isinstance(v, Memory) else constants(*v))
+    def make(g, tid):
+        x, y = g
+        val = {"threadgroup_position_in_grid": (x, y), "thread_position_in_grid": (x * threads + tid, y), "thread_position_in_threadgroup": (tid, 0),
+               "thread_index_in_threadgroup": (tid, 0), "thread_index_in_simdgroup": (tid % 32, 0), "simdgroup_index_in_threadgroup": (tid // 32, 0),
+               "threads_per_threadgroup": (threads, 1), "simdgroups_per_threadgroup": ((threads + 31) // 32, 1)}
+        return tuple(val[k] if vec else val[k][0] for k, _, vec in sig if k != "buffer")
+    dispatch(mod, name, buffers, groups, threads, make)

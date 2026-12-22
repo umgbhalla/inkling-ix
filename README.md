@@ -260,8 +260,8 @@ flowchart TB
 | Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
-| Compiled dense and attention kernels: many tokens equal one at a time | checked symbolically at key sizes and positions | [checker](checker/README.md) |
-| Norms and controllers: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
+| Compiled chunk kernels of a layer visit: many tokens equal one at a time | checked symbolically at key sizes and positions, without the tile planner | [checker](checker/README.md) |
+| The whole engine: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
 | The engine computes the published model | tested on one text | [Accuracy](#accuracy) |
 
 **The main gap:** the Lean models were written by hand after the code. No tool checks yet that the two match.
@@ -364,7 +364,7 @@ The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to 
 
 ### Next checkpoints
 
-1. Extend the checker to experts, norms and controllers.
+1. Cover the tile planner and the output head with the checker.
 2. Pin every rounding with `fma()`, so that no compiler choice is left.
 3. Prove that attention, norms and controllers give the same bits for many tokens as for one.
 4. Compute the 4-bit experts as exact integers, so the order of additions stops mattering.

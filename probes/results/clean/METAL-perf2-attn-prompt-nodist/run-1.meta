@@ -1,0 +1,7 @@
+probe=METAL-perf2-attn-prompt-nodist run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn14 && for args in '384 0' '900 0' '1100 0' '1100 1'; do echo ==== args $args; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_prompt_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_attn14.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_both.metallib $args; done
+wall_s=0.780
+pre_load=3.79 pre_gpu=0 post_load=3.79 post_gpu=0 max_other_cpu=116.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260117348 after=260117324
+leases=gpu

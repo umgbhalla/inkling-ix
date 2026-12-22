@@ -5,10 +5,19 @@ import Mathlib
 
 `engine/kernels/common.h` fixes one order for every weight matrix product. One-token kernels walk it in groups of 4
 columns, chunk kernels in groups of 8 with Apple's matrix instruction. Here `fma`, `add` and the number type are
-arbitrary, so the result holds for f32 with any rounding, for NaN and for infinities.
+arbitrary, so nothing about rounding is assumed. One thing is needed for experts: `expert_tile` hands the matrix
+instruction (weight, input) where the one-token kernel uses (input, weight), so `fma` must not care about the order of
+its two factors. IEEE f32 does not, up to the payload bits of a NaN. Dense kernels need no such hypothesis.
 
 Assumed, measured, not proved: the matrix instruction is the left-to-right chain `run` over its 8 columns
-(`probes/chunk-mm`), and the Metal compiler keeps the written order (`-fno-fast-math`).
+(`probes/chunk-mm`), the Metal compiler keeps the written order (`-fno-fast-math`), and both kernels decode the same
+weights and inputs. The loops below are copied from the kernels by hand.
+
+| Kernel | P | block | n for each width |
+|---|---|---|---|
+| dense (gemv, wo_conv, gemm) | 16 | 16 | 9, 12, 18 for 2304, 3072, 4608 |
+| NVFP4 experts | 8 | 8 | 36, 18 for 2304, 1152 |
+| MXFP8 experts | 8 | 16 | 18, 9 for 2304, 1152 |
 
 The other theorems cover the index arithmetic of the caches, the draft undo and the expert tile table.
 -/
@@ -64,15 +73,39 @@ theorem one_token_eq_chunk (h P n : ℕ) :
   congr 1
   omega
 
-/-- Draft undo. A step at `pos` writes at most 29 conv inputs into the ring of 32. An older input that a later token
-`t` still reads (at most 3 back) sits in a slot the step did not touch, whatever part of the step was rejected. -/
-theorem undo_keeps_history (pos i t r : ℕ) (hi : i < 29) (ht : pos ≤ t) (hr : t ≤ r + 3) (hold : r < pos) :
-    (pos + i) % 32 ≠ r % 32 := by omega
+/-- The same for experts, where the chunk kernel swaps the two factors. -/
+theorem expert_token_eq_tile (hswap : ∀ a b s, fma a b s = fma b a s) (P B n q m : ℕ) (hB : m * q = B) :
+    kernelDot fma add zero w x q m P n = dot fma add zero x w P B n := by
+  subst hB
+  rw [kernelDot_eq]
+  have h : ∀ (s : F) (cols : List ℕ), run fma w x s cols = run fma x w s cols := by
+    intro s cols
+    unfold run
+    congr 1
+    funext s c
+    exact hswap _ _ _
+  simp [dot, h]
 
-/-- Local key/value ring of 1024 + 256 rows. A chunk at `pos` writes all its rows first. No row that a token `t` of
-the chunk or a later one still sees (its last 1024) is overwritten. -/
-theorem chunk_keeps_window (pos i t r : ℕ) (hi : i < 256) (ht : pos ≤ t) (hr : t < r + 1024) (hold : r < pos) :
-    (pos + i) % 1280 ≠ r % 1280 := by omega
+/-- The swap hypothesis is needed (counterexample by ix-astra): an `fma` that returns its first factor. -/
+theorem swap_is_needed : ∃ (fma : ℕ → ℕ → ℕ → ℕ) (add : ℕ → ℕ → ℕ) (x w : ℕ → ℕ),
+    kernelDot fma add 0 w x 1 1 1 1 ≠ kernelDot fma add 0 x w 1 1 1 1 :=
+  ⟨fun a _ _ => a, fun _ b => b, fun _ => 1, fun _ => 2, by decide⟩
+
+/-- Draft undo. A step at `pos` writes the conv inputs of at most 29 positions into the ring of 32. Take any position
+`r` that a later read needs: before the step, or kept from it. No other position of the step shares its slot, so
+rejected guesses overwrite nothing that is still read (reads go at most 3 back from a token `t ≥ pos`). -/
+theorem undo_keeps_history (pos i t r : ℕ) (hi : i < 29) (ht : pos ≤ t) (hr : t ≤ r + 3) (hin : r < pos + 29)
+    (hne : pos + i ≠ r) : (pos + i) % 32 ≠ r % 32 := by omega
+
+/-- The first three tokens read positions before the text. The kernel computes them in u32, which lands on slots
+that no step at `pos ≤ t` has written, so they still hold the initial zero. -/
+theorem cold_start_reads_zero (pos i t lag : ℕ) (hi : i < 29) (ht : pos ≤ t) (hlag : t < lag) (h3 : lag ≤ 3) :
+    ((t + 2 ^ 32 - lag) % 2 ^ 32) % 32 ≠ (pos + i) % 32 := by omega
+
+/-- Local key/value ring of 1024 + 256 rows. A chunk at `pos` writes all its rows first. Any row `r`, older or from
+the chunk itself, that a token `t ≥ pos` still sees (its last 1024) shares its place with no other row of the chunk. -/
+theorem chunk_keeps_window (pos i t r : ℕ) (hi : i < 256) (ht : pos ≤ t) (hr : t < r + 1024) (hin : r < pos + 256)
+    (hne : pos + i ≠ r) : (pos + i) % 1280 ≠ r % 1280 := by omega
 
 /-- Full expert tiles for a chunk of at most 256 tokens: 128 experts, 8 picks per token, `(users + 7) / 16` tiles each.
 184 places are enough. -/

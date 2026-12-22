@@ -117,3 +117,38 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   occupancy loss), row-only (superseded), attention_all hoist (decode neutral/slower).
 - Prompt attention hoist rebased cleanly onto `3b7eaed` (drafting): trace identical, 128 IDs
   match, long-chunk state identical, check.py 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-PROMPT-ATTN.md` sec 3: local prompt attention layers always have dist<=1023
+  (Engine first=pos+1-window), so the always-true `if (dist<1024)` bias guard is removed from
+  the local branch; output-hash-equal isolated 1.19-1.21x local (global 1.01x), long 1208-token
+  state and decode IDs identical. Rejected attn_res shuffle broadcast (0.91-0.98x) and
+  attention_all hoist+no-guard (isolated 1.02-1.09x but engine A/B neutral).
+- `ENGINE-ATTN-LONGWINDOW.md`: attention_all local layers drop always-true dist guard, wrap
+  rows, store local scores in shared[1024]; global layers split score loop at pos-j=1024 to drop
+  per-key guard. Output-hash-equal isolated pos1200 local 1.142x, dyn1 1.100x, pos512 1.128x,
+  pos57 1.028x; trace + 1208-token state + long decode IDs identical; paired A/B under heavy
+  throttling still NEW faster in 5/6 pairs (+3.5% avg). Targets 40 tok/s long-context decode.
+- Long-window attention_all rebased onto `498ee5a` (thin expert merge): trace/IDs/1208-token
+  state/long decode IDs identical, check.py 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-NORM-CACHE.md` sec 6: rms_norm caches weights wv[9] (isolated 1.39-1.71x,
+  profile 0.306->0.182ms, -40%); attn_res_norm caches weights + unrolls 24-part sum (isolated
+  norm 1.12-1.39x, profile 0.519->0.427ms, -18%); controller_up vector ushort4/float4 loads
+  (isolated 1.02-1.07x). Trace/128 IDs/loss identical; profile 67.5 tok/s/14.74ms, stages
+  15.605ms. Rejected query kernel unroll/explicit variants (mixed 0.94-1.06x).
+- Stream weight-cache/controller commit rebased onto `0e9ba72`: trace/IDs/check/loss identical;
+  clean paired run BASE 67.0 tok/s/14.93ms vs NEW 68.1 tok/s/14.66ms (-0.27ms).
+- `ENGINE-PROMPT-ATTN.md` sec 4: prompt attention global layers split score loop at
+  j+1024<=pos (no bias) vs bias suffix, removing per-key guard; output-hash-equal isolated
+  1.19-1.26x dyn1 long context, local unchanged; decode trace/128 IDs/1208-token state/long
+  decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-LONGWINDOW.md` sec 2: `#pragma clang loop unroll_count(2)` on attention_all
+  phase-2 score/V loops; output-hash-equal isolated pos1200 1.156-1.223x local / 1.158-1.160x
+  global, pos512 1.126-1.144x, pos57 1.022-1.037x; long decode profile attention_all
+  5.701->4.935ms (-13.4%), short profile 1.074->1.050ms, short A/B neutral; trace/128 IDs/
+  1208-token state/long decode IDs identical, loss 1.1171 vs1.1144. Rejected rel/rscale float4.
+- `ENGINE-PROMPT-ATTN.md` sec 5: prompt attention phase-2 loops get unroll_count(2);
+  output-hash-equal isolated local 1.15-1.29x, global 1.10-1.19x; decode trace/128 IDs/
+  1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-LONGWINDOW.md` sec 3: unroll_count(4) in attention_all + prompt attention;
+  output-hash-equal decode long 1.067-1.091x, prompt 1.062-1.110x, decode short neutral;
+  long pos1196 attention_all 4.935->4.407ms (-0.528ms); gates trace/IDs/state/loss identical.
+  Rejected unroll8 (decode short -3-4%, mixed long).

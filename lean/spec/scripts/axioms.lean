@@ -24,3 +24,6 @@ import IxSpec
 #print axioms IxSpec.SumOrder.chunk_keeps_window
 #print axioms IxSpec.SumOrder.full_tiles_fit
 #print axioms IxSpec.SumOrder.full_tiles_can_exceed_128
+#print axioms IxSpec.SumOrder.expert_token_eq_tile
+#print axioms IxSpec.SumOrder.swap_is_needed
+#print axioms IxSpec.SumOrder.cold_start_reads_zero

@@ -12,12 +12,14 @@ kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w
                      device float *y [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
                      uint sg [[simdgroup_index_in_threadgroup]]) {
     threadgroup float part[8];
-    float xv[9];
+    float xv[9], wv[9];
     float s = 0;
     #pragma clang loop unroll(full)
     for (uint k = 0; k < 9; k++) {
-        float v = x[tid + k * 256];
+        uint c = tid + k * 256;
+        float v = x[c];
         xv[k] = v;
+        wv[k] = widen(w[c]);
         s += v * v;
     }
     s = simd_sum(s);
@@ -27,10 +29,7 @@ kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w
     for (uint i = 0; i < 8; i++) s += part[i];
     float r = 1.0f / sqrt(s / H + EPS);
     #pragma clang loop unroll(full)
-    for (uint k = 0; k < 9; k++) {
-        uint c = tid + k * 256;
-        y[c] = bf(xv[k] * r * widen(w[c]));
-    }
+    for (uint k = 0; k < 9; k++) y[tid + k * 256] = bf(xv[k] * r * wv[k]);
 }
 
 // (A1-A6) Softmax over stored blocks, 1..3 queries at once (lanes of a float3). 768 threads, 3 values each.
@@ -167,15 +166,22 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
                           device const ushort *forget [[buffer(4)]], device float *out [[buffer(5)]],
                           uint c [[thread_position_in_grid]]) {
     float g = 0, f = 0;
-    for (uint i = 0; i < 64; i++) {
-        g += widen(gain[c * 64 + i]) * h[i];
-        f += widen(forget[c * 64 + i]) * h[i];
+    device const ushort4 *gp = (device const ushort4 *)(gain + c * 64);
+    device const ushort4 *fp = (device const ushort4 *)(forget + c * 64);
+    device const float4 *hp = (device const float4 *)h;
+    #pragma clang loop unroll(full)
+    for (uint j = 0; j < 16; j++) {
+        float4 gv = widen(gp[j]), fv = widen(fp[j]), hv = hp[j];
+        g += gv.x * hv.x; f += fv.x * hv.x;
+        g += gv.y * hv.y; f += fv.y * hv.y;
+        g += gv.z * hv.z; f += fv.z * hv.z;
+        g += gv.w * hv.w; f += fv.w * hv.w;
     }
     out[c] = (1.0f - tanh(f)) * d[c] + tanh(g) * m[c];
 }
 
 // (L7) Static short conv over a chunk of tokens, `stride` floats apart. Thread i is channel i % H of token i / H.
-// hist is a ring of the last PAST inputs before the chunk; unwritten slots are 0.
+// hist holds earlier inputs by position, at least the last 4; unwritten slots are 0.
 struct ChunkArgs { uint pos, stride, tokens; };
 inline float conv_chunk(device const float *x, device const float *hist, float4 w, uint pos, uint stride, uint t, uint c) {
     float past[4];
@@ -262,6 +268,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     threadgroup float2 eS[5];
     if (tid < a.nsrc) {
         float4 sum = 0;
+        #pragma clang loop unroll(full)
         for (uint i = 0; i < 24; i++) sum += part[i][tid];
         float r = 1.0f / sqrt(sum.x / H + EPS);
         rS[tid] = r;
@@ -290,13 +297,15 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     uS[c.z] = o0.z / zS;
     threadgroup float partN[8];
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float uv[9];
+    float uv[9], wv[9];
     if (tid < 256) {
         float s = 0;
         #pragma clang loop unroll(full)
         for (uint k = 0; k < 9; k++) {
-            float v = uS[tid + k * 256];
+            uint cc = tid + k * 256;
+            float v = uS[cc];
             uv[k] = v;
+            wv[k] = widen(w[cc]);
             s += v * v;
         }
         s = simd_sum(s);
@@ -308,9 +317,6 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         for (uint i = 0; i < 8; i++) s += partN[i];
         float rst = 1.0f / sqrt(s / H + EPS);
         #pragma clang loop unroll(full)
-        for (uint k = 0; k < 9; k++) {
-            uint cc = tid + k * 256;
-            out[cc] = bf(uv[k] * rst * widen(w[cc]));
-        }
+        for (uint k = 0; k < 9; k++) out[tid + k * 256] = bf(uv[k] * rst * wv[k]);
     }
 }

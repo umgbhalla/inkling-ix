@@ -137,6 +137,28 @@ func headGuards() throws {
     checked += 2
 }
 
+// Check selection across the last complete tile, its scalar tail, and
+// the boundary between two partial maxima. Both output paths break ties
+// by the lower row id. An earlier token must not be overwritten.
+func fullHeadPicks() throws {
+    let rows = 200058, tail = rows / 16 * 16, groups = (rows + 1023) / 1024
+    for tied in [[rows - 1], [tail, tail - 1], [rows - 1, 1024, 1023], [31, 32], [32, 0]] {
+        var scores = [Float](repeating: -1, count: rows)
+        for i in tied { scores[i] = 1 }
+        let logits = buffer(scores), best = output(groups * 2)
+        let token = output(1), log = output(4), want = UInt32(tied.min()!)
+        try run("argmax_part", [logits, best, args(rows)], groups)
+        try run("argmax_final", [best, token, log, args(groups, 2)], 1, threads: 1)
+        check("full head tie", token, [want])
+        check("full head destination", log, [.max, .max, want, .max])
+
+        let fallback = output(1)
+        try run("head_pick", [args(0), args(0), logits, args(0, 1, 1, 1, 0),
+                              fallback, output(1), args(rows, 1)], 1, threads: 256)
+        check("fallback tie", fallback, [want])
+    }
+}
+
 // Compare every endpoint to an independent single-head launch. A padded
 // token pitch catches indexing by H. Infinite norm forces unbounded intervals.
 func batchedScreen() throws {
@@ -318,6 +340,7 @@ func experts(nv: Bool, cols: Int) throws {
 
 try head()
 try headGuards()
+try fullHeadPicks()
 if lib.functionNames.contains("head_screen_x2") { try batchedScreen() }
 try dense(cols: H, rows: 24)
 try dense(cols: H, rows: 32)

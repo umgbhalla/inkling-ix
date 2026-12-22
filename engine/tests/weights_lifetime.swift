@@ -16,6 +16,17 @@ struct CheckWeights {
         defer { try? FileManager.default.removeItem(at: file) }
 
         let device = MTLCreateSystemDefaultDevice()!
+        autoreleasepool {
+            let raw = Weights(file.path, device, prefix: "")
+            precondition(raw["model.llm.sample"] == data.count - 1)
+            precondition(raw.shape("model.llm.sample") == [1] && raw.shape("sample") == nil)
+            let nested = Weights(file.path, device, prefix: "model.")
+            precondition(nested["llm.sample"] == data.count - 1)
+            precondition(nested.shape("llm.sample") == [1] && nested.shape("sample") == nil)
+            let missing = Weights(file.path, device, prefix: "other.")
+            precondition(missing.shape("sample") == nil && missing.shape("model.llm.sample") == nil)
+        }
+
         var retained = 0
         for _ in 0..<12 {
             var address: UnsafeMutableRawPointer!

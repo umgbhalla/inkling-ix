@@ -1,0 +1,6 @@
+base load median ms [M] 21.1702 -> 16.2775, paired change -5.4178
+base names 822 lookups per pair side 49320 checksum 1372903344748800 [M]
+lookup median ns [M] 538.1 -> 217.2, paired change -320.4
+drafter load median ms [M] 1.5347 -> 1.5589, paired change +0.0241
+drafter names 81 lookups per pair side 49977 checksum 355363567218432 [M]
+lookup median ns [M] 533.7 -> 443.4, paired change -117.1

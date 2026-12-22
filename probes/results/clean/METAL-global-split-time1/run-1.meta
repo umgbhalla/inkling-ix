@@ -1,0 +1,7 @@
+probe=METAL-global-split-time1 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-ctx && taskpolicy -b nice -n 19 probes/.bin/global_probe probes/.bin/global.metallib time 8192 32768 65536
+wall_s=0.549
+pre_load=1.74 pre_gpu=0 post_load=1.68 post_gpu=0 max_other_cpu=4.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=251157092 after=251156972
+leases=cpu,gpu,mem

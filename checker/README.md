@@ -26,7 +26,7 @@ python3 checker/sabotage.py engine/build                                       #
 | ... for keys beyond the distance table | positions 1022 to 1026, KV head 7 | the same |
 | Expert tiles of 2, 4, 8 and 16 users give each user what the one-token expert kernel gives | 4-bit and 8-bit, 2,304 and 1,152 columns, full tiles and tiles with one place empty | the same |
 | Attention output with its conv, and the block end with its conv | 4 or 5 tokens from positions 0, 5 and 30, where the history ring wraps | the same |
-| 12-bit packed `gemv` and `wo_conv` (ix-astra's whole.metal, sha1 a97aebd1, not in the engine) | first and last packed pair, first and last raw pair, at 1,866 packed rows of 2,304; conv position 5 | the same |
+| 12-bit packed `gemv` and `wo_conv` ([whole.metal](../engine/kernels/whole.metal), sha1 a97aebd1) | first and last packed pair, first and last raw pair, at 1,866 packed rows of 2,304; conv position 5 | the same |
 | Norms, controller norms, expert activation | 2 tokens | the same |
 | Activation rounding (4-bit and 8-bit) and the router | 2 tokens, 8 random choices of the branches that depend on data | the same |
 

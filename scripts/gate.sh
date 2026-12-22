@@ -25,6 +25,12 @@ for c in 1 2 5 8 9 29 256; do
   [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,359 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
 done
 
+# Past 4,096 positions global attention works in blocks. 4,865 = 19 * 256 + 1, so one run ends with a single token.
+for f in wrap prompt wrap prompt; do cat "$DATA/$f.ids"; echo; done | tr -s '\n' ' ' | cut -d' ' -f1-4865 >"$TMP/far"
+for c in 256 61; do run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$TMP/far" "$TMP/far.$c" >/dev/null; done
+[ -s "$TMP/far.61" ] && cmp -s "$TMP/far.256" "$TMP/far.61"; say $? "state after 4,865 tokens: steps of 256, then 1, and of 61"
+rm -f "$TMP"/far.*
+
 for d in 1 0; do run IX_DRAFT=$d -- "$BUILD/ix" generate "$MODEL" "$DATA/prompt.ids" 300 >"$TMP/draft.$d"; done
 [ -n "$(ids <"$TMP/draft.0")" ] && [ "$(ids <"$TMP/draft.0")" = "$(ids <"$TMP/draft.1")" ]; say $? "300 tokens with and without copy drafting"
 

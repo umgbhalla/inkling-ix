@@ -1,0 +1,7 @@
+probe=METAL-global-split-verify2 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-ctx && taskpolicy -b nice -n 19 probes/.bin/global_probe probes/.bin/global.metallib verify 0 1 7 8 15 16 31 32 127 128 255 256 511 512 1023 1024 1025 2047 2048 4095 4096
+wall_s=0.496
+pre_load=1.79 pre_gpu=0 post_load=1.79 post_gpu=0 max_other_cpu=6.4
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=251157676 after=251157604
+leases=cpu,gpu,mem

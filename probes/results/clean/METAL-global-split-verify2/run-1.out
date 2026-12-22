@@ -1,0 +1,89 @@
+device Apple M4 Max, maxThreadgroupMemoryLength 32768
+pipelines ready: all 1024, block 1024, join 1024
+building inputs cap 4160
+inputs ready; creating sets
+sets ready
+pos 0: attention_all start
+pos 0: split start
+pos 0: compare
+pos 0: PASS (blocks 1)
+pos 1: attention_all start
+pos 1: split start
+pos 1: compare
+pos 1: PASS (blocks 1)
+pos 7: attention_all start
+pos 7: split start
+pos 7: compare
+pos 7: PASS (blocks 1)
+pos 8: attention_all start
+pos 8: split start
+pos 8: compare
+pos 8: PASS (blocks 1)
+pos 15: attention_all start
+pos 15: split start
+pos 15: compare
+pos 15: PASS (blocks 1)
+pos 16: attention_all start
+pos 16: split start
+pos 16: compare
+pos 16: PASS (blocks 1)
+pos 31: attention_all start
+pos 31: split start
+pos 31: compare
+pos 31: PASS (blocks 1)
+pos 32: attention_all start
+pos 32: split start
+pos 32: compare
+pos 32: PASS (blocks 1)
+pos 127: attention_all start
+pos 127: split start
+pos 127: compare
+pos 127: PASS (blocks 1)
+pos 128: attention_all start
+pos 128: split start
+pos 128: compare
+pos 128: PASS (blocks 1)
+pos 255: attention_all start
+pos 255: split start
+pos 255: compare
+pos 255: PASS (blocks 1)
+pos 256: attention_all start
+pos 256: split start
+pos 256: compare
+pos 256: PASS (blocks 1)
+pos 511: attention_all start
+pos 511: split start
+pos 511: compare
+pos 511: PASS (blocks 1)
+pos 512: attention_all start
+pos 512: split start
+pos 512: compare
+pos 512: PASS (blocks 1)
+pos 1023: attention_all start
+pos 1023: split start
+pos 1023: compare
+pos 1023: PASS (blocks 1)
+pos 1024: attention_all start
+pos 1024: split start
+pos 1024: compare
+pos 1024: PASS (blocks 1)
+pos 1025: attention_all start
+pos 1025: split start
+pos 1025: compare
+pos 1025: PASS (blocks 1)
+pos 2047: attention_all start
+pos 2047: split start
+pos 2047: compare
+pos 2047: PASS (blocks 1)
+pos 2048: attention_all start
+pos 2048: split start
+pos 2048: compare
+pos 2048: PASS (blocks 1)
+pos 4095: attention_all start
+pos 4095: split start
+pos 4095: compare
+pos 4095: PASS (blocks 1)
+pos 4096: attention_all start
+pos 4096: split start
+pos 4096: compare
+pos 4096: PASS (blocks 2)

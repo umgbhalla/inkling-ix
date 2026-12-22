@@ -53,6 +53,9 @@ import IxSpec
 #print axioms IxSpec.Wave.prefix_only
 #print axioms IxSpec.Together.together_eq_alone
 #print axioms IxSpec.Together.schedule_free
+#print axioms IxSpec.Blocks.one_block
+#print axioms IxSpec.Blocks.covered
+#print axioms IxSpec.Blocks.one_owner
 #print axioms IxSpec.RowWindow.code_lt
 #print axioms IxSpec.RowWindow.restore_code
 #print axioms IxSpec.RowWindow.block_round_trip

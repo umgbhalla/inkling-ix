@@ -214,11 +214,31 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     device const float *bp = bias + off;
     device float *sp = score + off;
     float4 qv0 = qp[h0 * 32 + lane], qv1 = qp[h1 * 32 + lane], qv2 = qp[h2 * 32 + lane];
+    // A block takes its own maximum and sums with it: eight chains, then the chains in order. The blocks are joined
+    // in order (lean/spec/IxSpec/Blocks.lean), as attention_join does for one token. A local window is one block.
+    threadgroup float blockTop[3][128];  // 524,288 positions
     float top0 = -INFINITY, top1 = -INFINITY, top2 = -INFINITY;
-    if (!dyn) {
-        uint row = (first + sg) % RING;
+    for (uint begin = first, b = 0; begin <= pos; begin += BLOCK_ROWS, b++) {
+        uint end = dyn ? min(pos + 1, begin + BLOCK_ROWS) : pos + 1, j = begin + sg;
+        float t0 = -INFINITY, t1 = -INFINITY, t2 = -INFINITY;
+        if (dyn) {
+            #pragma clang loop unroll_count(6)
+            for (; j < end && j + 1024 <= pos; j += 8) {
+                float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
+                float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
+                float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f);
+                float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f);
+                if (lane == 0) {
+                    sp[h0 * a.cap + j] = s0;
+                    sp[h1 * a.cap + j] = s1;
+                    sp[h2 * a.cap + j] = s2;
+                }
+                t0 = max(t0, s0); t1 = max(t1, s1); t2 = max(t2, s2);
+            }
+        }
+        uint row = dyn ? j : j % RING;
         #pragma clang loop unroll_count(6)
-        for (uint j = first + sg; j <= pos; j += 8) {
+        for (; j < end; j += 8) {
             float4 kf = widen(K[(row * 8 + kv) * 32 + lane]);
             uint dist = pos - j;
             float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + bp[h0 * 1024 + dist];
@@ -229,91 +249,56 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
                 sp[h1 * a.cap + (j - first)] = s1;
                 sp[h2 * a.cap + (j - first)] = s2;
             }
-            top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
+            t0 = max(t0, s0); t1 = max(t1, s1); t2 = max(t2, s2);
             row += 8;
-            if (row >= RING) row -= RING;
+            if (!dyn && row >= RING) row -= RING;
         }
-    } else {
-        uint j = first + sg;
-        #pragma clang loop unroll_count(6)
-        for (; j + 1024 <= pos; j += 8) {
-            float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
-            float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
-            float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f);
-            float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f);
-            if (lane == 0) {
-                sp[h0 * a.cap + (j - first)] = s0;
-                sp[h1 * a.cap + (j - first)] = s1;
-                sp[h2 * a.cap + (j - first)] = s2;
-            }
-            top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
-        }
-        #pragma clang loop unroll_count(6)
-        for (; j <= pos; j += 8) {
-            float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
-            uint dist = pos - j;
-            float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + bp[h0 * 1024 + dist];
-            float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f) + bp[h1 * 1024 + dist];
-            float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f) + bp[h2 * 1024 + dist];
-            if (lane == 0) {
-                sp[h0 * a.cap + (j - first)] = s0;
-                sp[h1 * a.cap + (j - first)] = s1;
-                sp[h2 * a.cap + (j - first)] = s2;
-            }
-            top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
-        }
+        if (lane == 0) { tops[0][sg] = t0; tops[1][sg] = t1; tops[2][sg] = t2; }
+        threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
+        t0 = t1 = t2 = -INFINITY;
+        for (uint i = 0; i < 8; i++) { t0 = max(t0, tops[0][i]); t1 = max(t1, tops[1][i]); t2 = max(t2, tops[2][i]); }
+        if (sg == 0 && lane == 0) { blockTop[0][b] = t0; blockTop[1][b] = t1; blockTop[2][b] = t2; }
+        top0 = max(top0, t0); top1 = max(top1, t1); top2 = max(top2, t2);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (lane == 0) { tops[0][sg] = top0; tops[1][sg] = top1; tops[2][sg] = top2; }
-    threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
-    for (uint i = 0; i < 8; i++) {
-        top0 = max(top0, tops[0][i]); top1 = max(top1, tops[1][i]); top2 = max(top2, tops[2][i]);
-    }
-    float z0 = 0, z1 = 0, z2 = 0;
-    float4 acc0 = 0, acc1 = 0, acc2 = 0;
-    if (!dyn) {
-        uint row = (first + sg) % RING;
+    float zsum[3] = {0, 0, 0};
+    float4 asum[3] = {0, 0, 0};
+    for (uint begin = first, b = 0; begin <= pos; begin += BLOCK_ROWS, b++) {
+        uint end = dyn ? min(pos + 1, begin + BLOCK_ROWS) : pos + 1, row = dyn ? begin + sg : (begin + sg) % RING;
+        float t0 = blockTop[0][b], t1 = blockTop[1][b], t2 = blockTop[2][b];
+        float z0 = 0, z1 = 0, z2 = 0;
+        float4 acc0 = 0, acc1 = 0, acc2 = 0;
         #pragma clang loop unroll_count(6)
-        for (uint j = first + sg; j <= pos; j += 8) {
+        for (uint j = begin + sg; j < end; j += 8) {
             float4 vf = widen(V[(row * 8 + kv) * 32 + lane]);
-            float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);
-            float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
-            float e2 = exp(sp[h2 * a.cap + (j - first)] - top2);
+            float e0 = exp(sp[h0 * a.cap + (j - first)] - t0);
+            float e1 = exp(sp[h1 * a.cap + (j - first)] - t1);
+            float e2 = exp(sp[h2 * a.cap + (j - first)] - t2);
             z0 += e0; z1 += e1; z2 += e2;
             acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
             row += 8;
-            if (row >= RING) row -= RING;
+            if (!dyn && row >= RING) row -= RING;
         }
-    } else {
-        #pragma clang loop unroll_count(6)
-        for (uint j = first + sg; j <= pos; j += 8) {
-            float4 vf = widen(V[(j * 8 + kv) * 32 + lane]);
-            float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);
-            float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
-            float e2 = exp(sp[h2 * a.cap + (j - first)] - top2);
-            z0 += e0; z1 += e1; z2 += e2;
-            acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
+        if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
+        accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sg == 0) UNROLL for (uint m = 0; m < 3; m++) {
+            float z = 0, f = exp(m == 0 ? t0 - top0 : m == 1 ? t1 - top1 : t2 - top2);
+            float4 acc = 0;
+            for (uint i = 0; i < 8; i++) { z += zs[m][i]; acc += accs[m][i][lane]; }
+            zsum[m] = fma(z, f, zsum[m]);
+            asum[m] = fma(acc, float4(f), asum[m]);
         }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
-    accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sg != 0) return;
-    device const float *skp = sink + off;
-    device const float4 *gp = gate + off / 4;
-    device float4 *op = out + off / 4;
-#define FINAL_HEAD(M, HH, ZT, AT) \
-    { \
-        float zz = 0; float4 aa = 0; \
-        for (uint i = 0; i < 8; i++) { zz += zs[M][i]; aa += accs[M][i][lane]; } \
-        float open = sigmoid(ZT + log(zz) - skp[HH]); \
-        float4 gg = gp[HH * 32 + lane], oo = aa / zz * open; \
-        op[HH * 32 + lane] = float4(bf(oo.x * sigmoid(gg.x)), bf(oo.y * sigmoid(gg.y)), \
-                                    bf(oo.z * sigmoid(gg.z)), bf(oo.w * sigmoid(gg.w))); \
+    UNROLL for (uint m = 0; m < 3; m++) {
+        uint h = h0 + m;
+        float open = sigmoid((m == 0 ? top0 : m == 1 ? top1 : top2) + log(zsum[m]) - sink[off + h]);
+        float4 g4 = gate[off / 4 + h * 32 + lane], o = asum[m] / zsum[m] * open;
+        out[off / 4 + h * 32 + lane] = float4(bf(o.x * sigmoid(g4.x)), bf(o.y * sigmoid(g4.y)),
+                                              bf(o.z * sigmoid(g4.z)), bf(o.w * sigmoid(g4.w)));
     }
-    FINAL_HEAD(0, h0, top0, acc0)
-    FINAL_HEAD(1, h1, top1, acc1)
-    FINAL_HEAD(2, h2, top2, acc2)
-#undef FINAL_HEAD
 }
 
 template [[host_name("attention_chunk")]] kernel void attention_chunk<24>(

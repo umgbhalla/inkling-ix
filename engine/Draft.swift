@@ -6,6 +6,9 @@ struct CopyDraft {
     private var from = 0
     /// How many of the last tokens equal the ones before the copy source, at most 64.
     private(set) var match = 0
+    /// Length of the prompt. A match inside it is no sign that the answer repeats itself: every turn of a chat ends in
+    /// the same header.
+    var prompt = 0
 
     mutating func append(_ id: Int) {
         tokens.append(id)
@@ -22,6 +25,7 @@ struct CopyDraft {
     /// Guesses for one step, more after a longer match. Small steps are dear: 4 tokens cost about 1.8 single steps,
     /// 8 about 2.7 [M], so short matches are not worth a try.
     func guesses(limit: Int) -> [Int] {
+        let match = min(self.match, tokens.count - prompt)
         let want = min(limit, match < 8 ? 0 : match < 16 ? 3 : match < 32 ? 7 : match < 48 ? 15 : KVLayout.draft - 1)
         var out: [Int] = []
         for i in 0..<max(want, 0) { out.append(from + i < tokens.count ? tokens[from + i] : out[from + i - tokens.count]) }

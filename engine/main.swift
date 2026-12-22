@@ -171,6 +171,7 @@ if mode == "trace" {
     if let drafter = engine.drafter { pace.right = drafter.shape.right }
     var neural = (steps: 0, guessed: 0, kept: 0, prepared: 0, ms: 0.0)
     for id in prompt { text.append(id) }
+    text.prompt = prompt.count
     text.append(Int(ids[prompt.count - 1]))
     let total = prompt.count + count
     func now() -> Double { ProcessInfo.processInfo.systemUptime * 1e3 }

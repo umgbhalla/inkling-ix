@@ -6,3 +6,4 @@ import IxSpec.NoLoss
 import IxSpec.BlockCode
 import IxSpec.SumError
 import IxSpec.QuantE2M1
+import IxSpec.SumOrder

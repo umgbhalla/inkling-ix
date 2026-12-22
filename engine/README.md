@@ -54,7 +54,11 @@ IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=256 build/ix state MODEL I
 ~~~
 
 Use a prompt longer than 1,280 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
-(verify_eq_gen in lean/spec/IxSpec/NoLoss.lean). It is tested, not proved.
+(verify_eq_gen in lean/spec/IxSpec/NoLoss.lean). For the matrix products it is
+proved: lean/spec/IxSpec/SumOrder.lean shows that grouping columns by 4 or by 8 gives the same value for any arithmetic, given two
+measured facts (the matrix instruction is a left-to-right chain, the compiler keeps the written order). The same file proves the
+index arithmetic of the draft undo, the chunk's cache rows and the expert tile table. That the rest of a chunk step (attention,
+norms, controllers) equals one-token steps is tested only. The Lean loops are copied from the kernels by hand.
 
 Copy drafting (Draft.swift): when the last 8 or more tokens already occurred earlier, generate checks up to 28 copied guesses in
 one step and keeps those that equal the engine's own greedy picks. Tokens are the same with and without it (IX_DRAFT=0 turns it off).

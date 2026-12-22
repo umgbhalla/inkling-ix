@@ -18,3 +18,9 @@ import IxSpec
 #print axioms IxSpec.SumError.certified_head
 #print axioms IxSpec.QuantE2M1.pick_nearest
 #print axioms IxSpec.QuantE2M1.pick_tie_even
+#print axioms IxSpec.SumOrder.kernelDot_eq
+#print axioms IxSpec.SumOrder.one_token_eq_chunk
+#print axioms IxSpec.SumOrder.undo_keeps_history
+#print axioms IxSpec.SumOrder.chunk_keeps_window
+#print axioms IxSpec.SumOrder.full_tiles_fit
+#print axioms IxSpec.SumOrder.full_tiles_can_exceed_128

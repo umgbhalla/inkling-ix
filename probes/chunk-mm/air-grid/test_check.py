@@ -33,6 +33,13 @@ def test(base, current):
         ("module", 'i32 9, !"air.threadgroup_position_in_grid"', 'i32 9, !"air.thread_position_in_grid"'),
         ("module", "%struct.AttnChunkArgs = type", "%struct.AttnChunkArgs = opaque"),
     ]
+    # Require the exact choice of optional vs mandatory fusion in a pair.
+    # Changing that choice is a different arithmetic experiment.
+    if "@air.fma.v4f32(" in current:
+        cases.append(("compact", r"@air\.fma\.v4f32\(", "@llvm.fmuladd.v4f32("))
+    else:
+        cases.append(("compact", r"@llvm\.fmuladd\.v4f32\(", "@air.fma.v4f32("))
+    cases.append(("compact", r"local_unnamed_addr #\d+ \{", "local_unnamed_addr #999 {"))
     for scope, pattern, replacement in cases:
         if scope == "module":
             mutant = changed(current, pattern, replacement)

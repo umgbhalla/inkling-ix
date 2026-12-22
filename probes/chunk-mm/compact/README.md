@@ -14,7 +14,7 @@ The [production comparison](results.txt) records both run orders.
   bound. The proof gives no lower bound on time or memory transactions.
 - [check_grid.py](check_grid.py) compares the Swift grid choice and Metal
   template instantiations with the widths emitted by Lean. It checks the
-  kernel body against revision `8bee834` [S] and rejects deliberately
+  kernel body against the [corresponding reference](../air-grid/README.md) and rejects deliberately
   altered fixtures. This text comparison can reject harmless refactors.
   It does not check the semantics of Swift, Metal or the compiler.
 - [pair.swift](pair.swift) compares every score and output byte including
@@ -57,7 +57,8 @@ IX_DRAFT=0 IX_CHUNK=256 "$d/cli.sh" "cli-$$" "$t/base" "$t/compact" "$MODEL" "$I
 ~~~
 
 The build uses the same Swift host for both libraries. The baseline library
-uses the older attention source so the host takes its fallback path. The
+uses the original grid with the same arithmetic as the selected version.
+The host takes its fallback path when that library is loaded. The
 recorded CLI comparison also rebuilt the **old host** from `8bee834` [S].
 The real text came from that revision's README, tokenized without special
 tokens and truncated to 1,549 [S] IDs. Inspect the `.meta` and `.out`

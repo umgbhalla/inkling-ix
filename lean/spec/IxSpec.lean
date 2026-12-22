@@ -11,4 +11,7 @@ import IxSpec.DraftLoop
 import IxSpec.ExactExpert
 import IxSpec.Engine
 import IxSpec.Attention
+import IxSpec.OnePass
+import IxSpec.Wave
+import IxSpec.Together
 import IxSpec.RowWindow

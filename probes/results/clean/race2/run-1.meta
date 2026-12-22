@@ -1,0 +1,7 @@
+probe=race2 run=1 clean=1 reasons=none
+cmd=bash /private/tmp/claude-501/s/418748911588/scratchpad/papers/race.sh engine/tests/data/short.ids 256 5
+wall_s=81.892
+pre_load=2.22 pre_gpu=0 post_load=1.30 post_gpu=0 max_other_cpu=52.8
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=253571044 after=253531736
+leases=gpu

@@ -1,0 +1,9 @@
+O prompt 1208 tokens in 2.49 s | decode 31 tokens: 57.7 tok/s, 17.32 ms wall, 17.11 ms GPU per token
+N prompt 1208 tokens in 1.89 s | decode 31 tokens: 57.8 tok/s, 17.31 ms wall, 17.27 ms GPU per token
+same tokens
+N prompt 1208 tokens in 1.90 s | decode 31 tokens: 58.5 tok/s, 17.10 ms wall, 17.05 ms GPU per token
+O prompt 1208 tokens in 2.49 s | decode 31 tokens: 56.8 tok/s, 17.61 ms wall, 17.52 ms GPU per token
+same tokens
+O prompt 1208 tokens in 2.50 s | decode 31 tokens: 58.2 tok/s, 17.18 ms wall, 17.14 ms GPU per token
+N prompt 1208 tokens in 1.91 s | decode 31 tokens: 57.9 tok/s, 17.28 ms wall, 17.07 ms GPU per token
+same tokens

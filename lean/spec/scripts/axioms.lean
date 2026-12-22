@@ -46,6 +46,13 @@ import IxSpec
 #print axioms IxSpec.Attention.shared_reads
 #print axioms IxSpec.Attention.same_chain
 #print axioms IxSpec.Attention.next_chain
+#print axioms IxSpec.OnePass.no_shift
+#print axioms IxSpec.OnePass.dot_le
+#print axioms IxSpec.OnePass.sum_le
+#print axioms IxSpec.Wave.wave_eq
+#print axioms IxSpec.Wave.prefix_only
+#print axioms IxSpec.Together.together_eq_alone
+#print axioms IxSpec.Together.schedule_free
 #print axioms IxSpec.RowWindow.code_lt
 #print axioms IxSpec.RowWindow.restore_code
 #print axioms IxSpec.RowWindow.block_round_trip

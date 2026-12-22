@@ -1,0 +1,15 @@
+O prompt 26 tokens in 0.26 s | decode 255 tokens: 68.5 tok/s, 14.61 ms wall, 14.60 ms GPU per token
+N prompt 26 tokens in 0.26 s | decode 255 tokens: 72.8 tok/s, 13.74 ms wall, 13.68 ms GPU per token
+same tokens
+N prompt 26 tokens in 0.26 s | decode 255 tokens: 72.6 tok/s, 13.78 ms wall, 13.74 ms GPU per token
+O prompt 26 tokens in 0.26 s | decode 255 tokens: 68.4 tok/s, 14.62 ms wall, 14.61 ms GPU per token
+same tokens
+O prompt 26 tokens in 0.26 s | decode 255 tokens: 68.3 tok/s, 14.64 ms wall, 14.63 ms GPU per token
+N prompt 26 tokens in 0.26 s | decode 255 tokens: 72.6 tok/s, 13.78 ms wall, 13.74 ms GPU per token
+same tokens
+N prompt 26 tokens in 0.26 s | decode 255 tokens: 72.6 tok/s, 13.77 ms wall, 13.73 ms GPU per token
+O prompt 26 tokens in 0.26 s | decode 255 tokens: 67.9 tok/s, 14.73 ms wall, 14.73 ms GPU per token
+same tokens
+O prompt 26 tokens in 0.27 s | decode 255 tokens: 67.9 tok/s, 14.72 ms wall, 14.71 ms GPU per token
+N prompt 26 tokens in 0.26 s | decode 255 tokens: 48.8 tok/s, 20.49 ms wall, 20.45 ms GPU per token
+same tokens

@@ -9,9 +9,9 @@ It also stops on a data race, a read of unset memory, a missing barrier, or a fa
 ```sh
 bash engine/build.sh
 python3 checker/dense.py engine/build/dense.air                                # 3 minutes, --quick: 1 minute
-python3 checker/attention.py engine/build/attention.air engine/build/stream.air # 7 minutes, --quick: 40 seconds
+python3 checker/attention.py engine/build/attention.air engine/build/stream.air # 13 minutes on a slow core, --quick: 95 seconds. Add part of a case name to run only that
 python3 checker/blocks.py engine/build                                         # 7 minutes. Add -experts to skip those: 1 minute
-python3 checker/sabotage.py engine/build                                       # nine broken kernels must be rejected
+python3 checker/sabotage.py engine/build                                       # nine broken kernels and eleven uses of unset memory must be rejected
 ```
 
 ## Results, 2026-12-22 [M]

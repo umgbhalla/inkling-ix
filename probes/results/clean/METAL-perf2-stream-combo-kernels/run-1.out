@@ -1,0 +1,28 @@
+==== stream_combo rms
+HASH_EQUAL true 10480936430908684387 10480936430908684387
+RMS_NORM_AB old_us=11.99 new_us=7.02 speedup=1.706x
+==== stream_combo ctrl
+HASH_EQUAL true 7566158192304875400 7566158192304875400
+CONTROLLER_AB old_us=5.58 new_us=5.38 speedup=1.038x
+==== stream_combo attnres
+ARG_SIZE 36
+HASH res2 true old_ms 0.0128 new_ms 0.0158
+ATTN_RES_res2 old_us=10.80 new_us=10.71 speedup=1.008x
+HASH res3 true old_ms 0.0092 new_ms 0.0091
+ATTN_RES_res3 old_us=8.33 new_us=8.33 speedup=1.000x
+HASH norm true old_ms 0.0076 new_ms 0.0066
+ATTN_RES_NORM old_us=7.30 new_us=6.50 speedup=1.122x
+==== stream_comboU rms
+HASH_EQUAL true 10480936430908684387 10480936430908684387
+RMS_NORM_AB old_us=2.95 new_us=2.12 speedup=1.393x
+==== stream_comboU ctrl
+HASH_EQUAL true 7566158192304875400 7566158192304875400
+CONTROLLER_AB old_us=3.54 new_us=3.48 speedup=1.018x
+==== stream_comboU attnres
+ARG_SIZE 36
+HASH res2 true old_ms 0.0123 new_ms 0.0142
+ATTN_RES_res2 old_us=13.86 new_us=13.78 speedup=1.006x
+HASH res3 true old_ms 0.0176 new_ms 0.0183
+ATTN_RES_res3 old_us=19.30 new_us=19.42 speedup=0.993x
+HASH norm true old_ms 0.0117 new_ms 0.0097
+ATTN_RES_NORM old_us=7.65 new_us=6.73 speedup=1.136x

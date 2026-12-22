@@ -28,10 +28,13 @@ flowchart LR
 
 ## Step 1. A checker for the real kernels
 
+**Status, 2026-12-22:** built, and past its stop test. All seven dense chunk kernels and the whole attention chunk path match the one-token path at the sizes checked. [checker/](../checker/README.md)
+
 Today the proofs cover models written by hand. The missing link is the compiled code.
 
 - `metal-objdump --disassemble` prints our kernels as LLVM IR. The five engine files are 13,384 lines [M].
 - We compile with `-fno-fast-math`, and no float operation in that IR carries a fast-math flag [M]. So the written order of additions is still there.
+- **But not every rounding is pinned.** `s += a * b` compiles to `llvm.fmuladd`, which may round once or twice. Found by the checker, 2026-12-22. See [checker/README.md](../checker/README.md).
 - Sizes are fixed, because the engine runs one model. The checker can run a kernel on symbols at its real size. It needs no general loop proofs.
 - One token against many needs no facts about `exp`, `sqrt` or `simd_sum`. They can stay unknown functions, if both sides call them on the same inputs.
   That covers attention, norms and controllers, which are only tested today.
@@ -81,28 +84,10 @@ Dense layers are not covered either. Certified rounding for bf16 costs 1.6 to 2.
 These timings are from the older step benchmark. The engine now takes about 14.5 ms for one token.
 The gap is where the search runs: fused kernels, fewer barriers, other tile shapes. With step 1 in place, a wrong candidate is rejected without a long test.
 
-## Step 4. A drafter trained on Base
+## Not doing: training a drafter
 
-Guesses never change the text, so this needs no accuracy argument. It has the largest single effect.
-
-| Tokens gained per step | Where it comes from | Today's 8-token step | At memory speed |
-|---:|---|---:|---:|
-| 2.59 | published drafter on Base [M] | 57 tok/s | 82 tok/s |
-| 4.29 | the same drafter on Instruct, which it was trained for [M] | **95 tok/s** | **136 tok/s** |
-
-All speeds are [E]: tokens divided by step time plus 3.2 ms for the drafter, always 8 tokens wide. Choosing the width by confidence does better.
-The method and a training recipe are public [S, [DFlash](https://arxiv.org/abs/2602.06036)]. Training needs a rented GPU or long runs on this Mac. That is the owner's decision.
-
-## How it compounds
-
-| State | Fresh text, tok/s |
-|---|---:|
-| Today | 69 [M] |
-| Step 4 alone | about 95 [E] |
-| Steps 3 and 4, gap half closed | about 112 [E] |
-| Steps 3 and 4, at memory speed | 136 [E], a ceiling and not a forecast |
-
-Steps 1 and 2 add no speed. They make step 3 safe to automate.
+Owner's decision, 2026-12-22. It is model training, not engine work, and its expected gain assumed that a Base drafter would guess as well as the published one does on Instruct.
+Copy drafting stays. The ceiling for one token at a time is about 99 tok/s [E], from 69 now [M].
 
 ## Killed on paper
 
@@ -116,5 +101,5 @@ Steps 1 and 2 add no speed. They make step 3 safe to automate.
 
 1. Full check of the current `main`, which still has four engine changes without it.
 2. Checker on `gemv` against `gemm_prompt32`.
-3. In parallel: the Lean bound for step 2, and the training data plan for step 4.
+3. In parallel: the Lean bound for step 2.
 4. Exact expert kernel, then the search.

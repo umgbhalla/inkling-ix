@@ -1,45 +1,412 @@
 # inkling-ix
 
-Readable, bottom-up inference engine and interpretability microscope for
-[thinkingmachines/Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base),
-overfit to one machine (Apple M4 Max, 64 GB), with Lean 4 proofs for every claim of exactness.
+An inference engine for one model on one computer:
+[Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) on an Apple M4 Max with 64 GB.
+It runs the official weights, is written from scratch in Swift and Metal, and uses Lean 4 to prove that its main shortcuts do not change the output.
 
-Status: specification. No engine code yet.
+**Status, 2026-12-22:** works end to end, greedy output only. All speeds below were measured on this Mac.
 
-## Three promises
+| | inkling-ix | llama.cpp, same Mac |
+|---|---:|---:|
+| Writing text | **69 tokens/s** [M] | 42.6 [M] |
+| Writing text that repeats itself | **81 to 166 tokens/s** in the main test, 240 at best [M] | not measured |
+| Reading a 1,208-token prompt | **430 tokens/s** [M] | 360 [M] |
+| Loss against our CPU reference, 1,600 tokens | **−0.0030 ± 0.0064 nats**, no visible loss [M] | not measured |
 
-1. **Readable.** Every op reads like its equation. Small isolated crates. No file you cannot read in one sitting.
-2. **Not a scam.** Every optimisation carries a label on the exactness ladder (spec/00-principles.md). Exact mode is proved and bit-tested against our own spec. Lossy modes are named, opt-in, and come with measured accuracy cost.
-3. **A microscope.** Every value the model computes has a name, and can be captured, monitored or patched. Hooks cost nothing when off.
+Every number carries a label: [M] measured here, [S] from a source, [E] estimated.
+llama.cpp ran an NVFP4 file with an 8-bit attention and output head, so it did not use exactly the same weights.
 
-## Map
+**Contents:** [Quick start](#quick-start) · [How it fits together](#how-it-fits-together) · [The model](#the-model) · [The shortcuts](#the-shortcuts) · [What is proved](#what-is-proved) · [Accuracy](#accuracy) · [How it got faster](#how-it-got-faster) · [Checking a change](#checking-a-change) · [Repository map](#repository-map) · [What is missing](#what-is-missing)
+
+## Quick start
+
+You need an Apple silicon Mac with Xcode's Metal compiler, and the model folder from Hugging Face (19.5 GB).
+It has only been built and tested on one M4 Max with macOS 26.
+
+```sh
+MODEL=/path/to/Inkling-2-Mini-Base
+
+bash engine/build.sh                                   # builds engine/build/ix and ix.metallib
+uv run --with numpy python engine/build_head.py $MODEL/model-00001-of-00001.safetensors   # once: table for the fast output head
+uv run --with tokenizers==0.23.1 python engine/ix.py $MODEL "The lighthouse keeper" 64
+```
+
+Without the table from the second step, the engine falls back to the full output head: same tokens, slower.
+This is the Base model. It continues text and does not follow instructions.
+
+| Setting | Effect |
+|---|---|
+| `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
+| `IX_DRAFT=0` | Turns off copy drafting |
+| `IX_DRAFTER=file` | Turns on the neural drafter. Off by default, about break-even on Base. Needs a table from `engine/build_drafter.py` |
+
+Other commands (profile, trace, state and more) are listed at the top of [engine/main.swift](engine/main.swift).
+
+## How it fits together
+
+The GPU does the arithmetic. The CPU prepares commands, compares guesses and decides what to run next.
+Both use the same memory, so the weight file is mapped once and never copied.
+
+```mermaid
+flowchart LR
+  T["Text"] --> TK["Tokenizer<br/>ix.py"]
+  TK --> P["Read the prompt<br/>up to 256 tokens per step"]
+  P --> D["Write<br/>1 token, or up to 29 with guesses"]
+  D --> O["Tokens to text"]
+  D -->|"next token"| D
+  SSD[("SSD<br/>19.5 GB weights")] -->|"mapped, not copied"| W[("Unified memory<br/>weights")]
+  W -->|"about 5 GB read per token"| G["GPU<br/>48 layer visits"]
+  K[("Attention memory<br/>40 rings, 8 growing")] <--> G
+  P --> G
+  D --> G
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class G gpu
+  class SSD,W,K mem
+```
+
+The engine is about 1,400 lines of Swift and 1,900 lines of Metal. [engine/README.md](engine/README.md) lists what each file holds.
+
+## The model
+
+There are 24 layers, but layers 6 to 17 run three times. That makes **48 layer visits per token**.
+Each loop pass starts again from the output of layer 5 and gets messages from the pass before it.
+
+```mermaid
+flowchart LR
+  E["Embedding<br/>2,304 values"] --> A["Layers 0-5"]
+  A --> P1["Pass 1<br/>layers 6-17"]
+  A --> P2["Pass 2<br/>layers 6-17"]
+  A --> P3["Pass 3<br/>layers 6-17"]
+  P1 -.->|"messages"| P2
+  P2 -.->|"messages"| P3
+  P3 --> C["Layers 18-23"]
+  C --> H["Output head<br/>200,058 tokens"]
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class P1,P2,P3 gpu
+```
+
+Inside one visit:
+
+```mermaid
+flowchart TB
+  S["Results of earlier blocks"] --> M1["Mix blocks<br/>softmax over depth"]
+  M1 --> N1["Loop controller, norm"]
+  N1 --> Q["Queries, keys, values"]
+  Q --> CV["Short conv<br/>this token and 3 before"]
+  CV --> AT["Attention<br/>24 heads, 8 key/value heads"]
+  KV[("Keys and values")] <--> AT
+  AT --> A2["Gates, short conv"]
+  A2 --> M2["Mix blocks, controller, norm"]
+  M2 --> RT["Router<br/>picks 8 of 128"]
+  RT --> X["8 experts<br/>4-bit in layers 0-19, 8-bit in 20-23"]
+  M2 --> X
+  X --> C2["Sum, short conv"]
+  C2 --> OUT["Add to the running result"]
+  A2 --> OUT
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class AT,X gpu
+  class KV mem
+```
+
+- Loop controllers run only in passes 2 and 3.
+- Layers 5, 11, 17 and 23 see the whole text. The others see the last 1,024 tokens.
+- There are no rotary positions. Position enters through a learned distance bias, the short convs and, on long texts, a length factor.
+
+The main equations, without the intermediate rounding steps:
+
+$$s_{hj}=\frac{\hat q_h\cdot\hat k_j}{\sqrt{128}}+\mathrm{bias}_h(i-j)\qquad
+a_h=\sigma(g_h)\odot\sigma(\ell_h-z_h)\sum_j \mathrm{softmax}_j(s_h)\,\hat v_j\qquad
+\ell_h=\ln\sum_j e^{s_{hj}}$$
+
+$$\gamma_k=8\,\frac{\sigma(\zeta_k)}{\sum_{k'}\sigma(\zeta_{k'})}\qquad
+y=\sum_{k=1}^{8}W^{(2)}_k\Big[4\tanh\tfrac{g}{4}\;\sigma(g)\;25\tanh\tfrac{u}{25}\;\gamma_k\Big]\qquad (g,u)=W^{(13)}_k x$$
+
+Every equation, with rounding and sources: [spec/refmath.md](spec/refmath.md).
+
+## The shortcuts
+
+Memory sets the limit for one token at a time. At 500 GB/s and 5.03 GB per token, that is 99 tokens/s [E].
+The engine reaches 69. Going further means reading fewer bytes, or letting several tokens share one read.
+
+### 1. Skip output rows that cannot win
+
+```mermaid
+flowchart LR
+  H["Last hidden state h"] --> S["Score 200,058 rows<br/>with a 5-bit copy"]
+  S --> B["Give each score<br/>an error radius r"]
+  B --> F{"Best case below<br/>another row's<br/>worst case?"}
+  F -->|"yes"| X["Drop the row"]
+  F -->|"no, 5 rows in the median"| R["Read the row in full"]
+  R --> T["Best token"]
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class T proved
+```
+
+$$|\mathrm{rough}_i-\mathrm{full}_i|\le r_i=\lVert h\rVert\,\lVert w_i-q_i\rVert+\varepsilon^{\mathrm{rough}}_i+\varepsilon^{\mathrm{full}}_i
+\qquad\text{drop } i \text{ if}\quad \mathrm{rough}_i+r_i<\max_j(\mathrm{rough}_j-r_j)$$
+
+This reads 0.30 GB, not 0.93 GB. If too many rows survive, the engine reads the full head.
+
+### 2. One order for every sum
+
+Rounded addition depends on order. If prompt chunks and single tokens added in different orders, they would give different bits.
+So one order is fixed. For dense layers, the 2,304 columns are cut into blocks of 16 and dealt out to 16 chains:
+
+```text
+              block of 16 columns
+chain  0   [   0-15 ] -> [ 256-271 ] -> [ 512-527 ] -> ...  9 blocks  -> c0  --+
+chain  1   [  16-31 ] -> [ 272-287 ] -> [ 528-543 ] -> ...            -> c1  --+
+chain  2   [  32-47 ] -> [ 288-303 ] -> [ 544-559 ] -> ...            -> c2  --+--> ((c0 + c1) + c2) + ... + c15
+  ...                                                                          |
+chain 15   [ 240-255] -> [ 496-511 ] -> [ 752-767 ] -> ...            -> c15 --+
+
+one token at a time:  groups of 4 columns  \  same chains,
+prompt chunks:        groups of 8 columns  /  same bits
+```
+
+This works because Apple's matrix instruction adds as a plain left-to-right chain. Apple does not document that. We measured it: 1,696 of 1,696 samples matched [M].
+Details: [probes/chunk-mm/README.md](probes/chunk-mm/README.md).
+
+### 3. Guess ahead, then check
+
+A step over 8 tokens takes about 42 ms, against 15 ms for one [M]. So it pays when a step yields about 3 tokens or more.
+
+```mermaid
+sequenceDiagram
+  participant D as Drafter
+  participant C as CPU
+  participant G as GPU
+  Note over D: copies earlier text,<br/>or the neural drafter
+  D->>C: sat · on · the · red
+  C->>G: run all guesses in one step
+  G->>C: engine's own picks: sat · on · the · old
+  Note over C: keep up to the first miss,<br/>plus the engine's pick there
+  C->>C: text grows by "sat on the old"
+  Note over C,G: the row written for "red"<br/>is overwritten later
+```
+
+A guess is kept only if the engine would have picked the same token. A bad guess costs time and never changes the text.
+
+- **Copying** (on by default): used when the last 8 tokens appeared before. 2.0 to 2.8 times faster on repeating text, no change on fresh text [M].
+- **Neural drafter** (off by default): the published one was trained for the Instruct model. On Base it gains about 1.5% on fresh text [E].
+
+### 4. Memory that wraps around
+
+Most caches are rings. A rejected guess leaves a stale row behind, which is safe as long as no step lands on a row that is still needed:
+
+$$\text{look back }W,\ \text{step of }K,\ \text{ring of }N:\qquad W+K\le N$$
+
+| Ring | W | K | N |
+|---|---:|---:|---:|
+| Short conv inputs | 3 | 29 | 32 |
+| Local keys and values | 1,023 | 256 | 1,280 |
+
+```text
+slot   0  1  2  3  4 | 5  6  7 | 8  9 10 11 ... 29 30 31
+       w  w  w  w  w | N  N  N | w  w  w  w  ...  w  w  w      N = still needed, w = written by one step of 29 tokens
+                                 ^ the step starts here and wraps around; a 30th token would hit slot 5
+```
+
+### 5. Tokens share experts
+
+Eight neighbouring tokens use 28.8 different experts per layer [M]. Random picks would need 51.6.
+In a prompt chunk, tokens that chose the same expert are grouped so its weights are read once for the group.
+
+## What is proved
+
+Green is proved in Lean. Amber is tested bit for bit. Red is not established yet.
+
+```mermaid
+flowchart TB
+  GOAL["The fast engine prints the same tokens<br/>as running one token at a time"]
+  DL["Guessing ahead changes nothing<br/>DraftLoop.engine_eq_plain"] --> GOAL
+  HD["The winner always survives the head screen<br/>SumError.certified_head"] --> GOAL
+  RG["Rings never lose a needed row<br/>conv_ring_roomy, local_ring_roomy"] --> DL
+  CH["A step over many tokens<br/>equals single steps"] --> DL
+  MM["Matrix products<br/>SumOrder.one_token_eq_chunk"] --> CH
+  AN["Attention, norms, controllers"] --> CH
+  FA["Measured facts: how the matrix instruction adds,<br/>compiler keeps the order"] --> MM
+  EC["Error constants in the head kernel<br/>argued in comments"] --> HD
+  GAP["Lean models match<br/>the Swift and Metal code"] --> GOAL
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class DL,HD,RG,MM proved
+  class CH,AN,FA tested
+  class GAP,EC,GOAL open
+```
+
+| Claim | Status | Where |
+|---|---|---|
+| 4-bit rounding picks the nearest value, in 32-bit floats | proved | [QuantE2M1](lean/spec/IxSpec/QuantE2M1.lean) |
+| Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
+| Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
+| Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
+| Attention, norms and controllers: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
+| The engine computes the published model | tested on one text | [Accuracy](#accuracy) |
+
+**The main gap:** the Lean models were written by hand after the code. No tool checks yet that the two match.
+
+The proofs use no `sorry` and only Lean's standard axioms. To check them:
+
+```sh
+cd lean/spec
+lake exe cache get        # prebuilt Mathlib; do not build it from source
+lake build
+lake env lean scripts/axioms.lean
+```
+
+## Accuracy
+
+The same 1,600 tokens, scored by the engine and by the slow CPU reference in [ref/](ref/README.md) [M]:
+
+| Compared with the engine | Loss difference | KL divergence | Same top token |
+|---|---:|---:|---:|
+| CPU reference | −0.0030 ± 0.0064 | 0.0193 | 94.2% |
+| Control: our own engine, other order of additions | −0.0039 ± 0.0066 | 0.0192 | 94.1% |
+
+The engine is as far from the reference as it is from itself with another valid order of additions. The model rounds its own signals to 4 bits,
+so a change in the last bit can flip a rounded value.
+
+This was one text, and a steady loss below about 0.013 nats would not show. Our reference has not been compared with another implementation yet.
+Full result: [LONG-ACCURACY.md](probes/results/LONG-ACCURACY.md).
+
+## How it got faster
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
+xychart-beta
+  title "Writing, tokens per second (llama.cpp: 42.6)"
+  x-axis ["first run", "controllers", "router", "5-bit head", "rounding", "experts", "one order", "loops"]
+  y-axis "tokens/s" 0 --> 80
+  bar [32.4, 41.8, 53.3, 56.7, 62, 65.8, 66.5, 69]
+  line [42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6]
+```
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
+xychart-beta
+  title "Reading a 1,208-token prompt, tokens per second (llama.cpp: 360)"
+  x-axis ["one by one", "32 at a time", "128", "256, matrix unit", "thin tiles", "parallel chains"]
+  y-axis "tokens/s" 0 --> 480
+  bar [49, 195, 280, 365, 401, 430]
+  line [360, 360, 360, 360, 360, 360]
+```
+
+The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to half, so these are runs at normal clock.
+
+| When (IST) | What |
+|---|---|
+| 21 Dec, 18:03 | Spec written |
+| 18:39 | Memory measured at 510 GB/s |
+| 22 Dec, 01:16 | First Lean proofs |
+| 01:47 | CPU reference runs the official weights |
+| 02:43 | First GPU run, 32 tokens/s |
+| 03:16 | 62 tokens/s, past llama.cpp |
+| 05:21 | Prompts at 401 tokens/s |
+| 05:30 | Copy drafting |
+| 05:52 | No visible accuracy loss on 1,600 tokens |
+| 07:18 | Drafting loop proved |
+| 07:23 | Prompts at 430 tokens/s |
+| 07:38 | Writing at 69 tokens/s |
+
+**Tried and dropped**
+
+| Idea | Why |
+|---|---|
+| Losslessly compressed weights | 27% smaller, same bits, but not faster to read on the GPU |
+| Skipping expert columns with zero input | Proved exact, but saves at most 12.7% of the bytes |
+| Drafting with one loop pass of the model itself | A guess would cost 0.58 of a full step |
+
+Every result, good or bad, is one line in [climb.jsonl](probes/results/climb.jsonl). Rejected GPU micro-changes are in [ENGINE-MICRO-REJECTS.md](probes/results/ENGINE-MICRO-REJECTS.md).
+
+## Checking a change
+
+```mermaid
+flowchart TB
+  C["Change a kernel"] --> B["Build"]
+  B --> S{"Same saved state<br/>for chunk sizes<br/>1 to 256?"}
+  S -->|"yes"| T{"Same tokens, with<br/>and without guesses?"}
+  T -->|"yes"| V{"0 mismatches against<br/>plain scalar sums?"}
+  V -->|"yes"| M["Time it against the old build,<br/>taking turns"]
+  M --> P["Merge"]
+  S -->|"no"| X["Reject"]
+  T -->|"no"| X
+  V -->|"no"| X
+```
+
+```sh
+IX=engine/build/ix; W=$MODEL/model-00001-of-00001.safetensors
+IX_CHUNK=1   $IX state $W prompt.ids a.bin
+IX_CHUNK=256 $IX state $W prompt.ids b.bin
+cmp a.bin b.bin && echo same
+```
+
+Here `prompt.ids` is a text file of token numbers. Use one longer than 1,280 tokens as well, so the ring wraps.
+GPU tests go through [probes/harness/ixprobe](probes/harness/ixprobe), which waits for a quiet machine and flags disturbed runs.
+
+**Last full check:** commit `8d4b880`. Four later engine changes (`7182412`, `9d2976b`, `613c574`, `bf52673`) passed their author's tests, which also show prompts at about 500 tokens/s.
+They still need this full check, and one compiler warning in `stream.metal` needs a look.
+
+## Repository map
+
+| Folder | Holds |
+|---|---|
+| [engine/](engine/README.md) | The engine: Swift host, Metal kernels, tests |
+| [lean/spec/](lean/spec/IxSpec) | The proofs |
+| [ref/](ref/README.md) | Slow, readable CPU version of the model |
+| [spec/](spec) | Design documents |
+| [probes/](probes) | Hardware tests, benchmarks and all results |
+| [packets/](packets/BOARD.md) | Task board, one card per change |
+| [viz/](viz/index.html) | Source of the interactive page with the 3D model and the maths |
+| [docs/research/](docs/README.md) | Research notes |
+| [refsrc/](refsrc) | Read-only copy of the SGLang reference code (Apache-2.0) |
+
+<details><summary>All design documents</summary>
+
+The specs were written before the engine and describe more than is built, including a Rust workspace that does not exist yet.
 
 | File | What |
 |---|---|
-| [spec/00-principles.md](spec/00-principles.md) | Exactness ladder, readability rules, design laws |
-| [spec/01-model.md](spec/01-model.md) | The model as math (points to refmath.md) |
-| [spec/refmath.md](spec/refmath.md) | Full forward-pass equations from the SGLang reference |
-| [spec/02-modules.md](spec/02-modules.md) | Every crate: purpose, API surface, invariants, proofs, tests |
-| [spec/03-features.md](spec/03-features.md) | Feature catalogue with behaviour and acceptance checks |
-| [spec/04-verification.md](spec/04-verification.md) | Theorems, what Lean proves, what Anneal proves, what is tested, TCB |
-| [spec/05-hwmodel-search.md](spec/05-hwmodel-search.md) | Hardware model, cost model, joint hardware × model search |
-| [spec/06-interp.md](spec/06-interp.md) | Sites, hooks, monitors, Goodfire reproduction and extensions |
-| [spec/07-bench.md](spec/07-bench.md) | Baselines, metrics, length grid, reporting |
-| [spec/08-apple-private.md](spec/08-apple-private.md) | Private Apple API research track (ANE, IOReport, AGX counters, SME2) |
-| [spec/09-agent-prompts.md](spec/09-agent-prompts.md) | Prompts for agents building each module |
-| [spec/10-behaviour.md](spec/10-behaviour.md) | CLI / API behaviour, errors, defaults |
-| [spec/11-parallel-build.md](spec/11-parallel-build.md) | Design levels, contracts, packets, tracks, branches |
-| [spec/12-swarm.md](spec/12-swarm.md) | Agent swarm roles, claim protocol, merge gate, waves |
-| [spec/13-research-gaps.md](spec/13-research-gaps.md) | What is NOT properly researched yet (read before trusting any number) |
-- spec/14-attention.md — FlashAttention 1/2/3/4 mapped to Inkling + M4 Max; attention shortcuts
-- spec/15-perf-search.md — self-improving search for max prefill/decode across token ranges
-- spec/16-formal-system.md — end-to-end correctness theorem, proof chain, trusted base
-- spec/17-strategy.md — weight format, lossless compression, drafters, build order
-- ref/README.md — readable CPU reference that runs the official weights
-- probes/results/REAL-ACTIVATIONS.md — which ideas survive on real activations
-- spec/18-moonshots.md — certified head, zero-skip experts, bit-identical speculation, copy mode
-| [packets/BOARD.md](packets/BOARD.md) | Packet board |
-| [docs/research/PLAN_FINAL.md](docs/research/PLAN_FINAL.md) | Research-workflow master plan (contains a timeline; reference only) |
-| [docs/research/notes/metal-undoc.md](docs/research/notes/metal-undoc.md)
-| [docs/research/notes/metal-perf2.md](docs/research/notes/metal-perf2.md) | Metal PERF2: cooperative fusion, Metal 4 ring, exact tax, mmap, bf16/int4 runtime | | Metal undocumented-feature notes and measured gains (evidence: probes/results/METAL-UNDOC.md) |
-| [refsrc/](refsrc/) | Vendored SGLang Inkling2 reference sources (Apache-2.0) |
+| [00-principles](spec/00-principles.md) | Exactness ladder, readability rules |
+| [01-model](spec/01-model.md), [refmath](spec/refmath.md) | The model as maths |
+| [02-modules](spec/02-modules.md), [03-features](spec/03-features.md) | Planned modules and features |
+| [04-verification](spec/04-verification.md), [16-formal-system](spec/16-formal-system.md) | Proof strategy and the end-to-end theorem |
+| [05-hwmodel-search](spec/05-hwmodel-search.md), [15-perf-search](spec/15-perf-search.md) | Hardware model and speed search |
+| [06-interp](spec/06-interp.md) | Looking inside the model |
+| [07-bench](spec/07-bench.md) | Benchmarks |
+| [08-apple-private](spec/08-apple-private.md) | Private Apple interfaces |
+| [09-agent-prompts](spec/09-agent-prompts.md), [11-parallel-build](spec/11-parallel-build.md), [12-swarm](spec/12-swarm.md) | How several agents build this together |
+| [10-behaviour](spec/10-behaviour.md) | Planned command line behaviour |
+| [13-research-gaps](spec/13-research-gaps.md) | What is not known yet |
+| [14-attention](spec/14-attention.md) | Attention shortcuts |
+| [17-strategy](spec/17-strategy.md), [18-moonshots](spec/18-moonshots.md) | Strategy, ideas and their results |
+
+</details>
+
+## What is missing
+
+- **Sampling.** The engine always picks the top token.
+- **Proofs for attention, norms and controllers.** Tested only.
+- **A link from Lean to the real code.** Either generate the kernels from the spec or check them against it automatically.
+- **A drafter trained on Base.** With perfect guess lengths, the current one could reach about 95 tokens/s [E].
+- **More accuracy texts**, and a comparison of the CPU reference with another implementation.
+- **The tile language and the tools for looking inside the model.** Specified, not built.

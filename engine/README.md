@@ -6,12 +6,18 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 |---|---|
 | Weights.swift | the mapped safetensors file and tensor offsets |
 | Engine.swift | the visit schedule: which kernel runs on what, in what order |
+| Draft.swift | copy drafting, and how many guesses are worth checking |
+| Drafter.swift | the neural drafter |
 | Profile.swift | GPU time per stage |
-| main.swift | generate, profile and trace commands |
+| main.swift | the commands, and the decode loop that checks guesses |
 | kernels/stream.metal | embedding, norms, attention residual, controllers, short convs, residual update |
 | kernels/attention.metal | cache write, query, relative bias, the 24 heads |
 | kernels/moe.metal | router, activation quantisation, NVFP4 and MXFP8 experts |
-| kernels/dense.metal | bf16 matrix-vector product, greedy pick |
+| kernels/dense.metal | bf16 matrix products, greedy pick |
+| kernels/head_screen.metal | the certified 5-bit output head |
+| kernels/drafter.metal | kernels of the neural drafter |
+| kernels/common.h | number formats and the one written sum order |
+| build_head.py, build_drafter.py | tables for the output head and the drafter, built once |
 | ix.py | text in, text out |
 | check.py | engine against the CPU reference in ref/, visit by visit |
 | loss.py | loss of the engine and the reference on the same text |

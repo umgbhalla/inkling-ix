@@ -102,6 +102,13 @@ def decode_mxfp8(codes, scale):
     return _scale_blocks(E4M3[codes], np.ldexp(F32(1), scale.astype(np.int32) - 127), 32)
 
 
+def widen_bf16(words):
+    """Place each BF16 word in the high half of a float, leaving the low half zero."""
+    halves = np.zeros((*words.shape, 2), np.uint16)
+    halves[..., 1 if np.little_endian else 0] = words
+    return halves.view(F32).reshape(words.shape)
+
+
 class Weights:
     """Read-only view of the safetensors file."""
 
@@ -123,9 +130,4 @@ class Weights:
     def __call__(self, name):
         """Tensor as f32."""
         x = self.raw(name)
-        if x.dtype == np.uint16:
-            # The BF16 word is the high half of a float. Leave the low half zero.
-            halves = np.zeros((*x.shape, 2), np.uint16)
-            halves[..., 1 if np.little_endian else 0] = x
-            return halves.view(F32).reshape(x.shape)
-        return x
+        return widen_bf16(x) if x.dtype == np.uint16 else x

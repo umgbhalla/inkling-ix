@@ -17,7 +17,7 @@ import subprocess
 
 import numpy as np
 
-from .formats import F32, Weights
+from .formats import F32, Weights, widen_bf16
 
 VOCAB = 200058
 DEFAULT_BITS = 5
@@ -42,6 +42,35 @@ def unembed_fingerprint(raw, rows):
     return h.hexdigest()
 
 
+def _row_errors(w, q, gamma):
+    """Outward error per row, including f32 rounding in both dot products."""
+    scratch = np.subtract(w, q, dtype=np.float64)
+
+    def norms(x):
+        np.square(x, dtype=np.float64, out=scratch)
+        return np.sqrt(np.sum(scratch, axis=1))
+
+    # Consume the difference before reusing its storage for the other squares.
+    error = norms(scratch)
+    error += gamma * (norms(w) + norms(q))
+    bound = error.astype(F32)
+    return np.where(bound < error, np.nextafter(bound, F32(np.inf)), bound)
+
+
+def _quantize_rows(w, block, limit, gamma):
+    """Reuse the absolute values buffer for quantization and reconstruction."""
+    blocks = w.reshape(-1, block)
+    work = np.abs(blocks)
+    scale = (work.max(axis=1, keepdims=True) / F32(limit)).astype(np.float16)
+    s = scale.astype(F32)
+    np.divide(blocks, np.where(s > 0, s, F32(1)), out=work)
+    np.rint(work, out=work)
+    np.clip(work, -limit, limit, out=work)
+    codes = work.astype(np.int8)
+    np.multiply(codes, s, out=work)
+    return codes, scale, _row_errors(w, work.reshape(w.shape), gamma)
+
+
 def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, block=DEFAULT_BLOCK):
     """Quantize unembed[0:rows, :] into the fast-packed 5-bit screen table."""
     out = pathlib.Path(out_dir)
@@ -60,25 +89,8 @@ def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, 
     for start in range(0, rows, chunk):
         end = min(rows, start + chunk)
         r = end - start
-        X = (np.asarray(raw[start:end]).astype(np.uint32) << 16).view(np.float32)
-        blocks = X.reshape(r * nb, block)
-        m = np.abs(blocks).max(axis=1, keepdims=True)
-        s32 = (m / F32(L)).astype(np.float32)
-        s16 = s32.astype(np.float16)
-        s = s16.astype(np.float32)
-        safe = np.where(s > 0, s, F32(1.0))
-        codes = np.clip(np.rint(blocks / safe), -L, L).astype(np.int8)
-        q = (codes.astype(np.float32) * s).reshape(r, D)
-        diff = X.astype(np.float64) - q.astype(np.float64)
-        e64 = np.sqrt(np.sum(diff * diff, axis=1))
-        # Conservative f32 dot-error margin for both screen and production dots.
-        nw = np.sqrt(np.sum(X.astype(np.float64) ** 2, axis=1))
-        nq = np.sqrt(np.sum(q.astype(np.float64) ** 2, axis=1))
-        e64 = e64 + gamma * (nw + nq)
-        e32 = e64.astype(np.float32)
-        below = e32.astype(np.float64) < e64
-        e32 = np.where(below, np.nextafter(e32, np.float32(np.inf)), e32)
-        err_mm[start:end] = e32
+        codes, s16, errors = _quantize_rows(widen_bf16(raw[start:end]), block, L, gamma)
+        err_mm[start:end] = errors
         packed = np.zeros((r * nb, 20), dtype=np.uint8)
         for j in range(block):
             v = (codes.reshape(-1)[j::block] & 31).astype(np.uint16)
@@ -163,7 +175,7 @@ def reference_head_tokens_multi(model_path, y, specs, rows=VOCAB, chunk=8192):
                         np.zeros(T, dtype=np.int64))
     for start in range(0, rows, chunk):
         end = min(rows, start + chunk)
-        W = (np.asarray(raw[start:end]).astype(np.uint32) << 16).view(np.float32)
+        W = widen_bf16(raw[start:end])
         logits = y @ W.T
         cap = F32(30.0) * np.tanh(logits / F32(30.0))
         ids = np.arange(start, end, dtype=np.uint32)

@@ -9,7 +9,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | Draft.swift | copy drafting, and how many guesses are worth checking |
 | Drafter.swift | the neural drafter, for both published DFlash2 files |
 | Profile.swift | GPU time per stage |
-| main.swift | the commands, and the decode loop that checks guesses |
+| main.swift | the commands |
 | kernels/stream.metal | embedding, norms, attention residual, controllers, short convs, residual update |
 | kernels/attention.metal | cache write, query, relative bias, the 24 heads |
 | kernels/moe.metal | router, activation quantisation, NVFP4 and MXFP8 experts |
@@ -20,6 +20,8 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/whole.metal | matrix products with the 12-bit dense weights |
 | kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |
 | Table.swift, build_packed.py, pack.cpp | the 12-bit dense weights: loading them, and building them once (optional) |
+| Writer.swift | the decode loop: reads new tokens, writes an answer, checks guesses. Used by generate and chat |
+| Chat.swift, chat.py | a chat that stays open: the engine side, and the side you type in |
 | Together.swift | several texts at once |
 | kernels/common.h | number formats and the one written sum order |
 | build_head.py, build_drafter.py | tables for the output head and the drafter, built once |
@@ -36,6 +38,9 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
+
+**A conversation:** `ix.py --chat MODEL_DIR` without a question. The engine stays open and reads only each new message, so later answers start sooner.
+The model stays in memory while the chat is open, about 20 GB. A chat has room for 16,384 tokens, `--room` changes that. Old thinking stays in the chat, as the official template allows.
 
 `ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
 Without a question it opens a conversation: the engine stays loaded and reads only each new message. `/more` goes on with a cut answer, `/paste` takes several lines, `/reset` starts again.

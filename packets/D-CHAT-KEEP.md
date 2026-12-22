@@ -56,12 +56,14 @@ it is run again, once, as the first token of the next step. The order between tw
    earlier places, not only its list of tokens.
 3. **Drafter ahead of the text:** `ready = min(ready, p)`. Single steps behind the stop token can push it past `p`.
 4. **Drafter behind the text:** read its features `[ready, p)` now. They live in a ring of 512, and turn 2 writes up to 256 rows per step.
-5. **Check the room:** `p + 1 + new + COUNT - 1 <= room`. Otherwise COUNT is cut, or the turn is refused.
+5. **Check the room:** `p + 1 + new + COUNT <= room`. Otherwise COUNT is cut, or the turn is refused.
 6. **Feed** token `p` and the new ids from position `p`. Set `text.prompt` to the start of the new answer.
 
 **An answer cut by COUNT is not a turn.** It can end between two messages, inside a tool call or inside a character. Adding end tokens
 would write a text that the official template never writes: in one saved answer, two of three cuts gave a double end or a header
 without a kind [M, ix-astra]. So the engine says `count`, and then accepts only `more` or `reset`.
+
+**The model stays in memory** while a chat is open, about 20 GB, also while you type.
 
 **Room is fixed at the start.** 16,384 tokens cost 0.54 GB of global rows [E], and prompt steps keep their 256 tokens [E].
 
@@ -84,7 +86,7 @@ Every line on stdout is flushed at once. Speed goes to stderr.
 | `+ ID ID ...` | the next tokens of the answer, final. Zero or more lines. The stop token is included |
 | `done stop USED` | the answer ended with the stop token. USED: tokens in the chat so far |
 | `done count USED` | cut by COUNT: `more` or `reset` |
-| `done room USED` | the chat is full: only `reset` |
+| `done room USED` | the chat is full: only `reset`. Also if the stop token took the last place |
 | `error TEXT` | the command was refused and nothing changed |
 
 Each command gets exactly one `ready`, `done` or `error`. End of stdin ends the program with status 0.

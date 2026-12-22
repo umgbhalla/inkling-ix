@@ -23,6 +23,7 @@ func chat(model: String, library: String, room: Int, stop: Int, chunk: Int, draf
         say("done \(state == .full ? "room" : end.rawValue) \(all)")
     }
 
+    FileHandle.standardError.write(Data("room for \(room) tokens, prompts \(writer.chunk) at a time\n".utf8))
     say("ready \(room)")
     while let line = readLine() {
         let words = line.split(whereSeparator: \.isWhitespace), numbers = words.dropFirst().map { Int($0) ?? -1 }

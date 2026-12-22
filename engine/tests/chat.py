@@ -32,9 +32,9 @@ class Chat:
 
     def close(self):
         self.p.stdin.close()
-        note = self.p.stderr.read()
-        assert self.p.wait() == 0, note
-        return note
+        room, *notes = self.p.stderr.read().splitlines()
+        assert self.p.wait() == 0, notes
+        return notes
 
 
 def say(ok, text):
@@ -65,7 +65,7 @@ for name in names or chats:
         if not end.startswith("done stop"):
             say(n == len(chats[name]), f"{name}: every turn but the last must end by itself")
             break
-    for n, note in enumerate(kept.close().strip().splitlines(), 1):
+    for n, note in enumerate(kept.close(), 1):
         print(f"      turn {n}:", note)
     pieces.close()
 

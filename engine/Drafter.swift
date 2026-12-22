@@ -100,6 +100,16 @@ final class Drafter {
             ready += count
         }
     }
+    /// Before a step that checks guesses from position n on. Such steps store features but do not read them, so a long run
+    /// of them would overwrite rows that were never read.
+    func makeRoom(at n: Int) {
+        guard n + KVLayout.draft - ready > Self.featRows else { return }
+        cb = queue.makeCommandBuffer()!
+        open()
+        read(enc, to: n)
+        enc.endEncoding()
+        cb.commit()
+    }
     private func store(_ i: Int, _ h: Ref, _ k: Ref, _ v: Ref, stride: Int, pos: Int, _ count: Int) {
         let p = "layers.\(i).self_attn."
         gemm(p + "k_proj.weight", h, k, rows: 1024, stride: stride, count)

@@ -220,6 +220,7 @@ if mode == "trace" {
             let input = [text.tokens[pos]] + copies
             steps += 1
             guessed += copies.count
+            engine.drafter?.makeRoom(at: pos)
             kept += check(engine.step(pos: pos, prompt: input[...], heads: input.count), copies)
         } else if neurally, let drafter = engine.drafter {
             let anchor = text.tokens[pos], t = now()

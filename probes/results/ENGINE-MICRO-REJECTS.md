@@ -238,3 +238,14 @@ Added `probes/metal-undoc/conv_ab.swift` (conv_static + residual harness). Rejec
 replacing `float past[4]` + loop in `conv_chunk` with explicit p1/p2/p3 scalars: conv_static
 0.993-1.004x, residual 1.003-1.010x neutral across 3 runs (`METAL-perf2-conv-explicit`); kept
 original loop.
+
+## e33d319 micro: attention_all KV bit CSE + attn_res single-barrier tid0 softmax rejected [M]
+
+- `attention_all` phase1 explicit shared `ushort kb/vb` reused for `kcur/vcur` and ring `K/V`
+  stores (guaranteeing one clip_gain/sqrt per channel): hash-out equal across pos57/256/512/1200
+  local/global, but neutral (~0.999-1.014x, 3 runs; `METAL-perf2-attn-kvcse`); compiler already
+  CSEs it. Kept original code.
+- `attn_res`/`attn_res_norm` single-barrier variant where tid0 computes all 24-part sums,
+  rsqrt and softmax serially (removing `rS/eS` and one barrier): hash-equal but clearly slower —
+  res2 0.826-0.888x, res3 0.808-0.850x, norm 0.911-0.918x (`METAL-perf2-attnres-1bar`); kept
+  parallel per-source reduction + barrier.

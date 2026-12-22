@@ -1,0 +1,7 @@
+ARG_SIZE 36
+HASH res2 true old_ms 0.0270 new_ms 0.0309
+ATTN_RES_res2 old_us=9.97 new_us=11.23 speedup=0.888x
+HASH res3 true old_ms 0.0151 new_ms 0.0137
+ATTN_RES_res3 old_us=13.62 new_us=16.86 speedup=0.808x
+HASH norm true old_ms 0.0090 new_ms 0.0099
+ATTN_RES_NORM old_us=9.22 new_us=10.10 speedup=0.913x

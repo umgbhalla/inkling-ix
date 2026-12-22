@@ -230,3 +230,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-MICRO-REJECTS.md`: 9d2976b fresh reprofile 68.5 tok/s/14.53ms (long 2.44s
   attention_all 3.662ms), gates pass; rejected conv_chunk explicit past scalars (neutral);
   added conv_ab.swift harness.
+- `ENGINE-MICRO-REJECTS.md`: attention_all explicit shared K/V bf16 CSE neutral (0.999-1.014x);
+  attn_res/norm single-barrier tid0-serial reduction slower (res2 .826-.888x, res3 .808-.850x,
+  norm .911-.918x); both rejected.

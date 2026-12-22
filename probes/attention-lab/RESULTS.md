@@ -1,0 +1,158 @@
+# R-ATTENTION-LAB results [M]
+
+Branch `pk/R-ATTENTION-LAB`, base `0563a10`. No engine files or main edits. All timings through
+`probes/harness/ixprobe` after `scripts/budget.sh`, on `METAL-attnlab-*` clean runs.
+
+## Lane A — local `attention_chunk` cost split
+
+Harness `bench_a.swift`, kernels `lane_a.metal`. 256 tokens, `pos=1280`, window 1024,
+compact grid `8*256=2048` groups x 256 threads, local visits. Baseline `attn_base` (Pitch=8,
+same body as `attention_chunk_compact`): 1570 us. Removals are timing-only and wrong on purpose;
+ABBA interleaved, 3 rounds, 6 batched reps per sample.
+
+| Part removed | Time saved (us) | Share of total |
+|---|---:|---:|
+| Weighted sum of values (V loads, fma accum) | 218.2 | 13.9% |
+| Score store + load (replaced by cheap ALU) | 167.7 | 10.7% |
+| `simd_sum` (keep lane's own dot part) | 119.7 | 7.6% |
+| Bias `bp[h*1024+dist]` load/add | 109.7 | 7.0% |
+| Scores in threadgroup memory instead of buffer | 55.8 | 3.6% |
+| Exponential | **-140.3 (slower)** | -8.7% |
+
+The positive removals sum to 42.2% of baseline time (663 us). The parts are **not additive**
+(they overlap in scheduling, issue slots and memory latency; removing exp even slowed down the
+kernel, exposing load latency/scheduling). Baseline repeat median across variants: 1569-1571 us.
+
+Same-bit versions of the largest two parts:
+- Score store/load: `threadgroup float scoresS[3][1024]` gives **1515.2 us** (3.54% faster),
+  output hash equal to baseline (`4391010162256808937`).
+- Weighted sum of values: phase-2 V loop unroll tuning alone was neutral (`u4` 0.51%, `u8`
+  -0.88%, hash equal). Combined with `scoresS`+`u4`: 1502.1 us (4.26%); **`scoresS`+`u8`:
+  1499.0 us (4.47%, 70 us saved), hash equal**. Kept as the candidate same-bit improvement.
+
+## Lane B — matrix-unit attention-shaped kernel
+
+Harness `bench_b.swift` / `bench_b_pair.swift`, kernel `lane_b.metal`. 256 tokens x 3 query
+heads per KV head, local window 1024, `pos=1280`, grid 6144/Q query blocks x 32*C threads.
+Blocks of Q queries x 8-key blocks; fp32 Q x BF16 K loaded through `simdgroup_bfloat8x8`
+(transposed) and `simdgroup_float8x8` MMA; exp; fp32 P x BF16 V into fp32 accumulators.
+Chains are tied to absolute 8-key block index mod C. Window mask and exp included; timing-only
+probe, approximate per-element window mask, no bias/sink/final-normalization, no proof/loss test.
+
+| Q queries/SG | C chains | Time (us) |
+|---:|---:|---:|
+| 8 | 1 | 1551.20 |
+| 8 | 2 | 1456.82 |
+| 8 | 4 | 517.07 |
+| 8 | **8** | **446.80** |
+| 16 | 1 | 660.31 |
+| 16 | 2 | 630.23 |
+| 16 | 4 | 609.82 |
+| 16 | 8 | 577.85 |
+| 32 | 1 | 1630.24 |
+| 32 | 2 | 1147.24 |
+| 32 | 4 | 1248.84 |
+| 32 | 8 | 836.44 |
+
+Paired both-order control (`bench_b_pair.swift`): baseline `attention_chunk_compact`
+**1569.38 us** vs `attn_mma_q8_c8` **299.85 us** = **5.23x faster**. Stop test (>=1.5x)
+passed decisively. Best shape: **Q=8 queries/SG, C=8 chains** (256 threads/group, grid
+6144/8=768 groups). This is the highest-value item; it needs an exact masked/bias/sink
+implementation, proof, loss test, and one-token kernel before production use.
+
+## Lane C — norms, routing, controllers
+
+Wait: dependency round-trip + dispatch/drain floor, not arithmetic. Profile per token
+(`METAL-perf2-engine-reprofile-a428`): `attn_res` 0.556 ms (52x10.7us), `attn_res_norm`
+0.468 ms (44x10.6us), `rms_norm` 0.186 ms (54x3.4us); `pair_norm` 0.219 ms (48x4.6us),
+`controller_up` 0.292 ms (48x6.1us), controller down gemv ~0.25 ms; `route` 0.319 ms
+(48x6.6us), `quant_nvfp4` 0.424 ms (44x9.6us). Each call is 3.4-10.7 us with tiny arithmetic;
+it waits on the previous stage's writes and the ~4-5 us launch/drain boundary.
+
+Same-bit fusion prototype (`lane_c.metal`, `bench_c.swift`): `pair_norm` + controller
+`down_weight` gemv fused into one 1024-thread threadgroup (pair norm in shared, 32 warps do the
+32 gemv row pairs; same arithmetic/order). Output hash equal, but separate two dispatching
+**11.26 us** vs fused **37.17 us** = **0.303x (slower)**. `controller_up + rms_norm` was already
+rejected in `ENGINE-CTRL-GEMV-ENVFP4.md`. No same-bit fusion >=0.1 ms saved per token -> **Lane C
+stop (negative)**.
+
+## Lane D — the first call
+
+Probe `first_call.swift` (not part of engine). Runs 2, model 19.53 GB, 71 pipeline functions:
+
+| Phase | Run 1 | Run 2 |
+|---|---:|---:|
+| `makeLibrary(url)` | 0.32 ms | 0.20 ms |
+| Create all 71 pipelines | 4.45 ms | 2.71 ms |
+| - slowest first pipeline (`attn_res_norm`) | 1.71 ms | 1.06 ms |
+| - all others | <=0.08 ms | <=0.04 ms |
+| First trivial dispatch (`embed`) | 4.33 ms | 3.62 ms |
+| Second trivial dispatch | 0.21 ms | 0.15 ms |
+| `mmap` 19.53 GB model | 58.82 ms | 51.28 ms |
+| `makeBuffer(bytesNoCopy)` over model | 0.42 ms | 0.46 ms |
+| Sample 256 pages spread over model | ~0.000 ms | ~0.001 ms |
+
+Measured pieces total ~58-67 ms of the reported ~178 ms extra first call. The residual ~110 ms
+is first-touch weight residency/page faults during the first real step, not remapping. Proposed
+quiet fix: keep a warm resident process holding the mapped weights and pre-created pipelines
+across requests (plus `MTLBinaryArchive` for pipeline states if separate processes are needed);
+avoids mmap/pipeline/first-dispatch costs with no extra disk reads.
+
+## Lane E — public Metal kernels read
+
+Sources only (no local paths/names in requests):
+- **philipturner/metal-flash-attention @ `8671cddc38f19a6eadb804dee6a3ca2954b8bf32`**
+  - `Sources/FlashAttention/Attention/AttentionKernel/AttentionKernel+Softmax.swift`:
+    `simdgroup_matrix_storage` for S/P, online max/sum reductions, O rescale with
+    `fast::exp2(m - m_new)`, `fast::exp2(float2(S) * scale - L_elements)`, async copies.
+  - `Sources/FlashAttention/GEMM/GEMMHeaders.swift`: Morton-order 8x8 simdgroup matrix
+    storage and `__metal_simdgroup_matrix_8x8_multiply_accumulate`; explicit bfloat load/store
+    via `bfloat2`/`bfloat4`.
+- **pawel-mazurkiewicz/mtlflashattn @ `031ec46d9ed5a9c181ac7f4a3628062786e12ee9`**
+  - README/source: v1 `simdgroup_matrix` 8x8 FA-2 path for M1+; v2 TensorOps path on newer
+    machines. Same 8x8 matrix-unit attention order across generations.
+- **RiccardoTOTI/strata-metal @ `8d6dfabea277484e32d96117ffd8b59da07ba676`**
+  - `engine/metal/kernels/gr.metal`: `gr_norm2` batches all loads before the same arithmetic
+    order (comment: ten dependent memory latencies); `grd_acc_p` keeps two units in flight with
+    same per-lane order; `gr_down_q8_nr` computes NR rows per simdgroup so each input load is
+    reused NR times; `gr_down_mma_q8_t` stages 8x32 weight and 32x8 activation tiles in
+    threadgroup memory, uses `simdgroup_float8x8` accumulation and `simdgroup_barrier` inside
+    the K loop (no `threadgroup_barrier`).
+  - `engine/metal/kernels/moe.metal`: deterministic no-atomics plan groups expert entries by
+    expert id, gate/up read once per group and applied to every entry, shared input x from cache.
+  - `engine/metal/kernels/moe_mm.metal`: prompt routed experts as a grouped GEMM on matrix
+    units through Metal 4 `MetalPerformancePrimitives::matmul2d`; deterministic histogram/scan/
+    place sorts entries by expert, pads runs to tiles; per K chunk converts activations to fp16
+    and dequantizes TN x TK weights into threadgroup memory, fp32 accumulation.
+
+What we do not do yet: matrix units in production attention or MoE; MPP tensor-op/cooperative
+tile matmuls; async copies or threadgroup-staged dequant tiles; batched load / two-unit prefetch
+patterns (though some attention/norm kernels have scalar prefetch). Our Lane B confirms the
+matrix-unit gap for attention is real (5.23x isolated).
+
+## Ranked next work
+
+1. **Attention matrix-unit kernel (Lane B)**: best shape Q=8 queries/SG, C=8 chains, 5.23x
+   isolated over `attention_chunk`. Needs exact window mask/bias/sink/final normalization,
+   one-token twin, proof and loss test before any production use. Highest payoff toward 91->40 ms.
+2. **Same-bit `attention_chunk` light variants (Lane A)**: threadgroup `scoresS[3][1024]` plus
+   phase-2 V unroll 8 = 1499 vs 1569 us (-4.5%), output hash equal. Low risk; needs engine gate
+   and merge by owner.
+3. **MoE staged/grouped matrix tiles (Lane E)**: expert-sorted grouped GEMM tiles with
+   threadgroup-staged dequant and MPP matmul2d; compare against ix-astra offline split-chain
+   rowpair; keep exact rounding or add proof/loss path. Also adopt two-unit prefetch / batched
+   compatible loads where bit order is preserved.
+4. **First-call warm resident process (Lane D)**: keep weights mapped and pipelines resident;
+   removes ~58-67 ms measured setup plus weight residency warm-up, no extra disk reads.
+5. **Lane C fusions**: no >=0.1 ms same-bit fusion; skip.
+
+## Reproduce
+
+```
+xcrun metal -O2 -fno-fast-math -Wno-unused-variable -I engine/kernels -c probes/attention-lab/lane_a.metal -o /tmp/lane_a.air
+xcrun metallib /tmp/lane_a.air -o /tmp/lane_a.metallib
+taskpolicy -b nice -n 19 swiftc -O -target arm64-apple-macos26.0 -framework Metal -framework Foundation probes/attention-lab/bench_a.swift -o /tmp/bench_a
+bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-laneA --repeat 1 --lease gpu -- /tmp/bench_a /tmp/lane_a.metallib 256 1280 1024
+```
+(Other lanes analogous: `lane_b.metal`/`bench_b*.swift`, `lane_c.metal`/`bench_c.swift`,
+`first_call.swift` with the built `ix.metallib` and model path.)

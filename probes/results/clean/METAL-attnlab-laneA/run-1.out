@@ -1,0 +1,7 @@
+BASE hash=4391010162256808937 n=256 pos=1280 win=1024
+attn_noexp base_us=1609.24 var_us=1749.58 saved_us=-140.33 saved_pct=-8.72 hash=17128497297995137923 same_out=0
+attn_noscore base_us=1570.35 var_us=1402.66 saved_us=167.69 saved_pct=10.68 hash=13719654158398341341 same_out=0
+attn_nosum base_us=1569.99 var_us=1450.27 saved_us=119.72 saved_pct=7.63 hash=5147468633353965697 same_out=0
+attn_nov base_us=1569.60 var_us=1351.36 saved_us=218.24 saved_pct=13.90 hash=15553191150941438851 same_out=0
+attn_nobias base_us=1570.73 var_us=1461.06 saved_us=109.67 saved_pct=6.98 hash=8778384188552018818 same_out=0
+attn_sharedscore base_us=1570.79 var_us=1514.98 saved_us=55.81 saved_pct=3.55 hash=4391010162256808937 same_out=1

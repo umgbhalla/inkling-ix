@@ -96,7 +96,9 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 | + thin tiles for small expert groups | 401 (three clean runs, 3.01 s each) |
 
 Any chunk size gives the same bits as one token at a time. Tested on prompts of 151 and 1,359 tokens, not proved.
-What makes that possible: Apple's 8x8 matrix instruction adds as a plain fused chain, and the one-token kernels now add in the same order
+Accuracy on 1,600 tokens: engine loss 1.6724, reference 1.6754, difference -0.0030 +- 0.0064. The remaining gap (KL 0.0193) is the size
+of the model's own sensitivity to addition order (0.0192), see probes/results/LONG-ACCURACY.md.
+What makes equal bits across chunk sizes possible: Apple's 8x8 matrix instruction adds as a plain fused chain, and the one-token kernels now add in the same order
 (probes/chunk-mm/README.md). Copy drafting, 400 greedy tokens, same tokens with and without [M]: 58.8 -> 165.6 tok/s after a 151-token chat prompt that ends up
 repeating itself, 40.4 -> 80.8 after a 1,208-token prompt made of repeats, no change on fresh code, prose and the 26-token prompt.
 An 8-token step costs about 59 ms against 15 ms for one token, so drafting needs about 4 accepted tokens per step to pay.

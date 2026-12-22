@@ -60,3 +60,41 @@ Rebased cleanly; verified against baseline `3b7eaed`:
   top-1 0.840, same top token 1.000, KL 0.00318.
 - Decode unchanged as expected (kernel only runs for active.count > 1): 66.4 vs 66.6 tok/s
   baseline/new in the same clean run.
+
+## 3. Drop the redundant distance guard in local layers (`f30c321` follow-up) [M]
+
+For local layers (`a.dynamic == 0`), `Engine` always sets `first = max(0, pos + 1 - KVLayout.window)`,
+so every key in the loop has `dist = pos - j <= pos - first <= 1023`; `bias[head*1024 + dist]`
+is always in range and was always added. Removed the `if (dist < 1024)` check from the local
+branch of the score loop only (global branch keeps the guard). Arithmetic is unchanged; the
+always-true branch removal lets the compiler optimize the local loop much better.
+
+Output-hash-equal isolated ABBA (`attention_prompt_ab.swift`, 2 runs,
+`METAL-perf2-attn-prompt-nodist-only`):
+```
+run1: pos384 dyn0 36.77->30.77 us (1.195x), pos900 dyn0 82.69->69.01 us (1.198x),
+      pos1100 dyn0 93.87->77.97 us (1.204x), pos1100 dyn1 67.58->67.09 us (1.007x)
+run2: pos384 dyn0 40.42->33.60 us (1.203x), pos900 dyn0 82.38->69.03 us (1.193x),
+      pos1100 dyn0 94.20->77.91 us (1.209x), pos1100 dyn1 76.68->75.62 us (1.014x)
+HASH_OUT_EQUAL true in all eight.
+```
+Since ~40 of 48 layer visits are local, this is ~16% on prompt attention for local layers
+(remaining global layers only +1%).
+
+Engine gates on `f30c321` (`METAL-perf2-engine-promptattn-nodist-gate`):
+- `TRACE_IDENTICAL=0` (decode trace, chunk1 `attention_all` unchanged)
+- `LONG_STATE_IDENTICAL=0` for 1208-token chunked prompt state (242 MB; includes ring wrap and
+  positions >1024)
+- decode 128 IDs match (`IDS_MATCH=0`); 8-token decode after 1208-token prompt identical
+  (`LONG_DECODE_IDS_IDENTICAL=0`, exercises local `attention_all` with `first > 0` and global
+  `dyn=1` at pos>1024).
+
+Also tested and rejected:
+- `attn_res`/`attn_res_norm` warp-`simd_shuffle` source broadcast (instead of shared `rS/eS`):
+  hash-equal but res2 0.914-0.980x, norm 0.943-0.958x (`METAL-perf2-attnres-shuf-kernel`);
+  kept laneuv.
+- `attention_all` local/global hoist + dropped local distance guard: hash-equal isolated
+  1.019-1.037x pos57, 1.069-1.086x pos153, 1.078-1.087x pos512, long state + long decode IDs
+  identical, but engine A/B on 128 tokens was neutral (3 ABBA passes: BASE avg 65.8 vs NEW 65.7
+  tok/s; profile attention_all 1.057 vs 1.084 ms noisy) — not adopted; kept `attention_all`
+  unchanged.

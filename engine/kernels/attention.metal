@@ -85,9 +85,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
-            float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
-            uint dist = a.pos - j;
-            if (dist < 1024) s += bias[head * 1024 + dist];
+            float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
             row += 8;

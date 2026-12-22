@@ -1,0 +1,7 @@
+probe=METAL-perf2-attnres-shuf-kernel run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn14 && timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_res_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_attn14.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/shuf.metallib
+wall_s=0.292
+pre_load=3.34 pre_gpu=0 post_load=3.15 post_gpu=0 max_other_cpu=115.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=260137340 after=260137380
+leases=gpu

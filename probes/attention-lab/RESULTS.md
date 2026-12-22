@@ -156,3 +156,64 @@ bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-laneA --repeat 1 
 ```
 (Other lanes analogous: `lane_b.metal`/`bench_b*.swift`, `lane_c.metal`/`bench_c.swift`,
 `first_call.swift` with the built `ix.metallib` and model path.)
+
+## Lane B2 — complete plain-exp one-pass matrix-unit attention kernel [M]
+
+Kernel `b2.metal` (`attention_b2`, Q=8 queries/SIMD group, C=8 key chains, 256 threads/group):
+- `simdgroup_float8x8` queries preloaded directly into matrix registers (from Morton layout, no
+  query shared-memory staging); fp32 Q x BF16 K transposed `simdgroup_bfloat8x8` load; fp32 P x
+  BF16 V `simdgroup_bfloat8x8` load; `simdgroup_float8x8` accumulators.
+- Exact per-query window mask for every matrix element, including partly filled first and last
+  8-key blocks; query padding rows masked for one-token/short grids.
+- Bias by distance `bias[token][head][pos-j]` (global layers add bias only when `dist < 1024`).
+- **No max pass**: one pass with plain `exp(score)`, `z = sum exp(score)`, output
+  `(acc/z) * sigmoid(log(z)-sink) * sigmoid(gate)` followed by bf16 rounding.
+- Chains tied to absolute 8-key block index mod 8; deterministic ascending-chain reduction
+  through 4 KB shared memory (two barriers per chain, no atomics).
+- Query block mapping: flattened `(token, head-in-kv)` query ids per KV head in blocks of 8;
+  grid `8 * ceil(3*tokens/8)` groups x 256 threads. Supports 256-token chunks and 1 token
+  (24 queries) with the same kernel and same order.
+
+Inputs: **real q/K/V** captured from the model trace `vectors/t1_trace.npz` (`00.q`, `00.k`,
+`00.v`; 26 real tokens tiled across positions and ring rows). Bias/sink/gate are deterministic
+bounded values in the model range (bias within +/-8) since trace does not store them.
+Harness `bench_b2.swift`, data writer `make_real_qkv.py`.
+
+### Output comparison vs `attention_chunk` (local window 1024) [M]
+
+| pos | N=256 max rel | N=256 mean rel | N=256 max abs | N=1 max rel |
+|---:|---:|---:|---:|---:|
+| 0 | 0.0078125 | 3.03e-7 | 0.001953 | 0 |
+| 7 | 0.0077519 | 4.53e-7 | 0.003906 | 0.0040816 |
+| 255 | 0.0074074 | 4.36e-7 | 0.001953 | 0 |
+| 1023 | 0.0077519 | 3.40e-7 | 0.003906 | 0 |
+| 1024 | 0.0077519 | 4.96e-7 | 0.015625 | 0 |
+| 1280 | 0.0075188 | 4.21e-7 | 0.015625 | 0 |
+
+Max relative difference is <=0.0078 (about one bf16 ULP at output magnitude; mean relative
+~4e-7), no non-finite cells. Global window=0 checks at pos255/1280: max rel 0.0074074 / 0.0076336,
+mean rel 4.36e-7 / 3.22e-7. N=1 exact at five of six positions (one 1-ULP diff at pos7).
+
+### Paired time (ABBA, both orders, 4 rounds) [M]
+
+- N=256, pos1280, window1024: baseline `attention_chunk_compact` **1568.66 / 1568.44 us** vs
+  `attention_b2` **381.03 / 379.41 us** = **4.12x / 4.13x faster** (two clean runs).
+- N=1, pos1280, window1024 (24 queries): baseline `attention_chunk` **52.10 us** vs
+  `attention_b2` **35.83 us** = **1.45x faster** (both runs identical). One-token path is below
+  the 2x stop bar because only 8 groups are active and matrix rows are padded from 3 to 8
+  queries; the chunk path clears the pre-written >=2x stop test at 4.1x. The same order is used
+  on both paths.
+- Task stop test: if best complete kernel under 2x -> stop; chunk path is 4.1x, so it continues
+  as a lead; one-token speedup is reported separately at 1.45x.
+
+Evidence clean runs: `METAL-attnlab-b2-check` (debug first pass) and `METAL-attnlab-b2-full`
+(two runs, all positions + paired times). Reproduce:
+```
+python3.12 probes/attention-lab/make_real_qkv.py /tmp/real_qkv.bin <path>/vectors/t1_trace.npz
+xcrun metal -O2 -fno-fast-math -Wno-unused-variable -I engine/kernels -c probes/attention-lab/b2.metal -o /tmp/b2.air
+xcrun metallib /tmp/b2.air -o /tmp/b2.metallib
+xcrun metal -O2 -fno-fast-math -Wno-unused-variable -I engine/kernels -c engine/kernels/attention.metal -o /tmp/base.air
+xcrun metallib /tmp/base.air -o /tmp/base.metallib
+taskpolicy -b nice -n 19 swiftc -O -target arm64-apple-macos26.0 -framework Metal -framework Foundation probes/attention-lab/bench_b2.swift -o /tmp/bench_b2
+bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-b2-full --repeat 2 --lease gpu -- /tmp/bench_b2 /tmp/b2.metallib /tmp/base.metallib /tmp/real_qkv.bin
+```

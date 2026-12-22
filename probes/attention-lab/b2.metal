@@ -99,30 +99,35 @@ kernel void attention_b2(device const float4 *q [[buffer(0)]],
     float z = zown;
     z += simd_shuffle_xor(z, 1);
     z += simd_shuffle_xor(z, 8);
-    threadgroup float sacc[8 * 128];
-    threadgroup float sz[8];
+    // 3-level tree join of the 8 chains: distances 4, 2, 1 (6 barriers instead of 14).
+    threadgroup float sacc[4 * 1024];
+    threadgroup float sz[4 * 8];
     uint rep = ((mrow & 3) << 1) | ((mrow & 4) ? 16 : 0);
-    for (uint c = 1; c < C; c++) {
-        if (sg == c) {
+    #pragma clang loop unroll(full)
+    for (uint round = 0; round < 3; round++) {
+        uint dist = 4u >> round;
+        if (sg >= dist && sg < 2 * dist) {
+            uint slot = sg - dist;
             #pragma clang loop unroll(full)
             for (uint ct = 0; ct < 16; ct++) {
                 thread float2 &e = mine(acc[ct]);
-                uint base = mrow * 128 + ct * 8;
+                uint base = slot * 1024 + mrow * 128 + ct * 8;
                 sacc[base + col0] = e.x;
                 sacc[base + col1] = e.y;
             }
-            if (lane == rep) sz[mrow] = z;
+            if (lane == rep) sz[slot * 8 + mrow] = z;
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (sg == 0) {
+        if (sg < dist) {
+            uint slot = sg;
             #pragma clang loop unroll(full)
             for (uint ct = 0; ct < 16; ct++) {
                 thread float2 &e = mine(acc[ct]);
-                uint base = mrow * 128 + ct * 8;
+                uint base = slot * 1024 + mrow * 128 + ct * 8;
                 e.x += sacc[base + col0];
                 e.y += sacc[base + col1];
             }
-            z += sz[mrow];
+            z += sz[slot * 8 + mrow];
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }

@@ -217,3 +217,30 @@ xcrun metallib /tmp/base.air -o /tmp/base.metallib
 taskpolicy -b nice -n 19 swiftc -O -target arm64-apple-macos26.0 -framework Metal -framework Foundation probes/attention-lab/bench_b2.swift -o /tmp/bench_b2
 bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-b2-full --repeat 2 --lease gpu -- /tmp/bench_b2 /tmp/b2.metallib /tmp/base.metallib /tmp/real_qkv.bin
 ```
+
+## Lane B3 — tree join, N=1 byte check, engine copy, loss, one-token fused path [M]
+
+- Tree join: 7 serial chain joins (14 barriers) replaced by 3-level tree (distances 4,2,1; 6 barriers),
+  shared `sacc[4*1024]`. Chunk 1569.94 -> 371.63 us = 4.225x; N=1 1.461x; output vs reference
+  max_rel still <=0.0078. **Bug/fix note**: an intermediate uncommitted edit had `sacc[4*128]`
+  (512 floats) while indexing up to 4095; this caused the NaN in the first
+  `METAL-attnlab-b3-loss` run (first bad hidden cell token=32, dim=0; tokens32-63 all NaN).
+  Rebuilds: buggy tree hidden64 73,728 bad cells; serial @5f7e531 hidden64 0 bad; fixed tree
+  0 bad. Root cause was the undersized threadgroup array, not q/K/V/scores; join z/acc corrupted.
+- Step 1 byte compare: N=1 vs N=256 every token 0 differing cells local pos 0,7,255,1023,1024,
+  1280,1270 (ring wrap) and global pos 0,7,255,1023,1024,1280,1270 (`METAL-attnlab-b3-n1` and
+  `METAL-attnlab-b3-tree`).
+- Engine copy (`probes/attention-lab/b3-engine`, local only): B2 on both prompt and one-token
+  paths, fallback past 32,768 positions. 1600-token loss (`METAL-attnlab-b3-loss2`, tree fixed):
+  engine loss 1.6721 vs ref 1.6754, difference -0.0033 +- 0.0059, mean KL 0.02049 vs old
+  0.01933 and reorder control 0.0192 (paired delta +0.00116 +- 0.00074).
+- `attention_b2_one` (8 groups x 256 threads; first 128 run kv_store formulas/order, other 128
+  query formulas/order for 3 heads; phase2 B2 core reading q/bias from threadgroup memory):
+  byte-identical to split chunk path: `TRACE_IDENTICAL=0`, `STATE_IDENTICAL=0` on short.ids;
+  bias dump cmp 0 (`METAL-attnlab-b3-onecheck4`, `METAL-attnlab-b3-dumpbias`).
+- Performance blocker: `attention_b2_one` 48x35.1 us = 1.685 ms vs `attention_all` 48x16.6 us
+  = 0.795 ms (0.47x); CLI writing old 69.0/68.9 tok/s (14.47/14.50 ms) vs new 65.3/65.5 tok/s
+  (15.31/15.24 ms) both orders (`METAL-attnlab-b3-onecli`). Per ix-lean rule (must beat
+  attention_all and use same order both paths), B2 cannot go in; reported negative.
+- Prompt 1208 timing attempts were noisy under concurrent system load (old 2.50-5.68 s);
+  not used as evidence.

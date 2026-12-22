@@ -216,3 +216,10 @@ Rejected hash-out equal ring-wrap branch split in prompt `attention` and `attent
 loops (split at RING wrap into two loops): prompt mixed/neutral (`METAL-perf2-attn-wrapsplit`,
 `METAL-perf2-attn-pw-repeat`: 0.985-1.040x, mostly ~1.00x), decode mixed/neutral with one noisy
 0.449x long sample; kept original single loops.
+
+## 9455f5a micro: attention_all score-loop-only unroll8 rejected [M]
+
+Raised only the phase-2 score loops of `attention_all` to `unroll_count(8)` while keeping V
+loops at 4: hash-out equal but neutral/mixed across 3 runs — pos57 1.006-1.027x, pos256
+0.997-1.004x, pos512 1.001-1.004x, pos1200 local 0.963-1.008x, pos1200 global 0.996-1.000x
+(`METAL-perf2-attn-score-u8`); kept score loops at 4.

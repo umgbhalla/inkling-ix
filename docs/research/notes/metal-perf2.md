@@ -223,3 +223,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-ATTN-NORM-CACHE.md` §10: attn_res/attn_res_norm explicit scalar x0..x4 registers
   instead of dynamic x[5] -> hash-equal isolated 1.16-1.28x res2, 1.21-1.24x res3, 1.16-1.19x
   norm; engine attn_res .582->.498ms, norm .480->.429ms; gates pass.
+- `ENGINE-MICRO-REJECTS.md`: attention_all score-loop-only unroll8 neutral/mixed
+  (0.963-1.027x); kept 4.

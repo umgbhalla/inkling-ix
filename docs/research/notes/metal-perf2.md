@@ -129,3 +129,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   throttling still NEW faster in 5/6 pairs (+3.5% avg). Targets 40 tok/s long-context decode.
 - Long-window attention_all rebased onto `498ee5a` (thin expert merge): trace/IDs/1208-token
   state/long decode IDs identical, check.py 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-NORM-CACHE.md` sec 6: rms_norm caches weights wv[9] (isolated 1.39-1.71x,
+  profile 0.306->0.182ms, -40%); attn_res_norm caches weights + unrolls 24-part sum (isolated
+  norm 1.12-1.39x, profile 0.519->0.427ms, -18%); controller_up vector ushort4/float4 loads
+  (isolated 1.02-1.07x). Trace/128 IDs/loss identical; profile 67.5 tok/s/14.74ms, stages
+  15.605ms. Rejected query kernel unroll/explicit variants (mixed 0.94-1.06x).
+- Stream weight-cache/controller commit rebased onto `0e9ba72`: trace/IDs/check/loss identical;
+  clean paired run BASE 67.0 tok/s/14.93ms vs NEW 68.1 tok/s/14.66ms (-0.27ms).

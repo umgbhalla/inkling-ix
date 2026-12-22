@@ -129,3 +129,44 @@ Rebased onto `origin/main` `f88f664` (merged int/sum-order + chain-live head fix
 - Paired A/B on new gate (`METAL-perf2-engine-newgate-laneuv-ab`, BASE/NEW/NEW/BASE x2):
   pass1 BASE 66.4/66.3, NEW 66.0/66.5 tok/s; pass2 BASE 65.8/65.1, NEW 66.1/66.2
   (overall avg NEW 66.2 vs BASE 65.9, GPU 15.09 vs 15.17 ms; noise/drift present).
+
+## 6. Stream kernel weight caching + controller_up vector loads (c2aa3ec) [M]
+
+- **`rms_norm`**: caches both the 9 inputs `xv[9]` and the 9 f32-widened weights `wv[9]`
+  during the sum pass, so the write pass issues no weight loads. Hash-equal isolated ABBA:
+  1.536x and 1.506x in dedicated runs (`METAL-perf2-rms-wvcache`), 1.393-1.706x in combo
+  runs (`METAL-perf2-stream-combo-kernels`). Engine profile: `rms_norm` 0.306 ms (54x5.7us)
+  -> **0.182 ms (54x3.4us, -40%)**.
+- **`attn_res_norm`**: caches `wv[9]` (widened norm weights) in the `uS` sum pass and uses it
+  in the write pass; also `#pragma clang loop unroll(full)` on the inner 24-part source sum.
+  Hash-equal isolated: 1.388x/1.382x norm in dedicated run (`METAL-perf2-attnres-wvcache`,
+  res2/res3 unchanged 0.987-1.114x), norm-only unroll 1.019/1.068x
+  (`METAL-perf2-attnres-normU24`), combo 1.122-1.136x with res2/res3 ~1.0
+  (`METAL-perf2-stream-combo-kernels`). Engine profile: `attn_res_norm` 0.519 ms (44x11.8us)
+  -> **0.427 ms (44x9.7us, -18%)**.
+- **`controller_up`**: loads `gain`/`forget` as aligned `ushort4` (controller tensors are
+  16-byte aligned in the official checkpoint; verified all gain/forget offsets mod 16 = 0)
+  and `h` as `float4`, keeping per-output addition order i=0..63. Hash-equal isolated:
+  1.051x/1.066x and 1.018-1.038x in combo runs (`METAL-perf2-controller-vec-kernel`).
+  Engine profile controller_up 0.325 -> 0.342 ms is within noise; kept for the consistent
+  isolated win.
+- **Rejected query kernel variants**: unroll-full + tau branch split (`queryU`): 0.935x pos384,
+  0.987x pos900, 1.059x pos1100; explicit scalar r0..r15 (`queryE`): 1.010x, 0.971x, 0.994x
+  (`METAL-perf2-query-variants`, all hash-equal inputs/outputs); not adopted.
+
+Engine gates vs `c2aa3ec` (`METAL-perf2-engine-streamcombo-gate`): full decode trace
+`TRACE_IDENTICAL=0`, 128 IDs `IDS_MATCH=0`, `engine/check.py` final y error 0.7282,
+`engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+Clean profile (`METAL-perf2-engine-streamcombo-profile`): rms_norm 0.182 ms, attn_res_norm
+0.427 ms, attn_res 0.511 ms, pair_norm 0.234 ms, stages 15.605 ms, decode 67.5 tok/s /
+14.74 ms GPU/token. Paired A/B (`METAL-perf2-engine-streamcombo-ab`, BASE/NEW/NEW/BASE x3)
+was noisy/drifting: overall avg NEW 63.63 vs BASE 63.35 tok/s, GPU 15.71 vs 15.78 ms; the
+profile stage reductions (-0.216 ms on rms+attn_res_norm) and hash-equal isolated ABBA are
+the primary evidence.
+
+## 7. Rebase onto `0e9ba72` (parallel dense chains) [M]
+Rebased cleanly; verified against baseline `0e9ba72` (`METAL-perf2-engine-newgate4-streamcombo`):
+`TRACE_IDENTICAL=0`, `IDS_MATCH=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
+1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+In the same clean run: BASE 67.0 tok/s / 14.93 ms GPU vs NEW **68.1 tok/s / 14.66 ms**
+(-0.27 ms, +1.1 tok/s).

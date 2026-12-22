@@ -1,0 +1,4 @@
+TRACE_IDENTICAL=0
+prompt 26 tokens in 0.28 s | decode 127 tokens: 67.0 tok/s, 14.94 ms wall, 14.93 ms GPU per token
+prompt 26 tokens in 0.29 s | decode 127 tokens: 68.1 tok/s, 14.68 ms wall, 14.66 ms GPU per token
+IDS_MATCH=0

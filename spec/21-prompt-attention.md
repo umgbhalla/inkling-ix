@@ -42,17 +42,16 @@ Lean does not see the Metal code. That link is the [checker](../checker/README.m
 
 **Our first guess was that the kernel waits for reads,** because the same window is read 256 times. Step A was built to test it, and it was slower:
 
-| Full window, first order of runs [M, ix-astra] | Time against today |
-|---|---:|
-| Local, 2 tokens share a read | +35.5% |
-| Local, 4 tokens share a read | +144.7% |
-| Global, 2 tokens share a read | +25.7% |
+| Position 1,280, 16 pairs, both orders [M, ix-astra] | Local | Global |
+|---|---:|---:|
+| 2 tokens share a read | +31.6% | +23.2% |
+| 4 tokens share a read | +144.7% | +145.6% |
 
-All output bytes matched. The guess has no support now. It is not fully ruled out: the new kernel also holds more values per thread, unrolls less and computes the ring row with a remainder.
+Slower at positions 0, 768 and 1,024 too. All output bytes matched.
+
+Then [narrow.metal](../probes/attention-share/narrow.metal): the same instructions, but only 16 KB of keys per head. It took 1,599 us against 1,571 us, +1.7% over 20 pairs [M, ix-astra]. **So reads from far caches do not explain the time of a local visit.** Reads from the nearest memory, barriers and instruction rate are not separated yet.
 
 **Second guess [E]:** the time goes into instructions around the arithmetic. One step has 321 million query and key pairs. At 91 ms that is roughly 70 SIMD instructions per pair, if the GPU issues 4 per core and cycle. The dot product and the weighted sum need 8. The rest would be the sum across lanes, the exponential, conversions, loads and stores.
-
-[narrow.metal](../probes/attention-share/narrow.metal) separates the two: same instructions, but only 16 KB of keys.
 
 ## Two steps
 
@@ -74,7 +73,7 @@ It needs: the proof of the new order, a loss test, new recorded outputs, and a o
 2. A with 4 tokens.
 3. B only if A stays above 50 ms, because B touches the one-token path.
 
-A failed its stop test at 2 and at 4 tokens. Next is `narrow.metal`, then a decision on B.
+A failed its stop test at 2 and at 4 tokens. `narrow.metal` ruled out far reads. Next is one isolated kernel for B, timed before any proof or loss test.
 
 ## What it is worth
 

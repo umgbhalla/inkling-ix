@@ -87,7 +87,7 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 | + certified 5-bit head (ix-metal) | 56.7 |
 | + quantiser (ix-astra) | 61.4-62.4 (runs had CPU noise; ix-astra's clean pair 62.4-62.6) |
 | + expert decode (ix-astra), attention and norms (ix-metal), one sum order (ix-lean) | 66.3-66.5 |
-| + norm weights cached, attention loops unrolled (ix-metal), tensor lookup and bindings (ix-astra) | 68.8-69.1 (two clean runs) |
+| + norm weights cached, attention loops unrolled (ix-metal), tensor lookup and bindings (ix-astra) | 68.2-69.1 (four clean runs; a fifth fell to 40.0 in a clock dip) |
 
 | Reading a 1,208-token prompt | tok/s |
 |---|---|

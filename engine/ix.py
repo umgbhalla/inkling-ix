@@ -2,7 +2,7 @@
 
 usage: ix.py [--build DIR] MODEL_DIR "prompt" [COUNT]                       Base: continues the text
        ix.py --chat [--effort 0.9] [--build DIR] MODEL_DIR "question" [COUNT]   Instruct: thinks, then answers
-       ix.py --chat [--effort 0.9] [--room 16384] [--build DIR] MODEL_DIR        Instruct: a conversation
+       ix.py --chat [--effort 0.9] [--room 16384] [--most 2048] [--build DIR] MODEL_DIR   Instruct: a conversation
 
 --build is the folder with ix and its tables. Default: engine/build, with --chat engine/build-instruct.
 Set IX_DRAFTER=DFLASH2.safetensors to turn on the neural drafter.
@@ -35,6 +35,7 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 p.add_argument("--chat", action="store_true")
 p.add_argument("--effort", type=effort, default="0.9", help="how much Instruct thinks: 0 to 0.99, or none, minimal, low, medium, high, xhigh, max")
 p.add_argument("--room", type=int, default=16384, help="most tokens in one conversation")
+p.add_argument("--most", type=int, default=2048, help="most tokens in one answer of a conversation")
 p.add_argument("--build", type=pathlib.Path)
 p.add_argument("model", type=pathlib.Path)
 p.add_argument("prompt", nargs="?", help="with --chat and no question: a conversation")
@@ -49,7 +50,7 @@ build = a.build or pathlib.Path(__file__).parent / ("build-instruct" if a.chat e
 weights = a.model / "model-00001-of-00001.safetensors"
 if a.prompt is None:
     try:
-        talk([build / "ix", "chat", weights, a.room, STOP], None, encode, tok.decode, a.effort, a.count or 2048)
+        talk(build / "ix", weights, a.room, encode, tok.decode, a.effort, a.most)
     except KeyboardInterrupt:
         raise SystemExit(130)
     raise SystemExit

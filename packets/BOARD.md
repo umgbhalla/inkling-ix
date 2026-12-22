@@ -84,4 +84,4 @@
 | E-DENSE | T-MODEL | built | - | ix-astra |
 | E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |
 | E-RES-GRID | T-MODEL | ready | E-LONG-GRID | - |
-| P-AIR-GRID | T-HW | ready | P-CHUNK-COMPACT | - |
+| P-AIR-GRID | T-HW | built | P-CHUNK-COMPACT | ix-astra |

@@ -4,6 +4,9 @@
 
 This is a proposal for the team. Challenge it on trochia. Labels: [M] measured, [S] source, [E] estimated or computed.
 
+**Order, set by the user:** first get everything out of the **original weights**, with kernels that know this model's own formats (NVFP4, MXFP8, BF16) and its structure (loops, 128 experts, shared inputs).
+Guessing, extra units and any cut-down weights come after that.
+
 ## Rules that never bend
 
 1. **Same maths.** A change keeps the bits, or it brings a Lean proof and a loss test that shows no measurable loss.
@@ -56,6 +59,15 @@ M4 Max, 40 GPU cores. All of these run the Instruct model, we run Base. The netw
 
 - **Writing: they read fewer bytes.** A mixed 4 and 8 bit file like oQ4e needs about 3.7 GB per token, ours 4.9 [E]. If the 85 tok/s file is alike, both engines use 60 to 66% of what memory allows [E].
 - **Prompts: we are slower, and bytes do not excuse it.** Even the near-full-precision fork is twice as fast. They read up to 2,048 tokens per step, we read 256, and they add in half precision or in any order. We keep one fixed order.
+- **The one to beat uses the official weights on our chip:** [tomascupr](https://github.com/tomascupr/inkling-mini-mac-longctx), M4 Max 64 GB, reads a 4k prompt at 1,040 tok/s [S]. Without guesses it writes at 60, we write at 69. It repeats MLX's order of additions, not the order of its one-token steps.
+
+  | Time per token and layer visit | Theirs, 2,048-token steps [E] | Ours, 256-token steps [E] |
+  |---|---:|---:|
+  | Experts | 11.5 µs | 26.9 µs, about 18.6 with split chains |
+  | Attention projections | 4.3 µs | 5.9 µs |
+
+  Their expert product runs at about 10.5 TFLOPS [S]. So the experts are most of our gap.
+- With the NPU beside the GPU, a [4-bit build](https://x.com/ssandeshwar/status/2126675667303747614) went from 1,250 to 1,690 to 1,870 tok/s on 4k to 16k prompts [S]. The NPU does not give our bits today, so this waits.
 - 1,071 tok/s is about 9.4 TFLOPS of matrix work [E]. So this GPU can do at least that on this model.
 
 ## The ladder

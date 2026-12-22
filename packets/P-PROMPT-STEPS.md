@@ -2,8 +2,8 @@
 id:         P-PROMPT-STEPS
 track:      T-HW
 module:     probes/chunk-mm/steps.swift
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Extend paired checks to long verification and prompt chunks with separate CPU encoding time
 ladder:     L4 [S] measured. Preserve all state comparisons.

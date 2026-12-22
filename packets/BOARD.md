@@ -58,4 +58,4 @@
 | E-STEP-BIND | T-MODEL | built | - | ix-astra |
 | E-WEIGHT-KEYS | T-MODEL | built | - | ix-astra |
 | E-FULL-STEP | T-MODEL | built | - | ix-astra |
-| P-PROMPT-STEPS | T-HW | ready | - | - |
+| P-PROMPT-STEPS | T-HW | claimed | - | ix-astra |

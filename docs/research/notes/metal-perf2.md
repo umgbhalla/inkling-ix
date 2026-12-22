@@ -227,3 +227,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   (0.963-1.027x); kept 4.
 - `ENGINE-ATTN-NORM-CACHE.md` §11: attn_res/norm explicit scalar softmax e0..e4 registers in
   tid0 -> hash-equal isolated ~1.02-1.03x res2/norm, res3 mixed 0.965-1.192x; gates pass.
+- `ENGINE-MICRO-REJECTS.md`: 9d2976b fresh reprofile 68.5 tok/s/14.53ms (long 2.44s
+  attention_all 3.662ms), gates pass; rejected conv_chunk explicit past scalars (neutral);
+  added conv_ab.swift harness.

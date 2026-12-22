@@ -57,3 +57,4 @@
 | E-STEP-GRID | T-MODEL | built | - | ix-astra |
 | E-STEP-BIND | T-MODEL | built | - | ix-astra |
 | E-WEIGHT-KEYS | T-MODEL | built | - | ix-astra |
+| E-FULL-STEP | T-MODEL | built | - | ix-astra |

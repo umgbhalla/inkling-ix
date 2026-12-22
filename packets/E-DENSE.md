@@ -40,11 +40,11 @@ The matrix widths in this revision are 2,304 and 4,608 [S].
 
 | Variant | Tokens/s [M] | Wall ms per token [M] |
 |---|---:|---:|
-| Current paired raw | 64.2 | 15.57 |
-| Explicit inner tiles of 12 [S] | 64.1 | 15.60 |
-| Narrower row offsets and a SIMD barrier | 64.5 | 15.50 |
-| Fixed column counts with unroll factor 6 [S] | 64.6 | 15.49 |
-| Same fixed counts in the reverse sweep | 64.2 | 15.57 |
+| Current paired raw | 64.2 [M] | 15.57 [M] |
+| Explicit inner tiles of 12 [S] | 64.1 [M] | 15.60 [M] |
+| Narrower row offsets and a SIMD barrier | 64.5 [M] | 15.50 [M] |
+| Fixed column counts with unroll factor 6 [S] | 64.6 [M] | 15.49 [M] |
+| Same fixed counts in the reverse sweep | 64.2 [M] | 15.57 [M] |
 
 In a separate clean controller replay over 12 [M] positions, expanding
 the group from 32 to 64 [S] lanes raised median time in the down

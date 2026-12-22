@@ -31,6 +31,7 @@ UNSET = []              # reads of unset memory in this run. What is computed fr
 def mk(*key):
     if UNSET and key[0] != "unset":
         for a in key:
+            if type(a) is tuple and a: a = a[0]          # one bit of a term: (term, k)
             if type(a) is Term and a.key[0] == "unset": return a
     if key[0] in SWAP and key[1].n > key[2].n: key = (key[0], key[2], key[1]) + key[3:]
     t = TERMS.get(key)

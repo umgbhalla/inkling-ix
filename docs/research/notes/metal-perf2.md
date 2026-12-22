@@ -198,3 +198,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   neutral, score u8/V u4 slower).
 - `ENGINE-MICRO-REJECTS.md`: 2e6398c reprofile 68.7 tok/s/14.50ms; rejected controller
   unroll6 (0.944x) and unroll12 (mixed 1.004-1.047x); kept u8.
+- `ENGINE-MICRO-REJECTS.md`: 724d62b reprofile 68.5 tok/s/14.56ms; rejected attention_all
+  rel 16-term inner-loop partial unroll u8 (0.82-0.88x) and u4 (0.64-0.88x); kept full.

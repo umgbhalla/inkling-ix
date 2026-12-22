@@ -1,5 +1,6 @@
 // ix: run Inkling-2-Mini-Base on token ids.
 //   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
+//   ix together MODEL LIST COUNT         greedy continuation of several texts at once; LIST names their ids files
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
 //   ix state MODEL IDS_FILE OUT          caches and last hidden state after the prompt; must not depend on IX_CHUNK
 //   ix hidden MODEL IDS_FILE OUT         [tokens, 2304] f32: last hidden state of every token, read in chunks (loss_long.py)
@@ -16,16 +17,29 @@ func fail(_ message: String, status: Int32 = 2) -> Never {
 }
 
 let args = CommandLine.arguments
-let usage = "usage: ix generate|profile|state|hidden|trace|features|draft MODEL IDS_FILE COUNT|OUT"
+let usage = "usage: ix generate|together|profile|state|hidden|trace|features|draft MODEL IDS_FILE COUNT|OUT"
 guard args.count == 5 else { fail(usage) }
 let mode = args[1]
 let count: Int
 switch mode {
 case "state", "hidden", "trace", "features", "draft": count = 0
-case "generate", "profile":
+case "generate", "together", "profile":
     guard let n = Int(args[4]), n > 0 else { fail("COUNT must be a positive integer") }
     count = n
 default: fail(usage)
+}
+
+let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
+
+func finish(_ cb: MTLCommandBuffer) {
+    cb.waitUntilCompleted()
+    if let e = cb.error { fail("GPU error: \(e)", status: 1) }
+}
+
+let contextLimit = 524_288  // Base text_config.model_max_length [S]
+if mode == "together" {
+    together(model: args[2], library: library, list: args[3], count: count)
+    exit(0)
 }
 
 guard let input = try? String(contentsOfFile: args[3], encoding: .utf8) else {
@@ -38,10 +52,8 @@ let prompt = input.split(whereSeparator: \.isWhitespace).map { word -> Int in
 guard !prompt.isEmpty else { fail("no token ids in \(args[3])") }
 
 // The prompt produces the first token. Profile runs one additional step.
-let contextLimit = 524_288  // Base text_config.model_max_length [S]
 let extra = max(0, count - 1) + (mode == "profile" ? 1 : 0)
 guard extra <= contextLimit - prompt.count else { fail("sequence exceeds \(contextLimit) positions") }
-let library = URL(fileURLWithPath: args[0]).deletingLastPathComponent().appendingPathComponent("ix.metallib").path
 // Prompt tokens per GPU step. Any size gives the same bits; IX_CHUNK exists to check that.
 let limit = Int(ProcessInfo.processInfo.environment["IX_CHUNK"] ?? "") ?? KVLayout.chunk
 let wanted = ["trace", "features", "draft"].contains(mode) ? 1 : min(max(limit, 1), KVLayout.chunk, prompt.count)
@@ -54,11 +66,6 @@ let chunk = min(wanted, engine.chunk)
 if let path = ProcessInfo.processInfo.environment["IX_DRAFTER"], engine.headAvailable, drafting || mode == "draft" {
     let table = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("draft_head.bin").path
     engine.drafter = Drafter(path: path, rough: table, engine: engine)
-}
-
-func finish(_ cb: MTLCommandBuffer) {
-    cb.waitUntilCompleted()
-    if let e = cb.error { fail("GPU error: \(e)", status: 1) }
 }
 
 if mode == "trace" {

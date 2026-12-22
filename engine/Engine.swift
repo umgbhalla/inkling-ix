@@ -58,13 +58,18 @@ struct Arena {
 
 final class Engine {
     typealias Ref = (MTLBuffer, Int)
+    private static let historyBytes = 48 * 4 * KVLayout.past * H * 4
     private static let tileSpan = 128, tileWords = 18  // SPAN and Tile in kernels/moe.metal
     let device = MTLCreateSystemDefaultDevice()!
     let queue: MTLCommandQueue
     let w: Weights
+    private let pairGrid: MTLBuffer
+    private let pairedRowsAvailable: Bool
+    private var usePairedRows: Bool { pairedRowsAvailable && active.count >= 32 }
     let cap: Int  // longest sequence
     let kv: KVLayout
     private(set) var pipes: [String: MTLComputePipelineState] = [:]
+    private let layout: DenseTable?
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -84,14 +89,38 @@ final class Engine {
     /// Called after each visit in trace mode, once the GPU is done: visit, slot of the residual stream.
     var onVisit: ((Int, Int) -> Void)?
 
-    init(model: String, library: String, cap: Int, chunk: Int = 1) {
+    /// Texts held at once. Each lane owns its caches, conv inputs, current token and output log.
+    let lanes: Int
+    /// The lane of steps that work on one text.
+    var lane = 0
+    /// Set while a step serves several texts: token t of the step belongs to owners[t].
+    typealias Owner = (lane: Int, pos: Int)
+    private var owners: [Owner]?
+
+    init(model: String, library: String, cap: Int, chunk: Int = 1, lanes: Int = 1) {
+        self.lanes = lanes
         precondition((1...KVLayout.chunk).contains(chunk))
         self.cap = cap
         queue = device.makeCommandQueue()!
         let weights = Weights(model, device)
         w = weights
         let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: library))
+        // Keep the old planner and consumers together if any optional pipeline is absent.
+        let pairedKernels: Set<String> = [
+            "plan_rowpair",
+            "rowpair_nvfp4_8", "rowpair_nvfp4_16",
+            "rowpair_mxfp8_8", "rowpair_mxfp8_16",
+        ]
         for name in lib.functionNames {
+            if name.hasPrefix("rowpair_") || name == "plan_rowpair" {
+                if pairedKernels.contains(name), let fn = lib.makeFunction(name: name),
+                   let p = try? device.makeComputePipelineState(function: fn),
+                   p.threadExecutionWidth == 32,
+                   p.maxTotalThreadsPerThreadgroup >= (name == "plan_rowpair" ? 128 : 256) {
+                    pipes[name] = p
+                }
+                continue
+            }
             pipes[name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!)
         }
         let regions: [(String, Int)] = [
@@ -114,11 +143,18 @@ final class Engine {
         }
         scratch = make(arena.size * (chunk == 1 ? 1 : (chunk + 15) / 16 * 16))  // gemm works on 16 tokens at a time
         kv = KVLayout(cap: cap)
-        keys = make(kv.bytes)
-        values = make(kv.bytes)
-        history = make(48 * 4 * KVLayout.past * H * 4)
-        token = make(16)
-        generated = make(cap * 4)
+        keys = make(kv.bytes * lanes)
+        values = make(kv.bytes * lanes)
+        history = make(Self.historyBytes * lanes)
+        token = make(max(16, lanes * 4))
+        generated = make(cap * 4 * lanes)
+        pairedRowsAvailable = pairedKernels.isSubset(of: pipes.keys)
+        pairGrid = make(12 * 4)
+        if pipes["windowed"] != nil && pipes["windowed_wo"] != nil {
+            layout = DenseTable(library: library, model: model, original: weights, device: device)
+        } else {
+            layout = nil
+        }
         fp8Table = make(256 * 4)
         let fp8 = fp8Table.contents().bindMemory(to: Float.self, capacity: 256)
         for b in 0..<256 {
@@ -297,6 +333,14 @@ final class Engine {
     private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true) {
         profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
         if active.count == 1 {
+            if let layout, let z = layout.matrices[matrix] {
+                let data = (layout.compact,z.compact)
+                bind("windowed", [data,x,y], (UInt32(cols),UInt32(round ? 1 : 0),UInt32(z.packed)), token: 0)
+                enc.setBuffer(layout.map,offset:z.map,index:4)
+                enc.dispatchThreadgroups(MTLSize(width:rows/2,height:1,depth:1),
+                    threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
+                return
+            }
             return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows / 2, by: 32)
         }
         if active.count <= 8 {
@@ -340,7 +384,7 @@ final class Engine {
     private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
         let p = UInt32(pos), A = 7
-        func hist(_ stream: Int) -> Ref { (history, (v * 4 + stream) * KVLayout.past * H * 4) }
+        func hist(_ stream: Int) -> Ref { history(v, stream, lane) }
 
         // attention inputs (L1-L5)
         var xi = [at("xi"), at("xi"), at("xi")]
@@ -384,8 +428,10 @@ final class Engine {
         then()
 
         // attention (L7-L19)
-        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v]
-        if active.count > 1 {
+        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v] + lane * kv.bytes
+        if let owners {
+            attentionTogether(l, v, owners)
+        } else if active.count > 1 {
             attentionChunk(l, v, pos: pos, hist: hist)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
             let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + 1) / 8192, 1)) : 0
@@ -397,8 +443,17 @@ final class Engine {
                                      at("sink"), at("gate"), at("attn"), at("q"), at("score")],
                    (p, UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256)
             then()
-            groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),
-                               slot(A)], SIMD2<UInt32>(3072, p), H / 2, by: 32)
+            if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
+                let data = (layout.compact,z.compact)
+                bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
+                     (UInt32(z.cols),p,UInt32(z.packed)), token:0)
+                enc.setBuffer(layout.map,offset:z.map,index:6)
+                enc.dispatchThreadgroups(MTLSize(width:H/2,height:1,depth:1),
+                    threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
+            } else {
+                groups("wo_conv", [weight(a + "wo_ud.weight"), at("attn"), hist(2), weight(L + "attn_sconv.weight"),
+                                   slot(A)], SIMD2<UInt32>(3072, p), H / 2, by: 32)
+            }
             then()
         }
 
@@ -426,7 +481,10 @@ final class Engine {
         acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)
         then()
         if active.count > 1 {
-            group("plan_experts", [at("ids"), at("tiles"), at("grid")],
+            let pair = usePairedRows
+            var refs = [at("ids"), at("tiles"), at("grid")]
+            if pair { refs.append((pairGrid, 0)) }
+            group(pair ? "plan_rowpair" : "plan_experts", refs,
                   SIMD2<UInt32>(UInt32(active.count), UInt32(arena.size / 4)), 1, by: 128, token: 0)
             then()
         }
@@ -438,6 +496,13 @@ final class Engine {
         then()
         expert(nv, e + "w2_weight", at("actq"), at("rows"), cols: 1152, perSlot: true)
         then()
+        if let owners {
+            for (t, o) in owners.enumerated() {
+                threads("epilogue", [at("rows"), history(v, 3, o.lane), weight(L + "mlp_sconv.weight"), slot(partial), slot(A),
+                                     slot(next), at("moe_out"), at("F")], SIMD2<UInt32>(UInt32(o.pos), boundary ? 1 : 0), H, token: t)
+            }
+            return then()
+        }
         if active.count > 1 {
             acrossTokens("sum_experts", [at("rows"), at("moe_out")], H)
             then()
@@ -449,6 +514,39 @@ final class Engine {
         each("epilogue", [at("rows"), hist(3), weight(L + "mlp_sconv.weight"), slot(partial), slot(A), slot(next),
                           at("moe_out"), at("F")], SIMD2<UInt32>(p, boundary ? 1 : 0), H)
         then()
+    }
+
+    private func history(_ v: Int, _ stream: Int, _ lane: Int) -> Ref {
+        (history, lane * Self.historyBytes + (v * 4 + stream) * KVLayout.past * H * 4)
+    }
+
+    /// (L7-L19) for one token each of several texts. Every text attends to its own caches at its own position;
+    /// the output projection is shared.
+    private func attentionTogether(_ l: Int, _ v: Int, _ owners: [Owner]) {
+        let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
+        let span = UInt32(arena.size / 4)
+        for (t, o) in owners.enumerated() {
+            let row = kv.starts[v] + o.lane * kv.bytes
+            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(o.pos + 1) / 8192, 1)) : 0
+            let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
+            group("attention_all", [at("kraw"), at("vraw"), history(v, 0, o.lane), history(v, 1, o.lane), weight(a + "k_sconv." + tap),
+                                    weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
+                                    at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
+                                    weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
+                                    at("sink"), at("gate"), at("attn"), at("q"), at("score")],
+                  (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau), 24, by: 256, token: t)
+        }
+        then()
+        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
+        then()
+        for (t, o) in owners.enumerated() {
+            threads("conv_static", [at("wo"), history(v, 2, o.lane), weight(L + "attn_sconv.weight"), slot(7)],
+                    (UInt32(o.pos), span, UInt32(1)), H, token: t)
+        }
+        then()
+        for (t, o) in owners.enumerated() {
+            threads("save_history", [at("wo"), history(v, 2, o.lane)], SIMD4(UInt32(o.pos), span, 1, UInt32(H)), H, token: t)
+        }
     }
 
     /// The query kernel still has one group per query head. Only the
@@ -463,7 +561,7 @@ final class Engine {
     /// (L7-L19) for a chunk: all keys and values first, then every token attends to the cache.
     private func attentionChunk(_ l: Int, _ v: Int, pos: Int, hist: (Int) -> Ref) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), global = UInt32(isGlobal ? 1 : 0)
-        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v], n = active.count, span = UInt32(arena.size / 4)
+        let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v] + lane * kv.bytes, n = active.count, span = UInt32(arena.size / 4)
         group("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
                            weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row)],
               (UInt32(pos), global, span), 8 * n, by: 128, token: 0)
@@ -536,9 +634,12 @@ final class Engine {
             // Top-k selects each expert at most once per token. The planner
             // uses the narrowest tile that fits, so wider grids are empty.
             for (i, width) in [16, 8, 4, 2].enumerated() where active.count > width / 2 {
-                indirect("expert_\(nv ? "nvfp4" : "mxfp8")_\(width)",
+                let pair = usePairedRows && width >= 8
+                let prefix = pair ? "rowpair_" : "expert_"
+                let grid = pair ? (pairGrid, i * 12) : at("grid", i * 3)
+                indirect(prefix + "\(nv ? "nvfp4" : "mxfp8")_\(width)",
                          [weight(name), weight(name + "_scale")] + extra + [at("tiles", (i + 3) % 4 * Self.tileSpan * Self.tileWords), x, y],
-                         (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid", i * 3), by: 32)
+                         (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), grid, by: pair ? 256 : 32)
             }
             return
         }
@@ -623,12 +724,30 @@ final class Engine {
     }
 
     /// Encode one token at position pos, whose id is in `token`.
-    func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), heads: head ? 1 : 0) }
+    func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, lane * 4), heads: head ? 1 : 0) }
+
+    /// One token for each of several texts, read from and written back to their lanes.
+    func step(together texts: [Owner]) -> MTLCommandBuffer {
+        precondition((1...min(chunk, 8)).contains(texts.count) && Set(texts.map(\.lane)).count == texts.count)
+        precondition(texts.allSatisfy { (0..<lanes).contains($0.lane) && (0..<cap).contains($0.pos) } && drafter == nil)
+        owners = texts
+        active = 0..<texts.count
+        defer { owners = nil; active = 0..<1 }
+        return encode(pos: 0, ids: (token, 0), heads: texts.count)
+    }
+
+    /// Forget the text of a lane. Caches need no clearing: a token never reads a row its own text has not written.
+    func clear(lane: Int) -> MTLCommandBuffer {
+        let cb = queue.makeCommandBuffer()!, blit = cb.makeBlitCommandEncoder()!
+        blit.fill(buffer: history, range: lane * Self.historyBytes..<(lane + 1) * Self.historyBytes, value: 0)
+        blit.endEncoding()
+        return cb
+    }
 
     private func encode(pos: Int, ids: Ref, heads: Int) -> MTLCommandBuffer {
         cb = queue.makeCommandBuffer()!
         open()
-        for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + t * 4), at("u")], none, H, token: t) }
+        for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + (owners?[t].lane ?? t) * 4), at("u")], none, H, token: t) }
         then()
         norm(at("u"), "embed_norm.weight", slot(0))
         then()
@@ -686,7 +805,7 @@ final class Engine {
         let tiled = heads == count && count > 1 && (pipes["gemm_step"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 512
         var batch = 0..<0, screen = headAvailable
         for t in count - heads..<count {
-            let pos = first + t
+            let home = owners?[t].lane ?? lane, log = home * cap + (owners?[t].pos ?? first + t)
             if t > count - heads { then() }
             if !batch.contains(t) {
                 let n = min(8, count - t)
@@ -720,11 +839,11 @@ final class Engine {
                          HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
                 then()
                 groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), ctrl,
-                                     (token, 0), (generated, pos * 4)],
+                                     (token, home * 4), (generated, log * 4)],
                        HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
             } else {
-                each("argmax_final", [at("best"), (token, 0), (generated, 0)],
-                     SIMD2<UInt32>(UInt32(Self.headParts), p32(pos)), 1)
+                each("argmax_final", [at("best"), (token, home * 4), (generated, 0)],
+                     SIMD2<UInt32>(UInt32(Self.headParts), p32(log)), 1)
             }
         }
         enc.endEncoding()
@@ -741,5 +860,5 @@ final class Engine {
         let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
     }
-    func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), as: UInt32.self) }
+    func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
 }

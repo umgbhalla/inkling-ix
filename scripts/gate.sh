@@ -28,6 +28,12 @@ done
 for d in 1 0; do run IX_DRAFT=$d -- "$BUILD/ix" generate "$MODEL" "$DATA/prompt.ids" 300 >"$TMP/draft.$d"; done
 [ -n "$(ids <"$TMP/draft.0")" ] && [ "$(ids <"$TMP/draft.0")" = "$(ids <"$TMP/draft.1")" ]; say $? "300 tokens with and without copy drafting"
 
+# Several texts at once, on two places, so that the third text takes over a used one.
+printf '%s\n' "$DATA/short.ids" "$DATA/wrap.ids" "$DATA/prompt.ids" >"$TMP/list"
+for t in short wrap prompt; do run IX_DRAFT=0 -- "$BUILD/ix" generate "$MODEL" "$DATA/$t.ids" 64 | rg '^\d+( \d+){50}'; done >"$TMP/alone"
+run IX_LANES=2 -- "$BUILD/ix" together "$MODEL" "$TMP/list" 64 | rg '^\d+( \d+){50}' >"$TMP/together"
+[ "$(wc -l <"$TMP/alone")" -eq 3 ] && cmp -s "$TMP/alone" "$TMP/together"; say $? "three texts written together, each as if alone"
+
 (cd probes/chunk-mm && taskpolicy -b nice -n 19 swiftc -O -j 2 verify.swift -o "$TMP/verify" 2>"$TMP/swift.log") || cat "$TMP/swift.log"
 run X=1 -- "$TMP/verify" "$BUILD/ix.metallib" >"$TMP/v"; rg -q '\b0 mismatches' "$TMP/v"; say $? "kernels against scalar sums: $(tail -1 "$TMP/v")"
 exit $bad

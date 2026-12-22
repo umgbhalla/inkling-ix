@@ -53,6 +53,8 @@ def products (s : Step) : Nat := s.tokens * (denseBytes / 2 + 48 * 8 * 7962624)
 /-- Bytes and operations per microsecond. GPU alone reads 510 GB/s, GPU and NPU together 492. Matrix units 15.6 TFLOPS. -/
 def memory : Nat := 510000
 def compute : Nat := 15600000
+/-- The best rate measured so far with our mix of fp32 inputs and BF16 weights. Not a limit, only a more honest target. -/
+def reached : Nat := 10440000
 
 /-- One run of a step: what each unit (GPU, CPU, NPU) read. They share one memory, so the limit holds for their sum. -/
 structure Run where
@@ -83,9 +85,9 @@ end IxSpec.Engine
 open IxSpec IxSpec.Engine in
 def main : IO Unit := do
   let ms (us : Nat) := toString (us / 1000) ++ "." ++ toString (us % 1000 / 100)
-  IO.println "tokens  experts   MB   memory ms   compute ms   tokens/s at most   matrix units busy"
+  IO.println "tokens  experts   MB   memory ms   compute ms   tokens/s at most   at the best measured rate"
   for (n, ctx, e, h) in [(1, 1024, 80, Sizes.roughHead), (8, 1024, 288, Sizes.fullHead), (8, 1024, 516, Sizes.fullHead),
                          (32, 1024, 1118, 0), (128, 1024, 1280, 0), (256, 1024, 1280, 0)] do
     let s : Step := ⟨n, ctx, e, h⟩
-    let m := bytes s / memory; let c := 2 * products s / compute; let t := max m c
-    IO.println s!"{n}\t{e / 10}\t{bytes s / 1000000}\t{ms m}\t{ms c}\t{n * 1000000 / t}\t{100 * c / t} %"
+    let m := bytes s / memory; let c := 2 * products s / compute; let t := max m c; let r := max m (2 * products s / reached)
+    IO.println s!"{n}\t{e / 10}\t{bytes s / 1000000}\t{ms m}\t{ms c}\t{n * 1000000 / t}\t{n * 1000000 / r}"

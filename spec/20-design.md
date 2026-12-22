@@ -68,7 +68,7 @@ From `lean --run IxSpec/Engine.lean`, against what the engine does today:
 |---|---:|---:|---|---|
 | Writing, one token at a time | 69 tok/s | 100 | memory | less waiting between kernels, fewer bytes |
 | Writing, 8 tokens a step, every guess right and free | 195 [E] | 389 | memory | the same, and better guesses |
-| Reading prompts, 256 tokens a step | about 430 | 1,763 | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
+| Reading prompts, 256 tokens a step | about 430 | 1,763 at peak, 1,180 at the best rate we measured with our number formats (10.4 TFLOPS) | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
 
 - One token at a time keeps the matrix units about 5% busy even at the memory limit. No kernel changes that. Only more tokens per byte read does.
 - **The largest gap is prompt reading, about 4 times.** The bound leaves out attention scores, so the true ceiling is lower.

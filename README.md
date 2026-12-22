@@ -102,7 +102,7 @@ This was one text, and the reference has not been compared with another implemen
 bash scripts/gate.sh $MODEL/model-00001-of-00001.safetensors
 ```
 
-Last pass: @@GATE@@
+Last pass: commit `c8bb561`, 11 of 11 checks with Base and 12 of 12 with Instruct and the RedHatAI drafter, 0 mismatches in 105,992 results.
 
 ## What is missing
 

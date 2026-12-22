@@ -87,34 +87,31 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     threadgroup float3 zS;
     if (tid == 0) {
         if (many) {
-            float3 e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].xyz; top = max(top, e[n]); }
-            for (uint n = 0; n < a.nsrc; n++) {
-                float3 p = exp(e[n] - top);
-                z += p;
-                p *= rS[n];
-                pS[n] = float4(p, 0.0f);
-            }
+            float3 e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
+#define LOADE3(N, EN) if ((N) < a.nsrc) { EN = eS[N].xyz; top = max(top, EN); }
+            LOADE3(0, e0) LOADE3(1, e1) LOADE3(2, e2) LOADE3(3, e3) LOADE3(4, e4)
+#undef LOADE3
+#define PROB3(N, EN) if ((N) < a.nsrc) { float3 p = exp(EN - top); z += p; p *= rS[N]; pS[N] = float4(p, 0.0f); }
+            PROB3(0, e0) PROB3(1, e1) PROB3(2, e2) PROB3(3, e3) PROB3(4, e4)
+#undef PROB3
             zS = z;
         } else if (two) {
-            float2 e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].xy; top = max(top, e[n]); }
-            for (uint n = 0; n < a.nsrc; n++) {
-                float2 p = exp(e[n] - top);
-                z += p;
-                p *= rS[n];
-                pS[n] = float4(p.x, p.y, 0.0f, 0.0f);
-            }
+            float2 e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
+#define LOADE2(N, EN) if ((N) < a.nsrc) { EN = eS[N].xy; top = max(top, EN); }
+            LOADE2(0, e0) LOADE2(1, e1) LOADE2(2, e2) LOADE2(3, e3) LOADE2(4, e4)
+#undef LOADE2
+#define PROB2(N, EN) if ((N) < a.nsrc) { float2 p = exp(EN - top); z += p; p *= rS[N]; pS[N] = float4(p.x, p.y, 0.0f, 0.0f); }
+            PROB2(0, e0) PROB2(1, e1) PROB2(2, e2) PROB2(3, e3) PROB2(4, e4)
+#undef PROB2
             zS = float3(z.x, z.y, 1.0f);
         } else {
-            float e[5], top = -INFINITY, z = 0;
-            for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].x; top = max(top, e[n]); }
-            for (uint n = 0; n < a.nsrc; n++) {
-                float p = exp(e[n] - top);
-                z += p;
-                p *= rS[n];
-                pS[n] = float4(p, 0.0f, 0.0f, 0.0f);
-            }
+            float e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
+#define LOADE1(N, EN) if ((N) < a.nsrc) { EN = eS[N].x; top = max(top, EN); }
+            LOADE1(0, e0) LOADE1(1, e1) LOADE1(2, e2) LOADE1(3, e3) LOADE1(4, e4)
+#undef LOADE1
+#define PROB1(N, EN) if ((N) < a.nsrc) { float p = exp(EN - top); z += p; p *= rS[N]; pS[N] = float4(p, 0.0f, 0.0f, 0.0f); }
+            PROB1(0, e0) PROB1(1, e1) PROB1(2, e2) PROB1(3, e3) PROB1(4, e4)
+#undef PROB1
             zS = float3(z, 1.0f, 1.0f);
         }
     }
@@ -321,14 +318,13 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     threadgroup float2 pS[5];
     threadgroup float zS;
     if (tid == 0) {
-        float e[5], top = -INFINITY, z = 0;
-        for (uint n = 0; n < a.nsrc; n++) { e[n] = eS[n].x; top = max(top, e[n]); }
-        for (uint n = 0; n < a.nsrc; n++) {
-            float p = exp(e[n] - top);
-            z += p;
-            p *= rS[n];
-            pS[n] = float2(p, 0.0f);
-        }
+        float e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
+#define LOADEN(N, EN) if ((N) < a.nsrc) { EN = eS[N].x; top = max(top, EN); }
+        LOADEN(0, e0) LOADEN(1, e1) LOADEN(2, e2) LOADEN(3, e3) LOADEN(4, e4)
+#undef LOADEN
+#define PROBN(N, EN) if ((N) < a.nsrc) { float p = exp(EN - top); z += p; p *= rS[N]; pS[N] = float2(p, 0.0f); }
+        PROBN(0, e0) PROBN(1, e1) PROBN(2, e2) PROBN(3, e3) PROBN(4, e4)
+#undef PROBN
         zS = z;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);

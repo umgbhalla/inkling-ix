@@ -218,3 +218,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   attention_all 3.696ms), gates pass.
 - `ENGINE-MICRO-REJECTS.md`: attention_all shared 2048-score buffer tested; ~1% mixed
   (0.991-1.060x) + cap limit; rejected.
+- `ENGINE-MICRO-REJECTS.md`: edba421 reprofile 69.6 tok/s/14.31ms (long 2.66s attention_all
+  3.677ms), gates pass; rejected attention/attention_all ring-wrap loop split (mixed/neutral).

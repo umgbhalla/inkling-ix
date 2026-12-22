@@ -201,3 +201,18 @@ Tested replacing global `scoreOut` local/global score traffic with `threadgroup 
 hash-equal). Timing gain tiny and inconsistent: pos57 1.011-1.013x, pos512 1.002-1.016x, pos1200
 0.991-1.060x mixed (`METAL-perf2-attn-allshared`). Rejected: ~1% peak gain not worth 8KB/occupancy
 or cap limit; kept current kernel.
+
+## edba421 reprofile + gate + attention wrap-split rejection [M]
+
+Fresh worktree `edba421` (includes `71f3000` multi-token dispatch/routing merge):
+decode 31 tokens **69.6 tok/s / 14.31 ms GPU**, stages 15.387 ms
+(attention_all 0.873 ms, attn_res 0.582 ms, attn_res_norm 0.480 ms, controller_up 0.298 ms,
+pair_norm 0.241 ms, epilogue 0.226 ms); long prompt 1196 tokens **2.66 s**, final
+attention_all 3.677 ms, stages 18.426 ms.
+Gates: `IX_CHUNK=1` vs default `ix state` 300-token prompt byte-identical; `check.py` final y
+error 0.7282; `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
+KL 0.00318; 128-ID output 801 bytes.
+Rejected hash-out equal ring-wrap branch split in prompt `attention` and `attention_all` local
+loops (split at RING wrap into two loops): prompt mixed/neutral (`METAL-perf2-attn-wrapsplit`,
+`METAL-perf2-attn-pw-repeat`: 0.985-1.040x, mostly ~1.00x), decode mixed/neutral with one noisy
+0.449x long sample; kept original single loops.

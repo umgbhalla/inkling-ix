@@ -31,3 +31,5 @@ import IxSpec
 #print axioms IxSpec.DraftLoop.loop_eq_plain
 #print axioms IxSpec.DraftLoop.engine_eq_plain
 #print axioms IxSpec.DraftLoop.good_prompt
+#print axioms IxSpec.QuantE2M1.kernel_eq_pick
+#print axioms IxSpec.QuantE2M1.kernel_nearest

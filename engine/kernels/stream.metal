@@ -211,12 +211,22 @@ kernel void save_history(device const float *x [[buffer(0)]], device float *hist
 }
 
 // Chunk form of the epilogue below, in two steps: sum the expert rows, then conv and residual update.
-kernel void sum_experts(device const float *rows [[buffer(0)]], device float *moe [[buffer(1)]],
-                        uint c [[thread_position_in_grid]]) {
+inline void sum_experts_row(device const float *rows, device float *moe, uint c) {
     float now = 0;
     for (uint k = 0; k < 8; k++) now += rows[k * H + c];
     moe[c] = now;
 }
+kernel void sum_experts(device const float *rows [[buffer(0)]], device float *moe [[buffer(1)]],
+                        uint c [[thread_position_in_grid]]) {
+    sum_experts_row(rows, moe, c);
+}
+
+kernel void sum_experts_chunk(device const float *rows [[buffer(0)]], device float *moe [[buffer(1)]],
+                              constant uint &stride [[buffer(2)]], uint2 i [[thread_position_in_grid]]) {
+    uint off = i.y * stride;
+    sum_experts_row(rows + off, moe + off, i.x);
+}
+
 struct ResidualArgs { uint pos, stride, tokens, boundary; };
 kernel void residual(device const float *moe [[buffer(0)]], device const float *hist [[buffer(1)]],
                      device const ushort4 *w [[buffer(2)]], device const float *P [[buffer(3)]],

@@ -258,6 +258,7 @@ flowchart TB
 |---|---|---|
 | 4-bit rounding picks the nearest value, in 32-bit floats | proved | [QuantE2M1](lean/spec/IxSpec/QuantE2M1.lean) |
 | Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
+| A 4-bit expert sum is an exact 64-bit integer, in any order of additions | proved, not used by a kernel yet | [ExactExpert](lean/spec/IxSpec/ExactExpert.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
 | Compiled chunk kernels of a layer visit: many tokens equal one at a time | checked symbolically at key sizes and positions, without the tile planner | [checker](checker/README.md) |

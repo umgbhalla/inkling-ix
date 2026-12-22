@@ -33,3 +33,8 @@ import IxSpec
 #print axioms IxSpec.DraftLoop.good_prompt
 #print axioms IxSpec.QuantE2M1.kernel_eq_pick
 #print axioms IxSpec.QuantE2M1.kernel_nearest
+#print axioms IxSpec.ExactExpert.scale_grid
+#print axioms IxSpec.ExactExpert.total_is_exact
+#print axioms IxSpec.ExactExpert.partial_bound
+#print axioms IxSpec.ExactExpert.int64_any_order
+#print axioms IxSpec.ExactExpert.block_isF32

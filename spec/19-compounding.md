@@ -57,8 +57,8 @@ $$S_n=\sum_{b} s^x_b\,s^w_{n,b}\,I_{n,b},\qquad I_{n,b}=\sum_{k\in b} q^x_k\,q^w
 
 - The 4-bit values are multiples of 1/2 up to 6. So $4I$ is a whole number of at most 2,304.
 - Both scales are multiples of $2^{-9}$, at most 384 for inputs and 448 for weights.
-- The whole sum is therefore a whole number of grid steps below $2^{53.8}$ for the first matrix and $2^{52.8}$ for the second. **It always fits in 64 bits, for any input** [E, to be proved in Lean].
-- One block's term needs at most 20 significant bits, so a 32-bit float holds it exactly.
+- The whole sum is therefore a whole number of grid steps below $2^{53.8}$ for the first matrix and $2^{52.8}$ for the second. **It always fits in 64 bits, for any input and in any order**, proved in [ExactExpert](../lean/spec/IxSpec/ExactExpert.lean) with the rounder bound $2^{55}$.
+- One block's term needs at most 20 significant bits, so a 32-bit float holds it exactly (proved, same file).
 - The real weights are tamer. In a quarter of the experts in all 20 layers, the weight side needs at most 24.7 bits [M].
 
 If the engine computes $S_n$ exactly and rounds once, the order of additions stops mattering.

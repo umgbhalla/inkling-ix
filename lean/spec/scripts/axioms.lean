@@ -27,3 +27,7 @@ import IxSpec
 #print axioms IxSpec.SumOrder.expert_token_eq_tile
 #print axioms IxSpec.SumOrder.swap_is_needed
 #print axioms IxSpec.SumOrder.cold_start_reads_zero
+#print axioms IxSpec.DraftLoop.step_correct
+#print axioms IxSpec.DraftLoop.loop_eq_plain
+#print axioms IxSpec.DraftLoop.engine_eq_plain
+#print axioms IxSpec.DraftLoop.good_prompt

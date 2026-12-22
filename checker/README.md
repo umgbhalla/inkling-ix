@@ -34,9 +34,9 @@ These are checks at the listed sizes and positions, not proofs for all of them.
 
 ## What is trusted
 
-- **Apple's last compiler stage**, from this IR to machine code. In particular, `llvm.fmuladd` lets it round `a * b + c` once or twice.
-  The compiler emits that wherever the source says `s += a * b`: in attention, norms, convs, controllers and the output head, not in the dense and expert products.
-  The checker assumes the same choice everywhere. Writing `fma()` in the source would remove the assumption.
+- **Apple's last compiler stage**, from this IR to machine code. A plain `a * b + c` would let it round once or twice (`llvm.fmuladd`).
+  So the kernels checked here write `fma()`, and none of that is left in them. The output head and the drafter still have some:
+  the head's error bound covers both choices, and the drafter cannot change the text.
 - **The 8x8 matrix instruction**: a left-to-right fused chain, with the element layout measured in [probes/chunk-mm](../probes/chunk-mm/README.md).
 - `exp`, `sqrt`, `dot`, `simd_sum` and the like give the same result for the same inputs. Nothing else is assumed about them.
 - a + b = b + a and a · b = b · a, bit for bit. True unless both are NaN.

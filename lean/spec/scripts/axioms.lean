@@ -64,6 +64,8 @@ import IxSpec
 #print axioms IxSpec.Round.predicts_other_runs
 #print axioms IxSpec.Round.wavefront_cap
 #print axioms IxSpec.Round.idea_caps
+#print axioms IxSpec.Turns.good_after_stop
+#print axioms IxSpec.Turns.next_turn
 #print axioms IxSpec.RowWindow.block_round_trip
 #print axioms IxSpec.SumOrder.one_writer_16
 #print axioms IxSpec.SumOrder.one_writer_8

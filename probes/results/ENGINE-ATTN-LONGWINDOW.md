@@ -97,3 +97,34 @@ Profiles:
 - long context (`METAL-perf2-engine-promptprofile-u2` vs `...-promptprofile-084`): final
   single-token `attention_all` at pos1196 **5.701 -> 4.935 ms** (`48 x 118.8 -> 102.8 us`,
   -13.4%), matching the isolated long-context 1.15-1.22x.
+
+## 3. Raise loop unroll from 2 to 4 in attention_all and prompt attention [M]
+
+Changed the five phase-2 `unroll_count(2)` pragmas to `unroll_count(4)` in both
+`attention_all` and prompt `attention`. Outputs hash-equal in all isolated runs
+(`METAL-perf2-attn-unroll4-all`, base `57f0c51`, 2 runs):
+```
+decode attention_all:
+  pos57 dyn0  0.999-1.003x (neutral)
+  pos512 dyn0 1.067-1.071x
+  pos1200 dyn0 1.067-1.071x
+  pos1200 dyn1 1.086-1.091x
+prompt attention:
+  pos384 dyn0  1.075-1.106x
+  pos1100 dyn0 1.062-1.106x
+  pos900 dyn1  1.097-1.110x
+  pos1200 dyn1 1.107-1.107x
+HASH_OUT_EQUAL true for all sixteen
+```
+Tried `unroll_count(8)` on top (`METAL-perf2-attn-unroll8-vs4`): decode pos57 regressed
+0.960-0.969x and pos1200 only mixed 1.018-1.069x; prompt +1.032-1.046x; not adopted.
+
+Engine gates vs `57f0c51` (`METAL-perf2-engine-attn-u4-gate`):
+`TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB),
+`LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
+1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+
+Profiles (`METAL-perf2-engine-attn-u4-profile`, `...-promptprofile-u4`):
+- short decode attention_all 1.035 -> **1.029 ms**, 67.3 tok/s / 14.78 ms, stages 15.699 ms
+- long pos1196 attention_all **4.935 -> 4.407 ms** (48x91.8us, -10.7%, another -0.528 ms),
+  prompt 1196 tokens 3.02 s.

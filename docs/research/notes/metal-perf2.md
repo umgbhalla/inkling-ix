@@ -148,3 +148,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-PROMPT-ATTN.md` sec 5: prompt attention phase-2 loops get unroll_count(2);
   output-hash-equal isolated local 1.15-1.29x, global 1.10-1.19x; decode trace/128 IDs/
   1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-ATTN-LONGWINDOW.md` sec 3: unroll_count(4) in attention_all + prompt attention;
+  output-hash-equal decode long 1.067-1.091x, prompt 1.062-1.110x, decode short neutral;
+  long pos1196 attention_all 4.935->4.407ms (-0.528ms); gates trace/IDs/state/loss identical.
+  Rejected unroll8 (decode short -3-4%, mixed long).

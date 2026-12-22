@@ -1,0 +1,7 @@
+probe=METAL-perf2-attn-unroll8-vs4 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn20 && echo ==== decode; for args in '57 0' '512 0' '1200 0' '1200 1'; do timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_u4.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_u8.metallib $args; done; echo ==== prompt; for args in '384 0' '1200 1'; do timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_prompt_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_u4.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_u8.metallib $args; done
+wall_s=0.473
+pre_load=2.36 pre_gpu=0 post_load=2.36 post_gpu=0 max_other_cpu=4.5
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258711848 after=258711784
+leases=gpu

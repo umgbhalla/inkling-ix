@@ -49,4 +49,4 @@
 | R-HEAD-MEM | T-REF | built | - | ix-astra |
 | P-THIN-STEPS | T-HW | built | - | ix-astra |
 | E-THIN-EXPERTS | T-MODEL | built | - | ix-astra |
-| E-THIN-DENSE | T-MODEL | claimed | - | ix-astra |
+| E-THIN-DENSE | T-MODEL | built | - | ix-astra |

@@ -256,8 +256,13 @@ final class Engine {
             return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows / 2, by: 32)
         }
         if active.count <= 8 {
+            let args = SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count))
+            // Keep the lane kernel for the 24-row sink and smaller threadgroup limits.
+            if rows % 16 == 0, let step = pipes["gemm_step"], step.maxTotalThreadsPerThreadgroup >= 512 {
+                return group("gemm_step", [weight(matrix), x, y], args, rows / 16, by: 512, token: 0)
+            }
             return group(active.count <= 4 ? "gemm_thin4" : "gemm_thin8", [weight(matrix), x, y],
-                         SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), rows / 2, by: 32, token: 0)
+                         args, rows / 2, by: 32, token: 0)
         }
         let tile = rows > 128 && rows % 32 == 0 ? 32 : 8  // small matrices need more, smaller groups
         bind("gemm_\(tile)", [weight(matrix), x, y],

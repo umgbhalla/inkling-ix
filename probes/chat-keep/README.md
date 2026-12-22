@@ -61,3 +61,46 @@ Pin the build, tables and model for the series. The default room is 16,384
 tokens [S]. Repeat with `--exact-room` for the tight limit. A draft mode
 selects a policy. Its presence alone does not show that a proposal was made.
 These comparisons cover emitted IDs, not internal cache bytes.
+
+## Inspect live cache rows separately
+
+The line protocol exposes output only. The observer is an isolated Swift
+program for the engine at `07ed3fc` [S]. It uses the same Metal library.
+The build script extracts the pinned source to private scratch and appends
+read-only accessors there. No observer code enters the installed engine.
+
+Run each build or comparison under its own lease, the same way as the
+output checks. Here `$PRIVATE` is a new local directory containing the
+pinned Instruct `ix.metallib`, `packed`, `head_table` and Red Hat
+`draft_head.bin`. `$GOLD` is the plain full-reread JSON from the previous
+section. Inner commands follow.
+
+```sh
+bash probes/chat-keep/observe/build.sh "$PRIVATE"
+python3 -B probes/chat-keep/state.py "$PRIVATE/observe" "$MODEL" eos fresh --gold "$GOLD" --drafter "$DRAFT" --exact-room
+python3 -B probes/chat-keep/state.py "$PRIVATE/observe" "$MODEL" eos redhat --gold "$GOLD" --drafter "$DRAFT" --fresh "$FRESH"
+```
+
+For `$FRESH` use only the JSON after `RESULT ` from a clean fresh observer
+run. This writer always generates without guesses. It captures target
+features to allow a subsequent independent draft. Compare the kept modes
+`plain`, `copy` and `redhat` to the same fresh result. Red Hat is the only
+kept mode that needs its drafter file. Both the initial pick and the entire
+next answer must equal the external plain reference.
+
+All sizes here come from the pinned source [S]. After the new prompt and
+again after the answer, compare SHA-256 digests in chronological row order.
+The cursor excludes the final output token until the next input step.
+
+| State | Bytes included |
+|---|---|
+| Global KV | All committed rows at 8 visits, 2 buffers, 2,048 bytes per row |
+| Local KV | Last 1,023 predecessors at 40 visits, same row size |
+| Convolution | Last 3 predecessors at 48 visits, 2 streams of 1,024 and 2 of 2,304 floats |
+| Red Hat KV | Last 1,023 predecessors for the first sliding query at 3 layers, 2 buffers, 2,048 bytes per row |
+
+The Red Hat comparison runs only after the answer. It flushes pending
+committed features and compares the drafter cache, all 7 next guesses [S]
+and their confidence bit patterns. This is a finite test. Deleted future
+rows, padding, unreachable history and uncommitted speculative scratch
+are excluded. The observer records no speed data.

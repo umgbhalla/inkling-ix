@@ -42,7 +42,8 @@ def fingerprint(case):
 
 
 def settings(mode, drafter=None):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("IX_") or k in ("IX_RUN", "IX_SCRATCH")}
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("IX_") or k in ("IX_RUN", "IX_SCRATCH")}
     env["IX_DRAFT"] = "0" if mode == "plain" else "1"
     if mode == "redhat":
         require(drafter and drafter.is_file(), "Red Hat weights required")
@@ -100,7 +101,8 @@ def script(case, gold, room):
     yield command, "stop", case.cursor + 1, case.answer[at:]
     yield "more 1", "error", None, ()
     used = len(case.reread) + len(gold)
-    reason = "stop" if gold[-1] == case.stop else "room" if used == room else "count"
+    # The chat protocol gives a full room precedence when STOP uses the last slot.
+    reason = "room" if used == room else "stop" if gold[-1] == case.stop else "count"
     yield f"turn {COUNT} {tokens(case.question)}", reason, used, gold
     if reason != "stop":
         yield "turn 1 42", "error", None, ()

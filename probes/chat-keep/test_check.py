@@ -3,7 +3,7 @@ import io
 import unittest
 
 from cases import COUNT, ENGINE_DATA, cases, read
-from check import parse_ids, receive, settings, validate_answer, verify
+from check import parse_ids, receive, script, settings, validate_answer, verify
 
 
 def continuation(prefix):
@@ -76,6 +76,14 @@ class ChatCheck(unittest.TestCase):
                     for shift in (-1, 1):
                         with self.assertRaisesRegex(ValueError, "ID at offset 0"):
                             verify(case, gold, room, Session(case, room, shift).exchange)
+
+    def test_stop_on_last_slot(self):
+        case = cases()["eos"]
+        gold = continuation(case.reread)[:-1] + (case.stop,)
+        room = len(case.reread) + COUNT
+        for capacity, reason in ((room, "room"), (room + 1, "stop")):
+            commands = list(script(case, gold, capacity))
+            self.assertEqual(commands[4][1:], (reason, room, gold))
 
     def test_stream(self):
         stream = io.StringIO("+ 7 8\n+ 9\ndone stop 40\nready 50\n")

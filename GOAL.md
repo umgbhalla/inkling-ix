@@ -43,15 +43,30 @@ The one-token stages add up to about 15.5 ms, more than the 14.5 ms of a normal 
 - **Prompts:** the experts are the problem. They take 71% of the step and 3.3 times their arithmetic.
 - **One token:** the matrices are already close to memory speed. The small kernels are the problem: about 5 ms for few bytes: attention memory and loop controllers.
 
+## What others reach on the same Mac
+
+M4 Max, 40 GPU cores. All of these run the Instruct model, we run Base. The network is the same.
+
+| | Weights | Writing, no guesses | Prompts |
+|---|---|---:|---:|
+| llama.cpp | nearly full precision | 37 tok/s [S] | 593 [S] |
+| [TrevorS fork](https://github.com/TrevorS/llama.cpp-inkling2) | nearly full precision | 47.6 [S] | 900 [S] |
+| **ours** | **as published, exact** | **69** [M] | **430** [M], about 570 with the split expert kernel (512 tokens, not merged) [M] |
+| [oMLX, 4-bit file](https://omlx.ai/benchmarks/performance/j7x18iyo) | cut to 4 and 8 bits | 85 at 1k [S] | 1,071 at 8k [S] |
+
+- **Writing: they read fewer bytes.** A mixed 4 and 8 bit file like oQ4e needs about 3.7 GB per token, ours 4.9 [E]. If the 85 tok/s file is alike, both engines use 60 to 66% of what memory allows [E].
+- **Prompts: we are slower, and bytes do not excuse it.** Even the near-full-precision fork is twice as fast. They read up to 2,048 tokens per step, we read 256, and they add in half precision or in any order. We keep one fixed order.
+- 1,071 tok/s is about 9.4 TFLOPS of matrix work [E]. So this GPU can do at least that on this model.
+
 ## The ladder
 
 Each rung opens the next. A rung ends when its target is met, or when its stop test fails.
 
 | | Rung | Target | Stop if |
 |---|---|---|---|
-| 1 | **Wide experts.** Rebuild the expert kernel for steps of 32 to 256 tokens | 256-token step from 466 to 250 ms, stretch 180 | three different designs stay above 200 ms for the experts |
+| 1 | **Wide experts.** Rebuild the expert kernel, and let a prompt step hold up to 2,048 tokens | 900 prompt tokens per second, stretch 1,150. First stop: 256 tokens in 250 ms | three different designs stay above 200 ms for the experts |
 | 2 | **Small kernels.** Merge norms, mixing, routing and rounding into their neighbours | one-token step from 14.5 to 12 ms, stretch 11 | merged kernels save under 0.5 ms in total |
-| 3 | **Wide guesses, up to 100.** A tree of guesses in one step, without training a drafter | over 100 kept tokens per second on ordinary text | offline replay shows no width where kept tokens beat the step's cost |
+| 3 | **Wide guesses, up to 100.** A tree of guesses in one step, without training a drafter | over 100 kept tokens per second on ordinary text | **Replay done: wide trees fail on ordinary text.** Narrow steps with a chosen width stay |
 | 4 | **Fewer bytes.** Packed dense weights, unpacked once and used by all tokens of a step | 25% fewer dense bytes, faster at some width | unpacking costs more than the bytes save at every width |
 | 5 | **All units on prompts.** CPU matrix unit and NPU beside the GPU | 30% more prompt speed | the other unit cannot give the same bits, or it slows the GPU as much as it adds |
 | 6 | **One theorem** for the whole engine, over every plan the generator can write | no gaps but the listed assumptions | |
@@ -73,7 +88,16 @@ So narrow steps suit ordinary prose, and wide ones suit text that is easy to gue
 - Sources of guesses, all without training: copying from the text, word statistics from the text so far, the engine's own second and third choices.
 - The width changes with every step, from 1 to about 100, by expected gain.
 - **Two things block wide steps today.** The short-memory ring is safe up to 29 tokens. And a tree needs masks, so that one branch does not see another, in attention and in the short memory. Until then: one line of guesses, at most 29.
-- **Test it offline first.** Replay recorded texts and count kept tokens for each width. No GPU time beyond one recording.
+- **Replay, 21 texts of 200 tokens written by the model** ([width.py](probes/speculation/width.py)) [E]. Tokens kept per step with a tree of W guesses, by source:
+
+  | W | 2 | 4 | 8 | 29 | 100 |
+  |---|---:|---:|---:|---:|---:|
+  | text so far | 1.24 | 1.38 | 1.47 | 1.55 | 1.58 |
+  | and the ready-made drafter (16 texts) | 1.56 | 2.00 | 2.23 | 2.42 | 2.48 |
+
+  A step of 100 costs 6.5 single steps and keeps 2.5 tokens. Choosing the width by chance gives about 73 tok/s against 66 today, and 252 on a text that repeats itself.
+  Not tested: long texts, large outside word statistics, the engine's own second choices.
+- **How it was tested.** Replay recorded texts and count kept tokens for each width. No GPU time beyond one recording.
 
 **Honest limit:** one stream of ordinary prose will not keep 100 tokens per step. It stays limited by memory, and the way forward there is fewer bytes and less waiting.
 Prompts, several answers at once, and repetitive text can become limited by arithmetic.

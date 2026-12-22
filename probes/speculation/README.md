@@ -55,3 +55,8 @@ The first eight texts were kind. 13 more, not used for any setting, gave this [E
 - Later the same day, C text: 69.0 and 87.2 with, 68.4 and 68.7 without [M]. The spread shows how much single runs can mislead here.
 - A bug could change tokens: ids of steps encoded ahead shared 16 slots and could be overwritten. Found by ix-astra in review, never seen in a
   run, fixed (each step owns its ids) and tested in engine/tests/prompt_ids.swift.
+
+## Wide steps, 2026-12-22
+width.py replays steps of 1 to 100 tokens on the 21 texts, with guesses as a line or as a tree. Which guesses are right is measured, step costs are estimates.
+A tree of 100 keeps 1.58 tokens per step from the text so far, and 2.48 with the drafter's recorded guesses [E]. The step costs 6.5 single steps, so wide trees lose on ordinary text.
+Choosing the width by chance: about 73 tok/s with either source, against 66 without guesses. The best text, a dialogue that repeats itself, reaches 252. The [table](../../GOAL.md) is in GOAL.md.

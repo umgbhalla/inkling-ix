@@ -145,3 +145,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   global, pos512 1.126-1.144x, pos57 1.022-1.037x; long decode profile attention_all
   5.701->4.935ms (-13.4%), short profile 1.074->1.050ms, short A/B neutral; trace/128 IDs/
   1208-token state/long decode IDs identical, loss 1.1171 vs1.1144. Rejected rel/rscale float4.
+- `ENGINE-PROMPT-ATTN.md` sec 5: prompt attention phase-2 loops get unroll_count(2);
+  output-hash-equal isolated local 1.15-1.29x, global 1.10-1.19x; decode trace/128 IDs/
+  1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.

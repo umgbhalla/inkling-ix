@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ixref.formats import Weights  # noqa: E402
+from ixref.formats import Weights, widen_bf16  # noqa: E402
 
 
 def test_widen():
@@ -26,6 +26,13 @@ def test_widen():
         np.testing.assert_array_equal(bits >> 16, words)
         np.testing.assert_array_equal(bits & 0xffff, 0)
         assert not np.shares_memory(loaded, weights.raw("all"))
+        raw = weights.raw("all")
+        for rows in (raw[3], raw[::-1, ::3], raw[[2, 0, 2]], raw[:, :0], raw.T):
+            expected = rows.astype(np.uint32) << 16
+            result = widen_bf16(rows)
+            assert result.shape == rows.shape and result.flags.c_contiguous
+            np.testing.assert_array_equal(result.view(np.uint32), expected)
+            assert not np.shares_memory(result, raw)
         print(f"All {words.size} [M] BF16 words preserved bit for bit.")
 
 

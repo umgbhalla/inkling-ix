@@ -68,6 +68,12 @@ let options = MTLCompileOptions()
 options.mathMode = .safe
 let lib = try! device.makeLibrary(source: source, options: options)
 let engine = try! device.makeLibrary(URL: URL(fileURLWithPath: CommandLine.arguments[1]))
+// The current engine gives a group two rows. The older engine gave it one.
+let paired = engine.functionNames.contains("gemm_32")
+guard engine.functionNames.contains("gemv"), paired || engine.functionNames.contains("gemm") else {
+    print("Unknown dense kernel layout. Use the matching engine library.")
+    exit(2)
+}
 func make(_ n: Int) -> MTLBuffer { device.makeBuffer(length: n, options: .storageModeShared)! }
 let n = rows * cols
 let Wf = make(n * 4), W = make(n * copies * 2), xf = make(tokens * cols * 4), xb = make(tokens * cols * 2), y = make(tokens * rows * copies * 4)
@@ -87,7 +93,9 @@ func run(_ name: String, _ a: MTLBuffer, _ x: MTLBuffer, grid: MTLSize, group: M
         let cb = queue.makeCommandBuffer()!, enc = cb.makeComputeCommandEncoder(dispatchType: .concurrent)!
         enc.setComputePipelineState(pipe)
         for c in 0..<copies {
-            enc.setBuffer(a, offset: c * n * 2, index: 0); enc.setBuffer(x, offset: 0, index: 1); enc.setBuffer(y, offset: c * rows * 4, index: 2)
+            enc.setBuffer(a, offset: c * n * 2, index: 0); enc.setBuffer(x, offset: 0, index: 1)
+            // one_mma stores eight rows of tokens. Keep concurrent copies disjoint.
+            enc.setBuffer(y, offset: c * tokens * rows * 4, index: 2)
             var args = SIMD2<UInt32>(UInt32(cols), 0)
             enc.setBytes(&args, length: 8, index: 3)
             enc.dispatchThreadgroups(grid, threadsPerThreadgroup: group)
@@ -98,16 +106,22 @@ func run(_ name: String, _ a: MTLBuffer, _ x: MTLBuffer, grid: MTLSize, group: M
     }
     return best / Double(copies)
 }
-func compare(_ label: String, fused: Bool) {
+var failed = false
+func compare(_ label: String, fused: Bool, bfWeights: Bool = false) {
     var same = 0, total = 0
     let a = p(xf, Float.self), b = p(Wf, Float.self), g = p(y, Float.self)
     for t in 0..<tokens { for r in stride(from: 0, to: rows, by: 29) {
         var s: Float = 0
-        for c in 0..<cols { let u = a[t * cols + c], v = b[r * cols + c]; if fused { s.addProduct(u, v) } else { s += u * v } }
+        for c in 0..<cols {
+            let i = r * cols + c, u = a[t * cols + c]
+            let v = bfWeights ? Float(bitPattern: UInt32(p(W, UInt16.self)[i]) << 16) : b[i]
+            if fused { s.addProduct(u, v) } else { s += u * v }
+        }
         total += 1
         if s.bitPattern == g[t * rows + r].bitPattern { same += 1 }
     } }
-    print("\(label): \(same) of \(total) bit-equal")
+    if fused && same != total { failed = true }
+    print("\(label): \(same) of \(total) bit-equal [M]")
 }
 
 let one = MTLSize(width: 1, height: 1, depth: 1), lanes = MTLSize(width: 32, height: 1, depth: 1), tiles = MTLSize(width: rows / 16, height: 1, depth: 1)
@@ -116,12 +130,22 @@ _ = run("layout", xf, y, grid: one, group: lanes, copies: 1, reps: 1)
 // layout uses buffer 0 = in, buffer 1 = out
 let l = p(y, Float.self)
 for (k, name) in ["plain", "transposed"].enumerated() {
+    for lane in 0..<32 {
+        let r = lane % 8 / 2 + lane / 16 * 4, c = lane % 2 * 2 + lane / 8 % 2 * 4
+        for j in 0..<2 {
+            let expected = k == 0 ? r * 8 + c + j : (c + j) * 8 + r
+            if l[k * 64 + lane * 2 + j] != Float(expected) { failed = true }
+        }
+    }
     print("layout \(name):", (0..<32).map { "\(Int(l[k * 64 + $0 * 2])),\(Int(l[k * 64 + $0 * 2 + 1]))" }.joined(separator: " "))
 }
 fill(full: true)
 _ = run("ff", Wf, xf, grid: tiles, group: lanes, copies: 1, reps: 1)
 compare("products that round, fused chain", fused: true)
 compare("products that round, multiply then add", fused: false)
+_ = run("fb", W, xf, grid: tiles, group: lanes, copies: 1, reps: 1)
+compare("full f32 inputs, bf16 weights, fused chain", fused: true, bfWeights: true)
+compare("full f32 inputs, bf16 weights, multiply then add", fused: false, bfWeights: true)
 fill(full: false)
 for (name, a, x) in [("ff", Wf, xf), ("fb", W, xf), ("bb", W, xb)] {
     let s = run(name, a, x, grid: tiles, group: lanes, copies: 1)
@@ -130,7 +154,7 @@ for (name, a, x) in [("ff", Wf, xf), ("fb", W, xf), ("bb", W, xb)] {
 }
 for c in 1..<copies { memcpy(W.contents() + c * n * 2, W.contents(), n * 2) }
 for _ in 0..<2 {
-    for (name, grid, group, gemv) in [("gemv", MTLSize(width: rows, height: 1, depth: 1), lanes, true),
+    for (name, grid, group, gemv) in [("gemv", MTLSize(width: paired ? rows / 2 : rows, height: 1, depth: 1), lanes, true),
                                       ("one_chain", tiles, MTLSize(width: 16 * 1, height: 1, depth: 1), false),
                                       ("one_chain", MTLSize(width: rows / 32, height: 1, depth: 1), lanes, false),
                                       ("one_mma", MTLSize(width: rows / 32, height: 1, depth: 1), lanes, false)] {
@@ -138,3 +162,4 @@ for _ in 0..<2 {
         print(String(format: "one token, %d matrices, %@ (%d per group): %.1f us each, %.0f GB/s", copies, name, group.width, s * 1e6, Double(n * 2) / s / 1e9))
     }
 }
+if failed { print("Unexpected matrix order or lane layout"); exit(1) }

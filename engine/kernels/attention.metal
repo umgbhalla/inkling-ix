@@ -18,7 +18,7 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
     uint t = group / 8, head = group % 8, c = head * 128 + tid, pos = a.pos + t, at = t * a.stride;
     float2 now = float2(kraw[at + c], vraw[at + c]), acc = 0;
     for (uint i = 0; i < 4; i++) {
-        uint lag = a.dynamic ? i : 3 - i, old = ((pos - lag) & 3) * H + c, in = at - lag * a.stride + c;
+        uint lag = a.dynamic ? i : 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
         float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
         float2 w = a.dynamic
             ? float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag], widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag])
@@ -126,10 +126,10 @@ kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *
         float s = 0;
         for (uint i = 0; i < 16; i++) s += part[tid + i];
         float now = bf(s);
-        hist[(a.pos & 3) * H + c] = now;
+        hist[(a.pos % PAST) * H + c] = now;
         float4 t = widen(w[c]);
-        float dot = t.x * hist[((a.pos + 1) & 3) * H + c] + t.y * hist[((a.pos + 2) & 3) * H + c]
-                  + t.z * hist[((a.pos + 3) & 3) * H + c] + t.w * now;
+        float dot = t.x * hist[((a.pos - 3) % PAST) * H + c] + t.y * hist[((a.pos - 2) % PAST) * H + c]
+                  + t.z * hist[((a.pos - 1) % PAST) * H + c] + t.w * now;
         y[c] = bf((dot + now) / sqrt(5.0f));
     }
 }
@@ -168,13 +168,13 @@ kernel void attention_all(
     if (tid < 128) {
         float2 now = float2(kraw[c], vraw[c]), acc = 0;
         if (head % 3 == 0) {
-            khist[(a.pos & 3) * H + c] = now.x;
-            vhist[(a.pos & 3) * H + c] = now.y;
+            khist[(a.pos % PAST) * H + c] = now.x;
+            vhist[(a.pos % PAST) * H + c] = now.y;
         }
         for (uint i = 0; i < 4; i++) {
             uint lag = dyn ? i : 3 - i;
-            float2 x = lag == 0 ? now : float2(khist[((a.pos - lag) & 3) * H + c],
-                                                vhist[((a.pos - lag) & 3) * H + c]);
+            float2 x = lag == 0 ? now : float2(khist[((a.pos - lag) % PAST) * H + c],
+                                                vhist[((a.pos - lag) % PAST) * H + c]);
             float2 w = dyn
                 ? float2(widen(kw[lag * 1024 + c]) + ktap[kv * 4 + lag],
                          widen(vw[lag * 1024 + c]) + vtap[kv * 4 + lag])

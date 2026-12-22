@@ -25,6 +25,7 @@ struct KVLayout {
     static let window = 1024, chunk = 256
     /// Rows of a local visit. A chunk writes its rows before the oldest token of the chunk has read its window.
     static let ring = window + chunk  // RING in kernels/common.h
+    static let past = 32, draft = past - 3  // conv input ring (PAST in kernels/common.h) and the longest step it can undo
     static let rowBytes = 1024 * MemoryLayout<UInt16>.stride
     private(set) var starts: [Int] = []
     private(set) var bytes = 0
@@ -114,7 +115,7 @@ final class Engine {
         kv = KVLayout(cap: cap)
         keys = make(kv.bytes)
         values = make(kv.bytes)
-        history = make(48 * 4 * 4 * H * 4)
+        history = make(48 * 4 * KVLayout.past * H * 4)
         token = make(16)
         generated = make(cap * 4)
         fp8Table = make(256 * 4)
@@ -288,7 +289,7 @@ final class Engine {
     private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
         let p = UInt32(pos), A = 7
-        func hist(_ stream: Int) -> Ref { (history, (v * 4 + stream) * 4 * H * 4) }
+        func hist(_ stream: Int) -> Ref { (history, (v * 4 + stream) * KVLayout.past * H * 4) }
 
         // attention inputs (L1-L5)
         var xi = [at("xi"), at("xi"), at("xi")]
@@ -430,7 +431,7 @@ final class Engine {
     /// Must run after a barrier behind the last reader of this ring.
     private func saveHistory(_ x: Ref, _ ring: Ref, _ pos: Int, width: Int = H) {
         threads("save_history", [x, ring], SIMD4(UInt32(pos), UInt32(arena.size / 4), UInt32(active.count), UInt32(width)),
-                min(4, active.count) * width, token: 0)
+                (active.count <= KVLayout.draft ? active.count : 4) * width, token: 0)
     }
 
     /// (L4) Mix cross-pass messages into streams.
@@ -473,20 +474,20 @@ final class Engine {
     }
 
     /// Encode a chunk of prompt tokens starting at position pos.
-    /// With `head`, the greedy token after the last one lands in `token` and generated.
-    func step(pos: Int, prompt ids: ArraySlice<Int>, head: Bool) -> MTLCommandBuffer {
+    /// The greedy token after each of the last `heads` tokens lands in generated, the final one also in `token`.
+    func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int) -> MTLCommandBuffer {
         precondition(ids.count <= chunk)
         promptHalf = 1 - promptHalf  // the other half may still be read by the previous step
         let p = promptIds.contents().bindMemory(to: UInt32.self, capacity: 2 * chunk) + promptHalf * chunk
         for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
         active = 0..<ids.count
         defer { active = 0..<1 }
-        return encode(pos: pos, ids: (promptIds, promptHalf * chunk * 4), head: head)
+        return encode(pos: pos, ids: (promptIds, promptHalf * chunk * 4), heads: heads)
     }
     /// Encode one token at position pos, whose id is in `token`.
-    func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), head: head) }
+    func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), heads: head ? 1 : 0) }
 
-    private func encode(pos: Int, ids: Ref, head: Bool) -> MTLCommandBuffer {
+    private func encode(pos: Int, ids: Ref, heads: Int) -> MTLCommandBuffer {
         cb = queue.makeCommandBuffer()!
         open()
         for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + t * 4), at("u")], none, H, token: t) }
@@ -521,9 +522,12 @@ final class Engine {
         }
         for l in VisitPlan.coda { run(l, next: 4, bank: nil) }
 
-        let pos = pos + active.count - 1
-        active = active.count - 1..<active.count  // only the last token needs the head
-        if head {  // (O1, O2) certified 5-bit screen + guarded full-head fallback
+        // (O1, O2) certified 5-bit screen + guarded full-head fallback, one token after another
+        let first = pos, count = active.count
+        for t in count - heads..<count {
+            let pos = first + t
+            active = t..<t + 1
+            if t > count - heads { then() }
             attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
             then()
             if headAvailable {

@@ -44,4 +44,7 @@
 | E-HEAD-ORDER | T-MODEL | built | - | ix-astra |
 | P-CHAIN-ORDER | T-HW | built | - | ix-astra |
 | P-TILE-CHECK | T-HW | built | - | ix-astra |
+| P-CHAIN-RERUN | T-HW | built | - | ix-astra |
+| R-BF16-ROWS | T-REF | built | - | ix-astra |
+| R-HEAD-MEM | T-REF | built | - | ix-astra |
 | E-THIN-DENSE | T-MODEL | claimed | - | ix-astra |

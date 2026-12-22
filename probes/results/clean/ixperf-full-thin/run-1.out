@@ -1,0 +1,37 @@
+dense  one token   gemv                27.5 us  514 GB/s
+dense  one token   gemv8               27.2 us  520 GB/s
+dense  one token   gemv16              27.3 us  518 GB/s
+dense  one token   gemv16              27.3 us  518 GB/s
+dense  one token   gemv8               27.5 us  516 GB/s
+dense  one token   gemv                27.4 us  516 GB/s
+dense  128 tokens  gemm_32             0.476 ms  3.81 TFLOPS  same bits
+dense  128 tokens  gemm2_16x16_1       0.395 ms  4.59 TFLOPS  speed control
+dense  128 tokens  gemm8_32x16         0.563 ms  3.22 TFLOPS  same bits
+dense  128 tokens  gemmL_16x16         0.651 ms  2.78 TFLOPS  same bits
+dense  128 tokens  gemmL_32x16         0.479 ms  3.78 TFLOPS  same bits
+dense  128 tokens  gemm2_16x16_1       0.395 ms  4.59 TFLOPS  speed control
+dense  128 tokens  gemm_32             0.476 ms  3.81 TFLOPS  same bits
+expert 2304 one token   expert_nvfp4        216.8 us  110 GB/s
+expert 2304 one token   expert8             191.3 us  125 GB/s
+expert 2304 one token   expert16            93.6 us  255 GB/s
+expert 2304 one token   expert16            82.6 us  289 GB/s
+expert 2304 one token   expert8             62.4 us  383 GB/s
+expert 2304 one token   expert_nvfp4        79.1 us  302 GB/s
+expert 2304 512 items  expert_nvfp4_16     1.577 ms  3.45 TFLOPS  same bits
+expert 2304 512 items  expert_mm_16x16     1.420 ms  3.83 TFLOPS  same bits
+expert 2304 512 items  expert_mL_16x8      1.716 ms  3.17 TFLOPS  same bits
+expert 2304 512 items  expert_mL_32x8      1.426 ms  3.81 TFLOPS  same bits
+expert 2304 512 items  expert_mL_16x16     0.947 ms  5.74 TFLOPS  same bits
+expert 2304 512 items  expert_nvfp4_16     1.103 ms  4.93 TFLOPS  same bits
+expert 1152 one token   expert_nvfp4        101.1 us  118 GB/s
+expert 1152 one token   expert8             101.1 us  118 GB/s
+expert 1152 one token   expert16            122.1 us  98 GB/s
+expert 1152 one token   expert16            122.4 us  98 GB/s
+expert 1152 one token   expert8             100.9 us  118 GB/s
+expert 1152 one token   expert_nvfp4        101.0 us  118 GB/s
+expert 1152 512 items  expert_nvfp4_16     0.445 ms  6.11 TFLOPS  same bits
+expert 1152 512 items  expert_mm_16x16     0.446 ms  6.09 TFLOPS  same bits
+expert 1152 512 items  expert_mL_16x8      0.503 ms  5.41 TFLOPS  same bits
+expert 1152 512 items  expert_mL_32x8      0.535 ms  5.08 TFLOPS  same bits
+expert 1152 512 items  expert_mL_16x16     0.386 ms  7.04 TFLOPS  same bits
+expert 1152 512 items  expert_nvfp4_16     0.445 ms  6.11 TFLOPS  same bits

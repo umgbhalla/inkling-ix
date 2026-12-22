@@ -97,7 +97,9 @@ These prove the ideas. No kernel is proved yet. The first real one is ix-metal's
 
 Any chunk size gives the same bits as one token at a time. Tested on prompts of 151 and 1,359 tokens, not proved.
 What makes that possible: Apple's 8x8 matrix instruction adds as a plain fused chain, and the one-token kernels now add in the same order
-(probes/chunk-mm/README.md). An 8-token step costs about 59 ms against 15 ms for one token, so drafting needs about 4 accepted tokens per step to pay.
+(probes/chunk-mm/README.md). Copy drafting, 400 greedy tokens, same tokens with and without [M]: 58.8 -> 165.6 tok/s after a 151-token chat prompt that ends up
+repeating itself, 40.4 -> 80.8 after a 1,208-token prompt made of repeats, no change on fresh code, prose and the 26-token prompt.
+An 8-token step costs about 59 ms against 15 ms for one token, so drafting needs about 4 accepted tokens per step to pay.
 
 Decode rows: greedy, 26-token prompt, 127 tokens.
 Router, head and quantiser kept all 128 tokens. The controller and block mixing change altered sum order: loss 2.088 against 2.130 for ref/, tokens differ.

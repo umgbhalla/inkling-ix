@@ -58,6 +58,12 @@ import IxSpec
 #print axioms IxSpec.Blocks.one_owner
 #print axioms IxSpec.RowWindow.code_lt
 #print axioms IxSpec.RowWindow.restore_code
+#print axioms IxSpec.Round.model_fits
+#print axioms IxSpec.Round.speed_cap
+#print axioms IxSpec.Round.part_cap
+#print axioms IxSpec.Round.predicts_other_runs
+#print axioms IxSpec.Round.wavefront_cap
+#print axioms IxSpec.Round.idea_caps
 #print axioms IxSpec.RowWindow.block_round_trip
 #print axioms IxSpec.SumOrder.one_writer_16
 #print axioms IxSpec.SumOrder.one_writer_8

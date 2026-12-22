@@ -222,6 +222,7 @@ constant uint SPAN = 128;
 
 // Group all (token, slot) pairs of the chunk by expert and cut them into tiles. One thread per expert.
 // Full tiles have 16 users (class 0). What is left over goes to the narrowest class that holds it: 16, 8, 4 or 2 users.
+// Steps of at most 8 tokens never use the class of 8: 5 to 8 users become 4 and the rest.
 kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tiles [[buffer(1)]],
                          device uint *grid [[buffer(2)]], constant uint2 &a [[buffer(3)]],  // tokens, stride
                          uint group [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
@@ -280,7 +281,7 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
                 t.expert = e;
                 t.count = min(width, users - k);
             }
-            uint end = k + 1 == users ? 16 : place + 1;
+            uint end = k + 1 == users || place + 1 == width ? 16 : place + 1;  // the last user fills the empty places
             for (uint j = place; j < end; j++) t.item[j] = token * 8 + slot;
             k++;
         }

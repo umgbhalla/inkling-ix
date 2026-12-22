@@ -1,4 +1,4 @@
-"""DFlash2 drafter (incoai/Inkling-2-Mini-DFlash2), greedy and T=1 scoring.
+"""DFlash2 drafter (incoai/Inkling-2-Mini-DFlash2), greedy and T=1 scoring. The RedHatAI drafter has another shape and does not load here.
 
 Follows sglang srt/models/dflash.py and the patch shipped with the weights.
 Input block: the newest token, then 7 mask tokens. All 7 drafts come from one call.

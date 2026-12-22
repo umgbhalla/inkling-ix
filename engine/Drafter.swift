@@ -28,8 +28,7 @@ final class Drafter {
 
         static let incoai = Shape(layers: 5, heads: 32, gate: 6912, taps: [4: 0, 22: 1, 40: 2], mask: 200_056, window: 2048, theta: 10_000,
                                   sliding: false, first: 1, normed: true, softcap: 30,
-                                  right: ProcessInfo.processInfo.environment["IX_RIGHT"] == "base" ? DraftPace.measured
-                                      : [0.35, 0.18, 0.35, 0.46, 0.5, 0.59, 0.68, 0.77, 0.81, 0.88, 0.97])
+                                  right: DraftPace.measured)
         static let redhat = Shape(layers: 3, heads: 24, gate: 9216, taps: [-1: 0, 40: 1, 41: 2, 46: 3], mask: 200_058, window: 1024, theta: 1_000_000,
                                   sliding: true, first: 0, normed: false, softcap: 0,
                                   right: [0.24, 0.29, 0.4, 0.42, 0.53, 0.62, 0.71, 0.81, 0.88, 0.92, 0.97])
@@ -52,7 +51,10 @@ final class Drafter {
 
     init(path: String, rough table: String, engine: Engine) {
         w = Weights(path, engine.device, prefix: "")
-        shape = [Shape.incoai, .redhat].first { [w] s in w.shape("fc.weight") == [H, s.parts * H] && w.shape("layers.0.mlp.up_proj.weight") == [s.gate, H] }!
+        guard let shape = [Shape.incoai, .redhat].first(where: { [w] s in
+            w.shape("fc.weight") == [H, s.parts * H] && w.shape("layers.0.mlp.up_proj.weight") == [s.gate, H]
+        }) else { fatalError("\(path) is neither of the two drafters this engine knows") }
+        self.shape = shape
         rowFloats = (shape.parts + 2) * H + 2 * 1024
         (target, pipes, queue) = (engine.w, engine.pipes, engine.queue)
         for (name, n) in [("x", H), ("h", H), ("delta", 576), ("c", H), ("q", 4096), ("k", 1024), ("v", 1024), ("o", 4096),

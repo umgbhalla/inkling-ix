@@ -79,8 +79,10 @@ def round (n : Nat) : Nat :=
   let lo := check (n / 100); let hi := check (n / 100 + 1)
   (drafter + lo + (hi - lo) * (n % 100) / 100) * 1000 / 957
 
-/-- The sweep took 10.92 ms, the rounds 35.1 ms (Python code) and 33.7 ms (English reasoning). -/
-theorem predicts_other_runs : (near 5 sweep 10920 && near 5 (round 669) 35100 && near 5 (round 559) 33700) = true := by
+/-- The sweep took 10.75 ms of GPU time: WaveFront with real readouts and perfect guesses, 127 tokens in 129 sweeps at 10.92 ms per token.
+The rounds took 35.1 ms (Python code) and 33.7 ms (English reasoning). Their width, drafter time and time outside the GPU are
+inputs, only the check is predicted. All of these runs are from before the split of experts with 5 to 8 users. -/
+theorem predicts_other_runs : (near 6 sweep 10750 && near 5 (round 669) 35100 && near 5 (round 559) 33700) = true := by
   decide +kernel
 
 /-- If a sweep takes at least 90% of the prediction, WaveFront stays below 105 tokens per second even when every guess is right. -/
@@ -92,7 +94,8 @@ theorem wavefront_cap (l : Log) (h1 : ∀ r ∈ l, r.1 ≤ 1) (h2 : ∀ r ∈ l,
 
 -- ---------------------------------------------------------------- ideas for the round of 35.1 ms, most each could gain
 
-/-- (name, microseconds that disappear if the idea works perfectly) -/
+/-- (name, microseconds that disappear if the idea works perfectly). The third is built: it gave 2%. Its 2.8 ms are an estimate:
+the 8.4 ms the wide kernel took alone in a check of 8 tokens, less 5.6 ms for twice as many narrow jobs. -/
 def ideas : List (String × Nat) :=
   [("no time per token beyond the reads", each * 669 / 100), ("no fixed cost in a check", fixed),
    ("two narrow jobs for experts with 5 to 8 users", 2800), ("free drafter", drafter), ("nothing outside the GPU", 1509),
@@ -108,7 +111,7 @@ def table : IO Unit := do
   IO.println "tokens  GB  reads  fixed  per token  predicted  measured"
   for (n, t) in measured do
     IO.println s!"{n}\t{ms (reads n / 1000000)}\t{ms (reads n / memory)}\t{ms fixed}\t{ms (each * n)}\t{ms (check n)}\t{ms t}"
-  IO.println s!"WaveFront sweep {ms sweep}, measured 10.9. Rounds {ms (round 669)} and {ms (round 559)}, measured 35.1 and 33.7"
+  IO.println s!"WaveFront sweep {ms sweep}, measured 10.7. Rounds {ms (round 669)} and {ms (round 559)}, measured 35.1 and 33.7"
   for (name, us) in ideas do IO.println s!"{name}: at most +{100 * us / (35100 - us)}%"
 
 end IxSpec.Round

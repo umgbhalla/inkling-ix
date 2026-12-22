@@ -8,7 +8,7 @@ It is slow on purpose. Fast kernels are tested against it, and it dumps real act
 | ixref/formats.py | number formats: bf16, e4m3, e2m1, NVFP4, MXFP8, safetensors reading |
 | ixref/ops.py | model pieces: norm, clip, conv, attention residual, controller, attention, router, expert |
 | ixref/model.py | the 48-visit schedule |
-| ixref/dflash2.py | the published DFlash2 drafter: 7 draft tokens per call |
+| ixref/dflash2.py | the DFlash2 drafter by incoai: 7 draft tokens per call. The RedHatAI drafter has no reference here |
 | run.py | loss on a text, next-token check, activation dump |
 
 Tags such as (L15) or (Q2) are equation numbers in spec/refmath.md.

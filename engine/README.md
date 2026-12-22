@@ -7,7 +7,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | Weights.swift | the mapped safetensors file and tensor offsets |
 | Engine.swift | the visit schedule: which kernel runs on what, in what order |
 | Draft.swift | copy drafting, and how many guesses are worth checking |
-| Drafter.swift | the neural drafter |
+| Drafter.swift | the neural drafter, for both published DFlash2 files |
 | Profile.swift | GPU time per stage |
 | main.swift | the commands, and the decode loop that checks guesses |
 | kernels/stream.metal | embedding, norms, attention residual, controllers, short convs, residual update |
@@ -97,8 +97,9 @@ left in them, and shows that the decode loop prints exactly the tokens of plain 
 one-token steps (tested bit for bit), that each position reads only the rows in its window, that the GPU repeats itself, and that no step's token ids change before it ran. The Lean loop
 is written by hand after main.swift.
 
-Neural drafting (Drafter.swift, kernels/drafter.metal), off by default: IX_DRAFTER=path/to/DFlash2/model.safetensors. Build its shortlist table once with
-build_drafter.py. It guesses 7 tokens, the engine checks as many as its confidence justifies, and pauses it when it loses time. Tokens
-stay the same. On Base it is about break-even on fresh text (probes/speculation/README.md).
+Neural drafting (Drafter.swift, kernels/drafter.metal), off by default: IX_DRAFTER=path/to/DFlash2/model.safetensors. The RedHatAI and
+the incoai file both work and are told apart by their tensor shapes. Any other file stops with an error. The shortlist table (build_drafter.py) is fitted
+to one drafter: with the other's table the tokens stay the same, but more guesses are wrong. It guesses 7 tokens, the engine checks as many as its confidence justifies, and pauses it when it loses time. Tokens
+stay the same. On Base the incoai drafter is about break-even on fresh text (probes/speculation/README.md).
 
 Still open are sampling and one pinned sum order shared with the reference (cspec).

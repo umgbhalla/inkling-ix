@@ -52,8 +52,10 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
     }
     var plan = [[[UInt32]]](repeating: [], count: widths.count)
     for (expert, items) in lists.enumerated() {
-        for start in stride(from: 0, to: items.count, by: 16) {
-            let users = Array(items[start..<min(start + 16, items.count)])
+        // Steps of at most 8 tokens cut 5 to 8 users into 4 and the rest.
+        let most = tokens.count <= 8 && items.count > 4 ? 4 : 16
+        for start in stride(from: 0, to: items.count, by: most) {
+            let users = Array(items[start..<min(start + most, items.count)])
             let c = widths.lastIndex(where: { $0 >= users.count })!
             let pad = Array(repeating: users.last!, count: 16 - users.count)
             plan[c].append([UInt32(expert), UInt32(users.count)] + users + pad)

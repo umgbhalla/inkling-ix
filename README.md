@@ -13,7 +13,7 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 | Writing, short text | 32 tokens/s | **73 tokens/s** | 42.6 |
 | Writing, 65,536 tokens into a text | 22 | **45 tokens/s** (GPU time) | not measured |
 | Writing 8 texts at once, in total | not possible | **235 tokens/s** (29 per text) | not measured |
-| Writing with the **Instruct** model and its published drafter, first 128 tokens of 14 prompts | not possible | **121 tokens/s** on chat, **139** on code | not measured |
+| Writing with the **Instruct** model and a published drafter (RedHatAI), first 128 tokens of 14 prompts | not possible | **126 tokens/s** on reasoning, **145** on Python code | not measured |
 | Writing text that repeats itself | 32 | **81 to 166 tokens/s** in the main test | not measured |
 | Reading a 1,208-token prompt | 49 | **636 tokens/s** | 360 |
 | Loss against our slow CPU reference | | **−0.0030 ± 0.0064 nats**: no visible loss | not measured |
@@ -31,11 +31,11 @@ The speed at 65,536 tokens was timed with empty caches: it says nothing about qu
 3. **Experts for many readers.** One kernel for 32 rows on prompts, another for one to four readers.
 4. **Dense weights in 12 bits, without loss.** 1.29 GB becomes 1.03 GB, and every value is checked.
 5. **Attention in blocks** for long texts: all GPU cores work, and keys are read once instead of three times.
-6. **A drafter trained for the right model.** The published DFlash2 only breaks even on Base. On Instruct, which it was trained for, it adds about 65% on chat and 90% on code over the first 128 tokens. Every token stays the same.
+6. **A drafter trained for the right model.** The published DFlash2 drafters are made for Instruct. There the one by RedHatAI about doubles the speed on Python code and adds about 80% on reasoning over the first 128 tokens. On Base, the one by incoai only breaks even. Every token stays the same.
 
 ### What Lean did here
 
-91 theorems and lemmas, no `sorry`. They were used in four ways:
+97 theorems and lemmas, no `sorry`. They were used in four ways:
 
 | Use | What it gave us |
 |---|---|
@@ -69,10 +69,10 @@ To write several texts at once, put the path of one token id file per line in LI
 `engine/build/ix together MODEL.safetensors LIST COUNT`. Up to 8 share every step, and each comes out as if it ran alone.
 This is the Base model. It continues text and does not follow instructions.
 
-**To ask questions, use the Instruct model** with [its drafter](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2). The setup takes about 3 minutes, trains nothing, and keeps its files apart in `engine/build-instruct`:
+**To ask questions, use the Instruct model** with [the drafter by RedHatAI](https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2). [The one by incoai](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2) also works and is about 7% slower. The setup takes about 3 minutes, trains nothing, and keeps its files apart in `engine/build-instruct`:
 
 ```sh
-CHAT=/path/to/Inkling-2-Mini; DRAFTER=/path/to/Inkling-2-Mini-DFlash2/model.safetensors
+CHAT=/path/to/Inkling-2-Mini; DRAFTER=/path/to/RedHatAI-DFlash2/model.safetensors
 
 bash engine/setup_instruct.sh $CHAT $DRAFTER
 IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat $CHAT "How does a hash map handle collisions?"
@@ -85,7 +85,7 @@ It thinks first, then answers. `--effort 0` asks for the least thinking.
 | `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
 | `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
-| `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Needs a table: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
+| `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
 
 Other commands (profile, trace, state and more) are listed at the top of [engine/main.swift](engine/main.swift).
@@ -252,7 +252,7 @@ sequenceDiagram
 A guess is kept only if the engine would have picked the same token. A bad guess costs time and never changes the text.
 
 - **Copying** (on by default): used when the last 8 tokens appeared before. 2.0 to 2.8 times faster on repeating text, no change on fresh text [M].
-- **Neural drafter** (off by default): the published one was trained for the Instruct model. There it writes the first 128 tokens at 121 to 139 tokens/s instead of 72 to 74, on 14 of 14 prompts [M]. On Base it gains about 1.5% on fresh text [E].
+- **Neural drafter** (off by default): the published ones were trained for the Instruct model. There the RedHatAI drafter writes the first 128 tokens of 14 prompts at 126 (reasoning) to 145 (Python code) tokens/s, against 68 to 70 without it in an earlier series [M]. In one shared series it beat the incoai drafter by 7 to 8% [M]. On texts of 2,000 to 10,000 tokens the two tie [M]. On Base the incoai drafter gains about 1.5% on fresh text [E].
 
 #### One real round, as the GPU ran it
 
@@ -383,6 +383,7 @@ flowchart TB
 | A 4-bit expert sum, before its two final factors, is an exact 64-bit integer, in any order of its blocks | proved, not used by a kernel yet | [ExactExpert](lean/spec/IxSpec/ExactExpert.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time, each token reads only its window, the GPU repeats itself, and a step's token numbers do not change before it ran | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Several texts at once: each ends as if it ran alone, whatever the schedule | proved, if each text has its own state | [Together](lean/spec/IxSpec/Together.lean) |
+| Time of a drafting round, and the most that each idea can save | arithmetic proved. The time model is a fit to measured checks and is tested on three other runs, not proved | [Round](lean/spec/IxSpec/Round.lean) |
 | Global attention in blocks: no change up to 4,096 positions, every position counted once beyond | proved | [Blocks](lean/spec/IxSpec/Blocks.lean) |
 | 12-bit packing gives back every value of a row whose exponents span at most 16 values. Other rows stay unpacked | proved | [RowWindow](lean/spec/IxSpec/RowWindow.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
@@ -458,6 +459,7 @@ flowchart LR
 | 15 | A step for 8 tokens costs about 3 single steps, and nothing ties those tokens to one text | One set of caches per text. [Proof](lean/spec/IxSpec/Together.lean) that the schedule cannot change a text | 8 texts at once: 212 tokens/s in total |
 | 16 | Experts with one to four readers fetched their inputs again for every row | Two rows per thread share one read | 8 texts at once 212 → 235 tokens/s, same tokens |
 | 17 | Past 1,024 tokens, attention read memory at a seventh of its speed: 24 groups for 40 cores, each key read three times. [Evidence](probes/context/README.md) | Blocks of 4,096 positions, three query heads per group | At 65,536 tokens 46 → 22 ms per token |
+| 18 | In checks of up to 8 tokens, experts with 5 to 8 readers took 8.4 ms for 1.6 ms of reads | Two narrow jobs instead of one wide one, and the RedHatAI drafter | Python code 133 → 145, reasoning 112 → 126 tokens/s, same tokens |
 
 All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
 

@@ -6,7 +6,7 @@ from . import ops
 
 GLOBAL = {5, 11, 17, 23}
 VOCAB = 200058
-DRAFT_FEATURE_VISITS = {5, 23, 41}  # the residual before these visits feeds the drafters
+DRAFT_FEATURE_VISITS = {5, 23, 41}  # the residual before these visits feeds the incoai drafter
 QK_LIMIT, REL_LIMIT = F32(22.627416997969522), F32(8)
 
 

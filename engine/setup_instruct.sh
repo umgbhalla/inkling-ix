@@ -1,8 +1,9 @@
 #!/bin/bash
+# DFLASH2 is the RedHatAI file (faster) or the incoai file. The table in OUT_DIR is fitted to it, so use one OUT_DIR per drafter.
 # Everything Inkling-2-Mini (Instruct) needs, in its own folder. About 3 minutes and 2.5 GB. Needs uv.
 #   engine/setup_instruct.sh MODEL_DIR DFLASH2.safetensors [OUT_DIR]      OUT_DIR: default engine/build-instruct
 set -euo pipefail
-[ $# -ge 2 ] || { sed -n 2,3p "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n 2,4p "$0"; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"; model="$1"; weights="$1/model-00001-of-00001.safetensors"; drafter="$2"; out="${3:-$here/build-instruct}"
 bash "$here/build.sh" "$out"
 out="$(cd "$out" && pwd)"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

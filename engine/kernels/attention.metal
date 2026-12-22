@@ -184,9 +184,11 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
 }
 
 // All tokens share the same visit's caches. A zero window means global attention.
-// Each threadgroup handles all 3 query heads sharing one KV head, reusing each
-// K/V load across the 3 heads; grid slots head>=8 return immediately.
+// One active group handles the three query heads that share a KV head.
+// Long chunks launch only active groups. Keep the original pitch for short
+// steps and for hosts that dispatch the original kernel by name.
 struct AttnChunkArgs { uint pos, stride, cap, window; };
+template <uint Pitch>
 kernel void attention_chunk(device const float4 *q [[buffer(0)]],
                             device const ushort4 *K [[buffer(1)]],
                             device const ushort4 *V [[buffer(2)]],
@@ -199,9 +201,9 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
                             uint group [[threadgroup_position_in_grid]],
                             uint sg [[simdgroup_index_in_threadgroup]],
                             uint lane [[thread_index_in_simdgroup]]) {
-    uint g = group % 24;
+    uint g = group % Pitch;
     if (g >= 8) return;
-    uint t = group / 24, off = t * a.stride;
+    uint t = group / Pitch, off = t * a.stride;
     uint pos = a.pos + t;
     uint first = a.window && pos + 1 > a.window ? pos + 1 - a.window : 0;
     bool dyn = a.window == 0;
@@ -313,6 +315,13 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     FINAL_HEAD(2, h2, top2, acc2)
 #undef FINAL_HEAD
 }
+
+template [[host_name("attention_chunk")]] kernel void attention_chunk<24>(
+    device const float4 *, device const ushort4 *, device const ushort4 *, device const float *,
+    device const float *, device const float4 *, device float *, device float4 *, constant AttnChunkArgs &, uint, uint, uint);
+template [[host_name("attention_chunk_compact")]] kernel void attention_chunk<8>(
+    device const float4 *, device const ushort4 *, device const ushort4 *, device const float *,
+    device const float *, device const float4 *, device float *, device float4 *, constant AttnChunkArgs &, uint, uint, uint);
 
 // Fused attention-output projection (wo_ud, as gemv does it) + static short conv. Saves one barrier per visit.
 struct WoConvArgs { uint cols, pos; };

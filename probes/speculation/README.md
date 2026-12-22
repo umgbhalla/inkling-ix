@@ -34,3 +34,21 @@ with GPU step costs measured by probes/chunk-mm/steps.swift [M]: 1 to 6 tokens 1
 - The confidence can be trusted: 0.9 and above is right 88% of the time, 0.5 to 0.7 45%, 0.3 to 0.5 30% [M].
 - The replay leaves out CPU time between steps, 2 to 4 ms when a step cannot be encoded ahead [M]. The host must hide it behind the drafter.
 - The confidence table for each text comes from the other seven.
+
+## In the engine, 2026-12-22
+engine/Drafter.swift runs the drafter on the GPU: 3.2 ms for 7 guesses [M], against 8.3 ms before its shortlist used a rank-512 stand-in for
+the output head [M]. On four texts it keeps the same number of guesses as ref/ixref/dflash2.py at 97.5% of positions or more [M]. Tokens are the same with and without it in every run so far.
+
+The first eight texts were kind. 13 more, not used for any setting, gave this [E, replay with 3.3 ms per call and 0.9 ms of CPU per round]:
+
+| Texts | Without | With | Range |
+|---|---|---|---|
+| 8 first texts and 10 fresh ones | 67.1 tok/s | 70.1 | 61 to 84 |
+| 10 fresh ones only | 67.1 | 68.1 | 63 to 84 |
+| perfect length, 13 fresh | 67.1 | 94.8 | |
+
+- Three fresh texts repeat themselves. Copy drafting already covers those, so they are left out of the first two rows.
+- The confidence holds on fresh text: predicted 0.89, seen 0.90 in the top class, and no class is off by more than 0.08 [M].
+- So the length choice is fine and the drafter is the limit. It was trained for Instruct. On Base it is about break-even, and stays off unless
+  IX_DRAFTER names its file. Training it on Base is the next step that could pay.
+- Real runs on one C and one Python text: 67.0 -> 71.2 and 75.5, 66.9 -> 76.5 and 76.1 tok/s [M]. Both are among the first eight.

@@ -28,7 +28,7 @@ func makeHalf(_ n: Int) -> MTLBuffer {
   for i in 0..<n { p[i] = UInt16((0x3c00 + (i % 17) * 7) & 0xffff) }
   return b
 }
-let sizes = [H*4, H*4, 4*H*4, 4*H*4, 8192*2, 8192*2, 32*4, 32*4, kvRows*1024*2, kvRows*1024*2,
+let sizes = [H*4, H*4, 32*H*4, 32*H*4, 8192*2, 8192*2, 32*4, 32*4, kvRows*1024*2, kvRows*1024*2,
              H*4, 384*4, H*2, 384*2, 16*1024*2, 24*4, 3072*4, 3072*4, H*4, 24*cap*4]
 let bufs = sizes.map { _ in makeFloat(1, 0) } // placeholder
 // allocate typed buffers directly

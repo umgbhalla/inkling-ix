@@ -188,6 +188,14 @@ def int_op(op, n):
         return mk(f"{op}:{n}", a, b)
     return g
 
+def rotate(n):
+    """Rotate left, as Metal defines it."""
+    def g(a, k):
+        if type(k) is not int: return mk(f"rotate:{n}", a, k)
+        b = bits_of(a, n); k %= n
+        return from_bits(b[n - k:] + b[:n - k])
+    return g
+
 def int_fn(name, n, f):
     return lambda *a: f(*a) & ((1 << n) - 1) if all(type(x) is int for x in a) else mk(f"{name}:{n}", *a)
 
@@ -606,6 +614,8 @@ class Function:
         if m:
             s = (lambda v: signed(v, 32)) if m[2] == "s" else (lambda v: v); pick = {"min": min, "max": max, "clamp": lambda a, lo, hi: min(max(a, lo), hi)}[m[1]]
             return [f"{dst} = {self.bind(int_fn(m[1] + m[2], 32, lambda *a: pick(*map(s, a))))}({', '.join(args)})"]
+        m = re.match(r"air\.rotate\.(?:v\d)?i(\d+)$", name)
+        if m: return [f"{dst} = each({self.bind(rotate(int(m[1])))}, {', '.join(args)})"]
         if name.startswith("air.dot."): return [f"{dst} = mk('dot', *{args[0]}, *{args[1]})"]
         m = re.match(r"air\.(fma|sqrt|exp|log|tanh|fmax|fmin|fabs|rint|ldexp|fast_\w+)\.(v\d)?f32", name)
         if m: return [f"{dst} = each(lambda *a: mk({m[1]!r}, *a), {', '.join(args)})" if m[2] else f"{dst} = mk({m[1]!r}, {', '.join(args)})"]

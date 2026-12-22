@@ -1,10 +1,25 @@
-probes/.bin/
-probes/.lease/
-.comms/
-lean/**/.lake/
-__pycache__/
-*.npz
-
-/.bus/
+# Built by our scripts, never by hand
 /engine/build/
 /vectors/
+lean/**/.lake/
+__pycache__/
+*.pyc
+*.o
+*.air
+*.metallib
+*.native
+*.dSYM/
+*.gputrace/
+probes/.bin/
+/probes/bw
+/probes/device
+
+# Local state of the agents and of the probe harness
+.comms/
+/.bus/
+probes/.lease/
+.DS_Store
+
+# Large or throwaway data. Evidence that a page cites is added with git add -f.
+*.npz
+/probes/results/clean/ixl-*/

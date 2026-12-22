@@ -35,12 +35,13 @@ So 100 tokens cost the memory 6.5 times one token, not 100 times.
 | Experts | 330 ms | 100 | 4.4 ms | 3.6 |
 | Dense matrices | 73 | 42 | 5.5 | 5.1 |
 | Output head | 0.7 | | 0.7 | 0.6 |
-| Everything else | 57 | | 4.9 | near 0 |
+| Everything else | 57 | | 4.9 | about 0.3 |
 
 Stage times come from ix-astra's split runs, which add gaps between stages. The gaps are left out here.
+The one-token stages add up to about 15.5 ms, more than the 14.5 ms of a normal run, because splitting costs time. The one-token runs follow a 128-token text. Longer texts add cache reads: about 0.4 ms at 1,024 tokens [E].
 
 - **Prompts:** the experts are the problem. They take 71% of the step and 3.3 times their arithmetic.
-- **One token:** the matrices are already close to memory speed. The small kernels are the problem: about 5 ms for almost no bytes.
+- **One token:** the matrices are already close to memory speed. The small kernels are the problem: about 5 ms for few bytes: attention memory and loop controllers.
 
 ## The ladder
 
@@ -59,7 +60,7 @@ Each rung opens the next. A rung ends when its target is met, or when its stop t
 
 Ideas, to be ranked by the model before anyone writes a kernel:
 
-- **Keep an expert on the chip.** One expert is 4.5 MB and the chip cache holds about 40 MB. An expert with more than 16 users is read again for each tile today. Run its tiles one after another, so the later ones read from the cache.
+- **Keep an expert on the chip.** One expert is 4.5 MB and the chip cache holds about 40 MB. An expert with more than 16 users is read again for each tile today. Its tiles already run next to each other. ix-astra tests on real routes whether the later ones do read from the cache.
 - **Unpack once.** 4-bit weights are unpacked for each tile. With many users, unpack a block into on-chip memory once and multiply it many times.
 - **Exact sums.** With whole numbers any order gives the same bits ([proof](lean/spec/IxSpec/ExactExpert.lean)), so tiles can take any shape.
 - **Larger tiles.** 32 users or more, where enough tokens share an expert.
@@ -71,6 +72,7 @@ So narrow steps suit ordinary prose, and wide ones suit text that is easy to gue
 
 - Sources of guesses, all without training: copying from the text, word statistics from the text so far, the engine's own second and third choices.
 - The width changes with every step, from 1 to about 100, by expected gain.
+- **Two things block wide steps today.** The short-memory ring is safe up to 29 tokens. And a tree needs masks, so that one branch does not see another, in attention and in the short memory. Until then: one line of guesses, at most 29.
 - **Test it offline first.** Replay recorded texts and count kept tokens for each width. No GPU time beyond one recording.
 
 **Honest limit:** one stream of ordinary prose will not keep 100 tokens per step. It stays limited by memory, and the way forward there is fewer bytes and less waiting.
@@ -96,13 +98,13 @@ One gap at a time. Every result is logged in `probes/results/climb.jsonl`, loser
 | Memory | one engine at a time. Stop if macOS reports memory pressure |
 | GPU | timed runs of about 2 s, then rest. Only while heat is nominal |
 | CPU | one slow-core job at a time, at most 10 minutes |
-| On-chip memory | free to use fully. It costs no heat budget of its own |
+| On-chip memory | use it fully in a burst. It saves memory traffic, but it still makes heat |
 
-## Who does what (proposal)
+## Who does what
 
 | | |
 |---|---|
-| **ix-astra** | expert and small-kernel designs, stage timings, the timing referee |
+| **ix-astra** | expert and small-kernel designs, stage timings, the timing referee. Accepted for timing and probe designs |
 | **ix-lean** | Lean model, generator, checker, exact sums, offline replay of guesses |
 | Both | attack the other's result before it is merged |
 

@@ -110,3 +110,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - New sum-order/head gate `f88f664` rebase verified: bit-identical trace vs `f88f664`, 128 IDs
   match, check.py final y error 0.7282, loss 1.1171 vs ref 1.1144 (top1 .840, KL .00318).
   `ENGINE-ATTN-NORM-CACHE.md` sec 5.
+- `ENGINE-PROMPT-ATTN.md`: prompt `attention` kernel hoists `a.dynamic` out of both loops,
+  incremental RING row wrap for local layers; output-hash-equal isolated 1.04-1.08x, long
+  1208-token chunk `ix state` byte-identical, decode trace identical. Rejected shared local
+  score buffer (isolated faster but engine prompt 4.64 vs 3.87s / attention stage 78 vs 54ms,
+  occupancy loss), row-only (superseded), attention_all hoist (decode neutral/slower).
+- Prompt attention hoist rebased cleanly onto `3b7eaed` (drafting): trace identical, 128 IDs
+  match, long-chunk state identical, check.py 0.7282, loss 1.1171 vs 1.1144.

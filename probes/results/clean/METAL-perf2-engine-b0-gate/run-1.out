@@ -1,0 +1,3 @@
+prompt 26 tokens in 0.30 s | decode 127 tokens: 69.0 tok/s, 14.49 ms wall, 14.48 ms GPU per token
+STATE_CHUNK_IDENTICAL=0
+     801 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b0_ids.txt

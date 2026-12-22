@@ -8,9 +8,10 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 
 | | inkling-ix | llama.cpp, same Mac |
 |---|---:|---:|
-| Writing text | **69 tokens/s** [M] | 42.6 [M] |
+| Writing text | **73 tokens/s** [M] | 42.6 [M] |
+| Writing 8 texts at once | **about 177 tokens/s in total**, 22 per text [M] | not measured |
 | Writing text that repeats itself | **81 to 166 tokens/s** in the main test, 240 at best [M] | not measured |
-| Reading a 1,208-token prompt | **430 tokens/s** [M] | 360 [M] |
+| Reading a 1,208-token prompt | **636 tokens/s** [M] | 360 [M] |
 | Loss against our CPU reference, 1,600 tokens | **−0.0030 ± 0.0064 nats**, no visible loss [M] | not measured |
 
 Every number carries a label: [M] measured here, [S] from a source, [E] estimated.
@@ -28,15 +29,20 @@ MODEL=/path/to/Inkling-2-Mini-Base
 
 bash engine/build.sh                                   # builds engine/build/ix and ix.metallib
 uv run --with numpy python engine/build_head.py $MODEL/model-00001-of-00001.safetensors   # once: table for the fast output head
+python3 engine/build_packed.py $MODEL/model-00001-of-00001.safetensors   # once, optional: 12-bit attention weights, 1 GB
 uv run --with tokenizers==0.23.1 python engine/ix.py $MODEL "The lighthouse keeper" 64
 ```
 
-Without the table from the second step, the engine falls back to the full output head: same tokens, slower.
+Without the files from the second and third step, the engine reads the original weights: same tokens, slower.
+
+To write several texts at once, put the path of one token id file per line in LIST:
+`engine/build/ix together MODEL.safetensors LIST COUNT`. Up to 8 share every step, and each comes out as if it ran alone.
 This is the Base model. It continues text and does not follow instructions.
 
 | Setting | Effect |
 |---|---|
 | `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
+| `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Off by default, about break-even on Base. Needs a table from `engine/build_drafter.py` |
 
@@ -329,6 +335,9 @@ flowchart LR
 | 10 | Changing only the order of additions moves predictions as far as the reference does. [Evidence](probes/results/LONG-ACCURACY.md) | A control run next to every long accuracy test | The gap to the reference is explained, no visible loss |
 | 11 | Writing down the assumptions of a proof exposes host bugs | Drafting loop proved. Each step now owns its token numbers | One bug fixed that no test had hit |
 | 12 | Kernels re-read the same values, and prompt chunks sent one GPU command per token | Values kept in registers, loops unrolled, one command per chunk | Writing 66.5 → 69, prompts 401 → 430 tokens/s, then about 7% less prompt time in a paired test |
+| 13 | Experts with many readers in a prompt chunk were served 8 rows at a time | 32 rows per group, with the tile plan proved to write every row once | 1,208-token prompt 2.49 → 1.90 s, 485 → 636 tokens/s, same tokens |
+| 14 | 81% of the dense attention rows fit in 12 bits per value without loss | Packed copy, every value checked when it is built | Writing 68 → 73 tokens/s, same tokens |
+| 15 | A step for 8 tokens costs about 3 single steps, and nothing ties those tokens to one text | One set of caches per text. [Proof](lean/spec/IxSpec/Together.lean) that the schedule cannot change a text | 8 texts at once: about 177 tokens/s in total |
 
 All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
 
@@ -338,20 +347,20 @@ All results are [M] unless marked. The first controller change altered some orde
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
 xychart-beta
   title "Writing, tokens per second (llama.cpp: 42.6)"
-  x-axis ["first run", "controllers", "router", "5-bit head", "rounding", "experts", "one order", "loops"]
+  x-axis ["first run", "controllers", "router", "5-bit head", "rounding", "experts", "one order", "loops", "12 bits"]
   y-axis "tokens/s" 0 --> 80
-  bar [32.4, 41.8, 53.3, 56.7, 62, 65.8, 66.5, 69]
-  line [42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6]
+  bar [32.4, 41.8, 53.3, 56.7, 62, 65.8, 66.5, 69, 73]
+  line [42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6]
 ```
 
 ```mermaid
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
 xychart-beta
   title "Reading a 1,208-token prompt, tokens per second (llama.cpp: 360)"
-  x-axis ["one by one", "32 at a time", "128", "256, matrix unit", "thin tiles", "parallel chains"]
-  y-axis "tokens/s" 0 --> 480
-  bar [49, 195, 280, 365, 401, 430]
-  line [360, 360, 360, 360, 360, 360]
+  x-axis ["one by one", "32 at a time", "128", "256, matrix unit", "thin tiles", "parallel chains", "32-row experts"]
+  y-axis "tokens/s" 0 --> 680
+  bar [49, 195, 280, 365, 401, 430, 636]
+  line [360, 360, 360, 360, 360, 360, 360]
 ```
 
 The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to half, so these are runs at normal clock.
@@ -360,7 +369,8 @@ The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to 
 
 | Idea | Finding |
 |---|---|
-| Losslessly compressed weights | 27% smaller, same bits, but not faster to read on the GPU |
+| Losslessly compressed expert weights | 3.97 bits of information in 4 bits: nothing to gain |
+| Attention on the matrix unit | 4 times faster alone, but its one-token form is slower and would cost writing speed |
 | Skipping expert columns with zero input | Proved exact, but saves at most 12.7% of the bytes |
 | Drafting with one loop pass of the model itself | A guess would cost 0.58 of a full step [E] |
 

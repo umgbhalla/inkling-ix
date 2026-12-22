@@ -52,3 +52,6 @@ The first eight texts were kind. 13 more, not used for any setting, gave this [E
 - So the length choice is fine and the drafter is the limit. It was trained for Instruct. On Base it is about break-even, and stays off unless
   IX_DRAFTER names its file. Training it on Base is the next step that could pay.
 - Real runs on one C and one Python text: 67.0 -> 71.2 and 75.5, 66.9 -> 76.5 and 76.1 tok/s [M]. Both are among the first eight.
+- Later the same day, C text: 69.0 and 87.2 with, 68.4 and 68.7 without [M]. The spread shows how much single runs can mislead here.
+- A bug could change tokens: ids of steps encoded ahead shared 16 slots and could be overwritten. Found by ix-astra in review, never seen in a
+  run, fixed (each step owns its ids) and tested in engine/tests/prompt_ids.swift.

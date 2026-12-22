@@ -13,8 +13,8 @@ Assumed, not proved here:
   Tested bit for bit; the matrix part is in SumOrder. (Prompt chunks keep only the last 4 conv inputs, which is enough.)
 * `reads`: position `t` looks only at rows of positions before `t` that lie in the window.
 * The step is a function of memory and token ids: the GPU repeats itself, steps run in the order they were committed, and
-  nobody changes the token ids of a step before it has read them. ix-astra found a case where the host broke the last
-  point (ids of steps encoded ahead), so this one is a duty of main.swift and Engine.swift, with its own test.
+  nobody changes the token ids of a step before it has read them. The host once broke the last
+  point (found by ix-astra). Now every step owns the storage of its ids, see engine/tests/prompt_ids.swift.
 
 How the engine fits in:
 * The first three tokens read conv inputs from before the text, which are zero. Take three padding positions in front

@@ -20,6 +20,7 @@ Nothing here was run. [tomascupr](https://github.com/tomascupr/inkling-mini-mac-
 - **A format-aware variant without that loss [E]:** a 4-bit code has 2 significant bits and its scale 4, so code x scale needs at most 6 and fits BF16 exactly.
   Multiply with that, and apply the layer factor once to the finished sum. That removes one rounding per weight and halves the space for unpacked weights.
   It gives other bits than today, so the one-token kernel must change with it, with a proof and a loss test. Range checked over all 4,064 products of a code and a finite scale: they need 6 bits and lie between 2^-10 and 2,688, so BF16 **and FP16** hold every one exactly. No Lean proof yet.
+  **Tested by ix-astra: 23 of 73,728 real outputs change after rounding [M]. Parked while the same bits come first.** The inputs are not all BF16 either, so only the weights could use the short format.
 - Both formats reach the same peak on our matrix units (15.6 TFLOPS [M]). A gain can only come from less space, fewer loads and less unpacking.
 
 ## Longer steps are not the main lever

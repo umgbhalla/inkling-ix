@@ -23,13 +23,13 @@ def same(a, b, name="output"):
 def total(*results):
     return sum(n for n, _ in results), next((w for _, w in results if w), None)
 
-def experts(M, nv, users, count, cols, row_group, name="expert", threads=32, file="moe"):
-    """One tile of the chunk kernel against expert_nvfp4 or expert_mxfp8, for each of its users. name and file: another tile kernel."""
+def experts(M, nv, users, count, cols, row_group, name="expert", threads=32, file="moe", rows=None):
+    """One tile of the chunk kernel against expert_nvfp4 or expert_mxfp8, for each of its users. name, file, rows: another tile kernel and its rows per threadgroup."""
     codes, scales = IN("codes", bytewise=True), IN("scales", bytewise=True); amax, denom, x, fp8 = IN("amax"), IN("denom"), IN("x"), IN("fp8")
     per_slot, E, kind = int(cols != H), 77, "nvfp4" if nv else "mxfp8"
     items = [t * 8 + t * 3 % 8 for t in range(count)]; items += [items[-1]] * (16 - count)
     a, b = Memory("y"), Memory("y"); w = dict(codes=codes, scales=scales, amax=amax, denom=denom, fp8=fp8)
-    rows = 16 if users >= 8 else 4
+    rows = rows or (16 if users >= 8 else 4)
     launch(M[file], f"{name}_{kind}_{users}", dict(w, tiles=constants(E, count, *items), x=x, y=a, a=(cols, per_slot, S)), [(row_group, 0)], threads)
     for item in items[:count]:
         t, slot = divmod(item, 8); ids = constants(*[E if k == slot else 5 for k in range(8)])

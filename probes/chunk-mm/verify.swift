@@ -343,7 +343,7 @@ func experts(nv: Bool, cols: Int) throws {
         let active = Array(items.prefix(count).reversed())
         let tile = [0, count] + active + Array(repeating: active.last!, count: 16 - count)
         let chunk = output(16 * pitch)
-        try run(kernel, weights + [buffer(tile.map { UInt32($0) }), input, chunk, args(cols, perSlot, pitch), table], rows / (width < 8 ? 4 : 16))
+        try run(kernel, weights + [buffer(tile.map { UInt32($0) }), input, chunk, args(cols, perSlot, pitch), table], rows / (width < 8 ? 8 : 16))
         var slab = [UInt32](repeating: .max, count: 16 * pitch)
         for item in active {
             let t = item / 8, base = t * pitch + item % 8 * H

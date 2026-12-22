@@ -282,7 +282,7 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
     }
     if (e == 0) {
         UNROLL for (uint c = 0; c < 4; c++) {
-            grid[c * 3] = H / (c < 2 ? 16 : 4);  // rows per threadgroup
+            grid[c * 3] = H / (c < 2 ? 16 : THIN_ROWS);  // rows per threadgroup
             grid[c * 3 + 1] = total[c];
             grid[c * 3 + 2] = 1;
         }
@@ -291,50 +291,69 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
 
 struct TileArgs { uint cols, perSlot, stride; };
 
-// Four rows, eight chains per row. Load and decode each weight once for all actual users.
+// THIN_ROWS rows, eight chains per row, two rows per thread. A thread loads each input once for both of its rows
+// and decodes each weight once for all actual users.
 template <uint USERS, bool NVFP4>
 inline void thin_rows(device const uint *codes, device const uchar *scales,
                       device const float *amax, device const float *denom,
                       device const Tile &tile, device const float *x, device float *y,
                       constant TileArgs &a, device const float *fp8, uint group,
-                      uint tid, threadgroup float (*part)[32]) {
-    uint first = group * 4 + tid / 8, lane = tid % 8, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
-    ulong row = ulong(tile.expert) * H + first;
+                      uint tid, threadgroup float (*part)[THIN_ROWS * 8]) {
+    const uint R = THIN_ROWS / 4;
+    uint lane = tid % 8, mine = tid / 8 * R, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
     float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
-    device const uint *w = codes + row * words;
-    device const uchar *s = scales + row * (words / (NVFP4 ? 2 : 8));
+    device const uint *w[R];
+    device const uchar *s[R];
+    UNROLL for (uint r = 0; r < R; r++) {
+        ulong row = ulong(tile.expert) * H + group * THIN_ROWS + mine + r;
+        w[r] = codes + row * words;
+        s[r] = scales + row * (words / (NVFP4 ? 2 : 8));
+    }
     device const float4 *in[USERS];
-    float sum[USERS];
+    float sum[R][USERS];
     UNROLL for (uint t = 0; t < USERS; t++) {
         uint item = tile.item[t];
         in[t] = (device const float4 *)(x + item / 8 * a.stride + (a.perSlot ? item % 8 * a.cols : 0));
-        sum[t] = 0;
+        UNROLL for (uint r = 0; r < R; r++) sum[r][t] = 0;
     }
+    // Unrolling the long loops helps one or two users and hurts three or four.
     if (NVFP4) {
+        _Pragma("clang loop unroll_count(USERS <= 2 ? 4 : 1)")
         for (uint i = lane; i < words; i += 8) {
-            uint c = w[i];
-            float scale = fp8[s[i / 2]] * outer;
-            float2 v0 = e2m1_pair(c), v1 = e2m1_pair(c >> 4), v2 = e2m1_pair(c >> 8), v3 = e2m1_pair(c >> 12);
-            float4 lo = float4(v0.x, v1.x, v2.x, v3.x) * scale, hi = float4(v0.y, v1.y, v2.y, v3.y) * scale;
-            UNROLL for (uint t = 0; t < USERS; t++) sum[t] = chain(chain(sum[t], in[t][i * 2], lo), in[t][i * 2 + 1], hi);
+            float4 lo[USERS], hi[USERS];
+            UNROLL for (uint t = 0; t < USERS; t++) { lo[t] = in[t][i * 2]; hi[t] = in[t][i * 2 + 1]; }
+            UNROLL for (uint r = 0; r < R; r++) {
+                uint c = w[r][i];
+                float scale = fp8[s[r][i / 2]] * outer;
+                float2 v0 = e2m1_pair(c), v1 = e2m1_pair(c >> 4), v2 = e2m1_pair(c >> 8), v3 = e2m1_pair(c >> 12);
+                float4 first = float4(v0.x, v1.x, v2.x, v3.x) * scale, second = float4(v0.y, v1.y, v2.y, v3.y) * scale;
+                UNROLL for (uint t = 0; t < USERS; t++) sum[r][t] = chain(chain(sum[r][t], lo[t], first), hi[t], second);
+            }
         }
     } else {
+        _Pragma("clang loop unroll_count(USERS <= 2 ? 4 : 1)")
         for (uint b = lane * 4; b < words; b += 32) {
-            float scale = as_type<float>(uint(s[b / 8]) << 23);
+            float scale[R];
+            UNROLL for (uint r = 0; r < R; r++) scale[r] = as_type<float>(uint(s[r][b / 8]) << 23);
             UNROLL for (uint i = b; i < b + 4; i++) {
-                uchar4 c = as_type<uchar4>(w[i]);
-                float4 v = float4(fp8[c.x], fp8[c.y], fp8[c.z], fp8[c.w]) * scale;
-                UNROLL for (uint t = 0; t < USERS; t++) sum[t] = chain(sum[t], in[t][i], v);
+                float4 v[USERS];
+                UNROLL for (uint t = 0; t < USERS; t++) v[t] = in[t][i];
+                UNROLL for (uint r = 0; r < R; r++) {
+                    uchar4 c = as_type<uchar4>(w[r][i]);
+                    float4 m = float4(fp8[c.x], fp8[c.y], fp8[c.z], fp8[c.w]) * scale[r];
+                    UNROLL for (uint t = 0; t < USERS; t++) sum[r][t] = chain(sum[r][t], v[t], m);
+                }
             }
         }
     }
-    UNROLL for (uint t = 0; t < USERS; t++) part[t][tid] = sum[t];
+    UNROLL for (uint r = 0; r < R; r++) UNROLL for (uint t = 0; t < USERS; t++) part[t][(mine + r) * 8 + lane] = sum[r][t];
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (lane < tile.count) {
+    for (uint i = tid; i < THIN_ROWS * USERS; i += 32) {
+        uint row = i / USERS, t = i % USERS, item = tile.item[t];
+        if (t >= tile.count) continue;
         float total = 0;
-        for (uint i = 0; i < 8; i++) total += part[lane][tid - lane + i];
-        uint item = tile.item[lane];
-        y[item / 8 * a.stride + item % 8 * H + first] = bf(total);
+        for (uint c = 0; c < 8; c++) total += part[t][row * 8 + c];
+        y[item / 8 * a.stride + item % 8 * H + group * THIN_ROWS + row] = bf(total);
     }
 }
 
@@ -346,7 +365,7 @@ kernel void expert_thin(device const uint *codes [[buffer(0)]], device const uch
                         device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
                         uint tid [[thread_index_in_simdgroup]]) {
     device const Tile &tile = tiles[group.y];
-    threadgroup float part[USERS][32];
+    threadgroup float part[USERS][THIN_ROWS * 8];
     // The planner sends one or two users to a pair, three or four to a quad.
     // Select once per group so the inner loop has no checks for padding.
     if (tile.count == USERS) {

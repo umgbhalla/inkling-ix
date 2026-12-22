@@ -1,0 +1,7 @@
+probe=METAL-expert-thin-base run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-thin && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && IDS=/Users/umang/hub/umgbhalla/inkling-ix-perf/hyperion-evidence-df804da/greedy-128.ids && taskpolicy -b nice -n 19 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/tile-study $M engine/build/ix.metallib $IDS 128 forward
+wall_s=3.008
+pre_load=2.79 pre_gpu=0 post_load=2.81 post_gpu=0 max_other_cpu=33.7
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=251930676 after=251929608
+leases=gpu

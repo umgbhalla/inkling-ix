@@ -1,0 +1,7 @@
+probe=METAL-expert-thin-r2split6 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-thin && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && IDS=/Users/umang/hub/umgbhalla/inkling-ix-perf/hyperion-evidence-df804da/greedy-128.ids && for v in r2split r2split6 r2split6 r2split; do LIB=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/var_$v/ix.metallib; echo ==== $v; ARMS=all,thin2,thin4,matrix8 ROUNDS=2 THIN_TG_ROWS=8 taskpolicy -b nice -n 19 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/tile-study-quick $M $LIB $IDS 128 forward | rg 'elapsed (all|thin2|thin4|matrix8) '; done
+wall_s=5.201
+pre_load=1.68 pre_gpu=0 post_load=1.49 post_gpu=0 max_other_cpu=32.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=251167948 after=251167700
+leases=gpu

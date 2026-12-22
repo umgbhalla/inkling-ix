@@ -65,7 +65,7 @@ Copy drafting (Draft.swift): when the last 8 or more tokens already occurred ear
 one step and keeps those that equal the engine's own greedy picks. Tokens are the same with and without it (IX_DRAFT=0 turns it off).
 Proved for any drafter: lean/spec/IxSpec/DraftLoop.lean models the caches as the rings they are, with the rows of rejected guesses
 left in them, and shows that the decode loop prints exactly the tokens of plain decoding. It assumes that a step over several tokens equals
-one-token steps (tested bit for bit), that each position reads only the rows in its window, and that the GPU repeats itself. The Lean loop
+one-token steps (tested bit for bit), that each position reads only the rows in its window, that the GPU repeats itself, and that no step's token ids change before it ran. The Lean loop
 is written by hand after main.swift.
 
 Neural drafting (Drafter.swift, kernels/drafter.metal), off by default: IX_DRAFTER=path/to/DFlash2/model.safetensors. Build its shortlist table once with

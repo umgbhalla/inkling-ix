@@ -9,10 +9,19 @@ modelled with that garbage, and the loop of `engine/main.swift` is shown to prin
 for any drafter, any draft length and any mix of drafting, copying and pausing.
 
 Assumed, not proved here:
-* A step over several tokens equals the same tokens one at a time (tested bit for bit; the matrix part is in SumOrder).
-* `reads`: position `t` looks only at rows of positions before `t` that lie in the window. The first tokens also read
-  positions before the text; those slots still hold zero (`SumOrder.cold_start_reads_zero`).
-* The step is a function: the GPU gives the same bits for the same inputs.
+* A step over several tokens gives the picks, and the rows that are still read, of the same tokens one at a time.
+  Tested bit for bit; the matrix part is in SumOrder. (Prompt chunks keep only the last 4 conv inputs, which is enough.)
+* `reads`: position `t` looks only at rows of positions before `t` that lie in the window.
+* The step is a function of memory and token ids: the GPU repeats itself, steps run in the order they were committed, and
+  nobody changes the token ids of a step before it has read them. ix-astra found a case where the host broke the last
+  point (ids of steps encoded ahead), so this one is a duty of main.swift and Engine.swift, with its own test.
+
+How the engine fits in:
+* The first three tokens read conv inputs from before the text, which are zero. Take three padding positions in front
+  whose rows are zero. The engine's zeroed buffers are the memory after them. So position `t` of the text is `t + 3`
+  here, and its conv slot `t % 32` is `(t + 3 + 29) % 32`.
+* Global caches are read without limit. Their `window` is the context limit, 524,288.
+* The step that ends the prompt is a drafting step with no guesses. The program cuts the text at the length asked for.
 -/
 
 namespace IxSpec.DraftLoop
@@ -221,28 +230,28 @@ theorem good_prompt {K : ℕ} (hK : 1 ≤ K) (room : Roomy M K) (e : E) (p : Lis
 
 /-! ## The engine's sizes (KVLayout in Engine.swift) -/
 
-/-- Conv inputs: read 3 back, ring of 32, steps of at most 29 tokens. -/
-theorem conv_ring_roomy (r q : ℕ) (h : r < q) (hq : q < r + 3 + 29) : q % 32 ≠ r % 32 := by omega
+/-- Conv inputs: read 3 back, ring of 32, steps of at most 29 tokens. `c` shifts the positions. -/
+theorem conv_ring_roomy (c r q : ℕ) (h : r < q) (hq : q < r + 3 + 29) : (q + c) % 32 ≠ (r + c) % 32 := by omega
 /-- Local keys and values: 1023 back, ring of 1280, steps of at most 256 (guesses use at most 29). -/
-theorem local_ring_roomy (r q : ℕ) (h : r < q) (hq : q < r + 1023 + 256) : q % 1280 ≠ r % 1280 := by omega
-/-- Global keys and values: one row per position, no reuse. -/
-theorem global_roomy (r q : ℕ) (h : r < q) : q ≠ r := by omega
+theorem local_ring_roomy (c r q : ℕ) (h : r < q) (hq : q < r + 1023 + 256) : (q + c) % 1280 ≠ (r + c) % 1280 := by omega
 
-/-- The three kinds of cache in the engine. -/
+/-- The three kinds of cache in the engine: conv inputs, local keys and values, and global ones with a row for each
+position. -/
 def EngineCache (M : Machine S ℕ E τ) (s : S) : Prop :=
-  (M.window s = 3 ∧ ∀ t, M.slot s t = t % 32) ∨ (M.window s = 1023 ∧ ∀ t, M.slot s t = t % 1280) ∨ ∀ t, M.slot s t = t
+  (M.window s = 3 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 32) ∨ (M.window s = 1023 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 1280) ∨
+    Function.Injective (M.slot s)
 
-/-- **The engine's drafting loses nothing**, given the three assumptions at the top: read a prompt `p ++ [x]` from any
-starting memory, then run `n` steps of at most 29 tokens with any drafter. The text is that of plain decoding. -/
+/-- **The engine's drafting loses nothing**, given the assumptions at the top: read a prompt `p ++ [x]` (padding
+included), then run `n` steps of at most 29 tokens with any drafter. The text is that of plain decoding. -/
 theorem engine_eq_plain (M : Machine S ℕ E τ) (sizes : ∀ s, EngineCache M s) (e : E) (x₀ : τ)
     (drafter : (S → ℕ → E) → List τ → List τ) (n : ℕ) (m : S → ℕ → E) (p : List τ) (x : τ) :
     ∃ k, n ≤ k ∧ loop M 29 drafter n (feed M m 0 p).1 p [x] = NoLoss.gen (next M e x₀) k (p ++ [x]) := by
   have room : Roomy M 29 := by
     intro s r q h hq
-    rcases sizes s with ⟨hw, hs⟩ | ⟨hw, hs⟩ | hs
-    · rw [hs, hs]; exact conv_ring_roomy r q h (by omega)
-    · rw [hs, hs]; exact local_ring_roomy r q h (by omega)
-    · rw [hs, hs]; exact global_roomy r q h
+    rcases sizes s with ⟨hw, c, hs⟩ | ⟨hw, c, hs⟩ | hs
+    · rw [hs, hs]; exact conv_ring_roomy c r q h (by omega)
+    · rw [hs, hs]; exact local_ring_roomy c r q h (by omega)
+    · exact fun he => absurd (hs he) (by omega)
   exact loop_eq_plain M (by omega) room e x₀ drafter n _ p x
     (by simpa using good_prompt M (by omega) room e p m [] (good_start M e m))
 

@@ -1,0 +1,7 @@
+probe=ixperf-hp-pack-abba run=1 clean=1 reasons=none
+cmd=taskpolicy -b nice -n 19 python3.12 /tmp/ix-perf.EEIsGf9E/measure-head.py /Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors /Users/umang/hub/umgbhalla/inkling-ix-perf/head-pack-board /Users/umang/hub/umgbhalla/inkling-ix-perf/R-HEAD-PACK 8193 4 4096
+wall_s=8.841
+pre_load=1.93 pre_gpu=0 post_load=1.94 post_gpu=0 max_other_cpu=44.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=257206684 after=257206740
+leases=cpu,gpu,mem

@@ -8,7 +8,33 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ixref.head_screen import build_table  # noqa: E402
+from ixref.head_screen import _pack_codes, build_table  # noqa: E402
+
+
+def test_code_positions():
+    # Every signed five-bit value at each position, including both ends of
+    # the block and every byte crossing. Also check the legacy padded layout.
+    values = np.arange(-16, 16, dtype=np.int8)
+    blocks = np.stack([np.roll(values, shift) for shift in range(32)])
+    for rows in (blocks, blocks[:, ::-1], blocks[:, :16]):
+        expected = bytearray()
+        for row in rows:
+            raw = 0
+            for j, v in enumerate(row):
+                raw |= (int(v) & 31) << (j * 5)
+            expected += raw.to_bytes(20, "little")
+        packed = _pack_codes(rows, 5)
+        assert packed.shape == (len(rows), 20) and packed.dtype == np.uint8
+        assert packed.tobytes() == expected
+
+    # The experimental four-bit layout still uses a five-bit mask on the
+    # low nibble. The high nibble is truncated at the byte boundary.
+    for rows in (blocks, blocks.clip(-7, 7)):
+        expected = b"".join(
+            bytes(((int(lo) & 31) | (int(hi) << 4)) & 255 for lo, hi in zip(row[::2], row[1::2]))
+            + bytes(4) for row in rows
+        )
+        assert _pack_codes(rows, 4).tobytes() == expected
 
 
 def test_head_table():
@@ -59,4 +85,5 @@ def test_head_table():
 
 
 if __name__ == "__main__":
+    test_code_positions()
     test_head_table()

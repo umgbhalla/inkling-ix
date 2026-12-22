@@ -71,6 +71,32 @@ def _quantize_rows(w, block, limit, gamma):
     return codes, scale, _row_errors(w, work.reshape(w.shape), gamma)
 
 
+def _pack_codes(codes, bits):
+    """Encode each signed block in little-endian order for head_screen5f."""
+    block = codes.shape[1]
+    if bits == 5 and block == 32:
+        # Each group of eight codes ends on a byte boundary. Match one Metal
+        # lane and write each whole byte once. The shifts operate on uint8.
+        a, b, c, d, e, f, g, h = (codes.view(np.uint8) & 31).reshape(-1, 8).T
+        out = np.empty((len(a), 5), dtype=np.uint8)
+        out[:, 0] = a | (b << 5)
+        out[:, 1] = (b >> 3) | (c << 2) | (d << 7)
+        out[:, 2] = (d >> 1) | (e << 4)
+        out[:, 3] = (e >> 4) | (f << 1) | (g << 6)
+        out[:, 4] = (g >> 2) | (h << 3)
+        return out.reshape(-1, 20)
+
+    # Keep the existing layout and zero padding for experimental parameters.
+    packed = np.zeros((len(codes), 20), dtype=np.uint8)
+    for j in range(block):
+        byte, shift = divmod(j * bits, 8)
+        part = (codes[:, j] & 31).astype(np.uint16) << shift
+        packed[:, byte] |= (part & 255).astype(np.uint8)
+        if shift + bits > 8:
+            packed[:, byte + 1] |= (part >> 8).astype(np.uint8)
+    return packed
+
+
 def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, block=DEFAULT_BLOCK):
     """Quantize unembed[0:rows, :] into the fast-packed 5-bit screen table."""
     out = pathlib.Path(out_dir)
@@ -91,17 +117,7 @@ def build_table(model_path, out_dir, rows=VOCAB, bits=DEFAULT_BITS, chunk=4096, 
         r = end - start
         codes, s16, errors = _quantize_rows(widen_bf16(raw[start:end]), block, L, gamma)
         err_mm[start:end] = errors
-        packed = np.zeros((r * nb, 20), dtype=np.uint8)
-        for j in range(block):
-            v = (codes.reshape(-1)[j::block] & 31).astype(np.uint16)
-            bitpos = j * bits
-            byte = bitpos >> 3
-            sh = bitpos & 7
-            part = (v << sh).astype(np.uint16)
-            packed[:, byte] |= (part & 0xFF).astype(np.uint8)
-            if sh + bits > 8:
-                packed[:, byte + 1] |= ((part >> 8) & 0xFF).astype(np.uint8)
-        codes_mm[start:end] = packed.reshape(r, nb * 20)
+        codes_mm[start:end] = _pack_codes(codes, bits).reshape(r, nb * 20)
         scales_mm[start:end] = s16.reshape(r, nb).view(np.uint16)
     meta = {
         "D": int(D), "rows": int(rows), "nb": int(nb), "bits": int(bits),

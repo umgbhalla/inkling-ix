@@ -185,3 +185,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-MICRO-REJECTS.md`: 87da49d reprofile 69.8 tok/s/14.26ms, attention_all .779ms,
   check 0.7282/loss 1.1171 vs1.1144; rejected warp-shuffle source sums (res slower, norm
   +3% only).
+- `ENGINE-MICRO-REJECTS.md`: fresh 5f4eb6e reprofile 68.7 tok/s/14.49ms (long 2.85s,
+  attention_all 3.615ms), gate 69.2 tok/s/14.44ms with check 0.7282/loss 1.1171 vs1.1144
+  and chunk-state identical; rejected query shared-r (0.80-0.88x short, neutral long).

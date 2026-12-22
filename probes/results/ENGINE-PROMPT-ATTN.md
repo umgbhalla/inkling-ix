@@ -221,3 +221,28 @@ chunk kv_store across ring wrap / >1024), `LONG_DECODE_IDS_IDENTICAL=0`; `engine
 final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token
 1.000, KL 0.00318. Latest profile at `715ba11` (`METAL-perf2-engine-reprofile-715`):
 67.5 tok/s / 14.74 ms GPU, attention_all 1.004 ms.
+
+## 12. `attention_chunk`: fuse 3 query heads sharing one KV head per threadgroup [M]
+
+Prompt chunk `attention_chunk` (24*n threadgroups, 256 threads) now maps only groups 0..7 of each
+24-group token slot to work (head>=8 return immediately) and computes the three query heads
+`3*kv, 3*kv+1, 3*kv+2` sharing one KV head in one threadgroup: each K/V `ushort4` load and
+`widen` is reused across the 3 dot products / 3 V accumulations, with `tops/zs/accs` arrays
+sized [3]. Exact per-head arithmetic, score/V order, biases, softmax, final reduction and output
+writes are unchanged. New harness `probes/metal-undoc/attention_chunk_ab.swift`.
+Isolated hash-equal ABBA (`METAL-perf2-attn-chunk3`, n=8 tokens, 2 runs, output AND score hashes):
+```
+local  pos900 win1024: 119.37->116.36 us 1.026x / 119.86->116.63 1.028x
+global pos1200 win0 : 151.61->148.40 us 1.022x / 151.27->148.30 1.020x
+short  pos300 win1024: 48.61->46.18 us 1.053x / 47.35->46.82 1.011x
+```
+Engine prompt chunk profile (`METAL-perf2-engine-chunk3-profile-gate`, baseline a428
+`METAL-perf2-engine-reprofile-a428`): `attention_chunk` **37.463 -> 31.156 ms** (48x780.5 ->
+649.1 us, -16.8%), prompt chunk stages 448.775 -> 442.825 ms; long prompt 1196 tokens
+**2.45 -> 2.39 s**. Decode 68.7 tok/s/14.50 ms short; final attention_all 3.687 ms.
+Gates vs baseline binary (`a428059`): `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
+(1208-token state 242,230,276 B), `LONG_IDS_IDENTICAL=0` (8-token long decode 49 B),
+128-ID output 801 bytes; `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref 1.1144
+nats, top-1 0.840, same top token 1.000, KL 0.00318.
+Also rejected prompt `attend_head` unroll counts: u6 0.965-0.993x, u10 0.910-0.987x,
+u12 0.975-0.997x slower vs u8 (`METAL-perf2-attn-prompt-u6-u10-u12`); kept u8.

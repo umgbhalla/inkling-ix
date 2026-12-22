@@ -105,3 +105,32 @@ Fresh worktree from `origin/main` `78bb5e9` (newer Lean/docs only):
 - rejected hash-equal `query` tau-branch split (separate bf scale loops for tau==0 vs tau>0):
   pos384 1.060x / 0.893x, pos900 0.998x / 1.004x, pos1100 0.963x / 1.004x
   (`METAL-perf2-query-tausplit`); neutral/mixed, kept original loop.
+
+## 27a39a3 reprofile + prompt-attention mixed unroll rejection [M]
+
+Fresh worktree `27a39a3`:
+- decode 31 tokens: **69.4 tok/s / 14.35 ms GPU**, stages 15.208 ms; attention_all
+  0.800 ms, attn_res 0.547 ms, attn_res_norm 0.452 ms, controller_up **0.292 ms**
+  (down from 0.356 in earlier baselines), pair_norm 0.228 ms, epilogue 0.221 ms
+  (`METAL-perf2-engine-reprofile-27a`).
+- long prompt 1196 tokens: **2.77 s**, final long-token attention_all 3.642 ms.
+- rejected prompt attention mixed unrolls: score loops u4 / V loops u8 (A: local 1.026/0.999x,
+  1.004/0.994x; global 0.996/1.000x, 0.996/1.006x), score u8 / V loops u4 (B: 0.932-0.972x
+  across positions) (`METAL-perf2-prompt-attn-mixed-unroll`); kept u8 all five loops.
+
+## 2e6398c reprofile + controller u6/u12 rejection [M]
+
+Fresh worktree `2e6398c`: decode 31 tokens **68.7 tok/s / 14.50 ms GPU**, stages 15.431 ms;
+attention_all 0.793 ms, attn_res 0.545 ms, attn_res_norm 0.443 ms, controller_up 0.298 ms,
+pair_norm 0.233 ms, epilogue 0.210 ms (`METAL-perf2-engine-reprofile-2e6`).
+Rejected controller_up load-loop unroll variants vs u8: u6 0.944-0.949x slower; u12
+1.004-1.047x mixed (`METAL-perf2-controller-u6-u12`, hash-equal); kept u8.
+
+## 724d62b reprofile + rel inner-loop partial-unroll rejection [M]
+
+Fresh worktree `724d62b`: decode 31 tokens **68.5 tok/s / 14.56 ms GPU**, stages 15.198 ms;
+attention_all 0.803 ms, attn_res 0.561 ms, attn_res_norm 0.438 ms, controller_up 0.295 ms,
+pair_norm 0.228 ms, epilogue 0.229 ms (`METAL-perf2-engine-reprofile-724`).
+Rejected attention_all rel 16-term inner loop partial unroll (full unroll is best):
+u8 0.816-0.879x and u4 0.639-0.878x slower across pos57/512/1200 local/global
+(`METAL-perf2-attn-reldu`, hash-out equal); kept `unroll(full)`.

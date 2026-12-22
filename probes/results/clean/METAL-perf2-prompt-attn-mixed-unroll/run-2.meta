@@ -1,0 +1,7 @@
+probe=METAL-perf2-prompt-attn-mixed-unroll run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn32 && for v in attn_pA attn_pB; do echo ==== $v; for args in '384 0' '1100 0' '900 1' '1200 1'; do timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_prompt_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_27a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/$v.metallib $args; done; done
+wall_s=0.510
+pre_load=3.38 pre_gpu=0 post_load=3.38 post_gpu=0 max_other_cpu=17.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258910852 after=258948976
+leases=gpu

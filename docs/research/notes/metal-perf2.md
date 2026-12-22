@@ -193,3 +193,10 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-ATTN-NORM-CACHE.md` sec 9: controller_up vector load loop unroll_count(8) vs full16
   hash-equal isolated 1.128x (u4 1.082x); profile controller_up .350->.295ms (-16%);
   gates trace/128 IDs/1208 state/long decode/check/loss identical.
+- `ENGINE-MICRO-REJECTS.md`: 27a39a3 reprofile 69.4 tok/s/14.35ms (controller_up .292ms;
+  long 2.77s attention_all 3.642ms); rejected prompt attention mixed unroll (score u4/V u8
+  neutral, score u8/V u4 slower).
+- `ENGINE-MICRO-REJECTS.md`: 2e6398c reprofile 68.7 tok/s/14.50ms; rejected controller
+  unroll6 (0.944x) and unroll12 (mixed 1.004-1.047x); kept u8.
+- `ENGINE-MICRO-REJECTS.md`: 724d62b reprofile 68.5 tok/s/14.56ms; rejected attention_all
+  rel 16-term inner-loop partial unroll u8 (0.82-0.88x) and u4 (0.64-0.88x); kept full.

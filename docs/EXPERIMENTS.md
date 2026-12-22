@@ -1,0 +1,97 @@
+# Experiments: what worked and what did not
+
+Short version: [README](../README.md).
+
+## Research checkpoints
+
+Each checkpoint is one finding, what was built from it, and what it changed. Later ones build on earlier ones.
+
+```mermaid
+flowchart LR
+  M["Measure"] --> F["Finding"]
+  F --> A["Argue or prove<br/>the output stays the same"]
+  A --> B["Build it"]
+  B --> C{"Same output,<br/>and faster?"}
+  C -->|"yes"| K["Checkpoint"]
+  C -->|"no"| D["Drop it,<br/>keep the result"]
+  K --> M
+  D --> M
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class K proved
+  class D open
+```
+
+| # | Found | Built | Changed |
+|---:|---|---|---|
+| 1 | Memory reads top out at 510 GB/s, and one token needs 5.66 GB. [Evidence](../probes/results/CLEAN.md) | Weights mapped straight into the GPU. Work ranked by bytes read | A known limit: 88 tokens/s [E] with plain reads |
+| 2 | Fast code needs something slow and readable to be compared with | CPU reference with every rounding step of the model. [ref/](../ref/README.md) | Every kernel has values to match |
+| 3 | Small steps ran on a few GPU threads while the rest sat idle | Controllers, block mixing and router spread over many threads | 32.4 → 53.3 tokens/s |
+| 4 | A 5-bit copy of the output head leaves 5 of 200,058 rows in the median. [Evidence](../probes/results/REAL-ACTIVATIONS.md) | Certified output head, with a proof that the winner stays in | 53.3 → 56.7 tokens/s, limit up to 99 [E] |
+| 5 | 4-bit rounding only needs comparisons with midpoints, and those are exact in 32-bit floats | Rounding and weight unpacking done in registers, without tables | 56.7 → 65.8 tokens/s, with fused norms |
+| 6 | Apple's matrix instruction adds as one left-to-right chain. [Evidence](../probes/chunk-mm/README.md) | One order of additions for single tokens and prompt chunks | Prompts 280 → 365 tokens/s, same bits at every chunk size tested |
+| 7 | Most expert groups in a chunk are small and left wide tiles half empty | Tiles for 2, 4, 8 and 16 tokens | Prompts 365 → 401 tokens/s. An 8-token step fell from 106 to 59 ms |
+| 8 | Neighbouring tokens share experts: 28.8 different ones for 8 tokens, not 51.6 | Several guesses checked in one step. Copy drafting | 2.0 to 2.8 times faster on repeating text |
+| 9 | The published drafter's confidence can be trusted, but its guesses are weak on Base. [Evidence](../probes/speculation/README.md) | Guess count chosen by confidence. Drafter call cut from 8.3 to 3.2 ms | About break-even, so off by default. Not pursued further |
+| 10 | Changing only the order of additions moves predictions as far as the reference does. [Evidence](../probes/results/LONG-ACCURACY.md) | A control run next to every long accuracy test | The gap to the reference is explained, no visible loss |
+| 11 | Writing down the assumptions of a proof exposes host bugs | Drafting loop proved. Each step now owns its token numbers | One bug fixed that no test had hit |
+| 12 | Kernels re-read the same values, and prompt chunks sent one GPU command per token | Values kept in registers, loops unrolled, one command per chunk | Writing 66.5 → 69, prompts 401 → 430 tokens/s, then about 7% less prompt time in a paired test |
+| 13 | Experts with many readers in a prompt chunk were served 8 rows at a time | 32 rows per group, with each result of a tile proved to have exactly one writer | 1,208-token prompt 2.49 → 1.90 s, 485 → 636 tokens/s, same tokens |
+| 14 | 81% of the dense attention rows fit in 12 bits per value without loss | Packed copy, every value checked when it is built | Writing 68 → 73 tokens/s, same tokens |
+| 15 | A step for 8 tokens costs about 3 single steps, and nothing ties those tokens to one text | One set of caches per text. [Proof](../lean/spec/IxSpec/Together.lean) that the schedule cannot change a text | 8 texts at once: 212 tokens/s in total |
+| 16 | Experts with one to four readers fetched their inputs again for every row | Two rows per thread share one read | 8 texts at once 212 → 235 tokens/s, same tokens |
+| 17 | Past 1,024 tokens, attention read memory at a seventh of its speed: 24 groups for 40 cores, each key read three times. [Evidence](../probes/context/README.md) | Blocks of 4,096 positions, three query heads per group | At 65,536 tokens 46 → 22 ms per token |
+| 18 | In checks of up to 8 tokens, experts with 5 to 8 readers took 8.4 ms for 1.6 ms of reads | Two narrow jobs instead of one wide one, and the RedHatAI drafter | Python code 133 → 145, reasoning 112 → 126 tokens/s, same tokens |
+| 19 | Every chat turn ends in the same header, so the first copy guesses of an answer came from an old header and mostly failed | Only tokens of the answer count as a match | Five chats with several turns and short answers: 3,331 → 3,012 ms, about 11% faster, same tokens |
+
+All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
+
+### Where the speed came from
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
+xychart-beta
+  title "Writing, tokens per second (llama.cpp: 42.6)"
+  x-axis ["first run", "controllers", "router", "5-bit head", "rounding", "experts", "one order", "loops", "12 bits"]
+  y-axis "tokens/s" 0 --> 80
+  bar [32.4, 41.8, 53.3, 56.7, 62, 65.8, 66.5, 69, 73]
+  line [42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6, 42.6]
+```
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
+xychart-beta
+  title "Reading a 1,208-token prompt, tokens per second (llama.cpp: 360)"
+  x-axis ["one by one", "32 at a time", "128", "256, matrix unit", "thin tiles", "parallel chains", "32-row experts"]
+  y-axis "tokens/s" 0 --> 680
+  bar [49, 195, 280, 365, 401, 430, 636]
+  line [360, 360, 360, 360, 360, 360, 360]
+```
+
+The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to half, so these are runs at normal clock.
+
+### Dropped, with the reason
+
+| Idea | Finding |
+|---|---|
+| Losslessly compressed expert weights | 3.97 bits of information in 4 bits: nothing to gain |
+| Attention on the matrix unit | 4 times faster alone, but its one-token form is slower and would cost writing speed |
+| Skipping expert columns with zero input | Proved exact, but saves at most 12.7% of the bytes |
+| Drafting with one loop pass of the model itself | A guess would cost 0.58 of a full step [E] |
+| Mixing loop passes of several tokens in one step (WaveFront, LoopSpec, CopyLoop) | 65 to 68 tokens/s against 71 for plain writing and 136 with the incoai drafter, on four Python prompts [M]. [Report](../probes/pipeline/RESULTS.md) |
+| The published DSpark drafter | Slower than DFlash2 on both Python code and reasoning [M]. [Report](../probes/dspark/RESULTS.md) |
+| Two drafters at once, keep the better guess | 7 to 10% slower: the second draft costs more than it finds [E, replay]. [Report](../probes/speculation/README.md) |
+| A kernel that reads each expert only once on long prompts | Reading experts again costs 0 to 1.5% [M]. [Report](../probes/wide-expert/RESULTS.md) |
+| Encoding more checks ahead on the CPU | 86.5 → 86.7% of checks were ready in time: no gain [M] |
+| A smarter number of guesses | The rule we tried was about 2% slower. Perfect hindsight would give up to 22% more, but no rule is known that gets near it [E, replay] |
+
+### Next checkpoints
+
+1. Cover the tile planner and the output head with the checker.
+2. Prove that attention, norms and controllers give the same bits for many tokens as for one.
+3. Compute the 4-bit experts as exact integers, so the order of additions stops mattering.
+
+Every result, good or bad, is one line in [climb.jsonl](../probes/results/climb.jsonl). Rejected GPU micro-changes are in [ENGINE-MICRO-REJECTS.md](../probes/results/ENGINE-MICRO-REJECTS.md).

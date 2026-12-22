@@ -4,7 +4,7 @@ Full theorem statements and red-team corrections: docs/research/PLAN_FINAL.md §
 
 ## Boundary
 
-This is the plan, not the state. Proved so far, among others: slots, rings, softmax identities, 4-bit rounding, sum order, the head screen and drafting. Not proved yet: the decomposition and the hook laws. Nothing has gone through Anneal. Current list: [What is proved](../README.md#what-is-proved).
+This is the plan, not the state. Proved so far, among others: slots, rings, softmax identities, 4-bit rounding, sum order, the head screen and drafting. Not proved yet: the decomposition and the hook laws. Nothing has gone through Anneal. Current list: [What is proved](../docs/PROOFS.md#what-is-proved).
 
 ~~~text
 proved in Lean       model structure, index maps, decode tables, softmax algebra over ℝ,

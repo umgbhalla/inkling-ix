@@ -27,6 +27,27 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | check.py | engine against the CPU reference in ref/, visit by visit |
 | loss.py | loss of the engine and the reference on the same text |
 
+## Settings
+
+| Setting | Effect |
+|---|---|
+| `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
+| `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
+| `IX_DRAFT=0` | Turns off copy drafting |
+| `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
+| `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
+
+`ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking.
+
+Several texts at once: put the path of one token id file per line in LIST, then run
+`engine/build/ix together MODEL.safetensors LIST COUNT`. Up to 8 share every step, and each comes out as if it ran alone.
+
+The [drafter by incoai](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2) also works and is about 7% slower than the one by RedHatAI.
+Without the tables from build_head.py and build_packed.py the engine reads the original weights: same tokens, slower.
+Other commands (profile, trace, state and more) are listed at the top of [main.swift](main.swift).
+
+## Changing and checking
+
 Swapping a kernel: keep its buffers, run check.py, then measure.
 
 What is proved (Lean, lean/spec/IxSpec, models written by hand after the code) and what is only tested:

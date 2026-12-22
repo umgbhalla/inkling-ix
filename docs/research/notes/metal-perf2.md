@@ -182,3 +182,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   long attention_all 4.055ms; gates check 0.7282, loss 1.1171 vs1.1144, chunk state identical;
   retry A/B throttled 25-37 tok/s (base31.7 vs new32.2). Rejected hash-equal query r-loop u4,
   attention_all phase1 kw/vw vector+hoist, and V-load-before-exp prefetch.
+- `ENGINE-MICRO-REJECTS.md`: 87da49d reprofile 69.8 tok/s/14.26ms, attention_all .779ms,
+  check 0.7282/loss 1.1171 vs1.1144; rejected warp-shuffle source sums (res slower, norm
+  +3% only).

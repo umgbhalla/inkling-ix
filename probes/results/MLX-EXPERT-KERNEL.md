@@ -19,7 +19,7 @@ Nothing here was run. [tomascupr](https://github.com/tomascupr/inkling-mini-mac-
 - **MLX rounds each unpacked weight to BF16.** Code x scale x layer factor does not fit in 8 bits in general. So "official weights" there means rounded once more when read. Ours keeps fp32.
 - **A format-aware variant without that loss [E]:** a 4-bit code has 2 significant bits and its scale 4, so code x scale needs at most 6 and fits BF16 exactly.
   Multiply with that, and apply the layer factor once to the finished sum. That removes one rounding per weight and halves the space for unpacked weights.
-  It gives other bits than today, so the one-token kernel must change with it, with a proof and a loss test. Range of the exponents: to be checked.
+  It gives other bits than today, so the one-token kernel must change with it, with a proof and a loss test. Range checked over all 4,064 products of a code and a finite scale: they need 6 bits and lie between 2^-10 and 2,688, so BF16 **and FP16** hold every one exactly. No Lean proof yet.
 - Both formats reach the same peak on our matrix units (15.6 TFLOPS [M]). A gain can only come from less space, fewer loads and less unpacking.
 
 ## Longer steps are not the main lever

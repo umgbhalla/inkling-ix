@@ -188,3 +188,8 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-MICRO-REJECTS.md`: fresh 5f4eb6e reprofile 68.7 tok/s/14.49ms (long 2.85s,
   attention_all 3.615ms), gate 69.2 tok/s/14.44ms with check 0.7282/loss 1.1171 vs1.1144
   and chunk-state identical; rejected query shared-r (0.80-0.88x short, neutral long).
+- `ENGINE-MICRO-REJECTS.md`: 78bb5e9 reprofile 68.7 tok/s/14.51ms, attention_all .782ms;
+  rejected query tau-branch split (mixed/neutral 1.06/0.89x short, ~1.0 long).
+- `ENGINE-ATTN-NORM-CACHE.md` sec 9: controller_up vector load loop unroll_count(8) vs full16
+  hash-equal isolated 1.128x (u4 1.082x); profile controller_up .350->.295ms (-16%);
+  gates trace/128 IDs/1208 state/long decode/check/loss identical.

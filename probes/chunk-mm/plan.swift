@@ -111,7 +111,12 @@ try check("concentrated", groups([256]))
 // All tokens pick the same experts. This maximizes the width of each
 // selected tile and exercises both sides of every host dispatch cutoff.
 for n in 2...9 { try check("shared-\(n)", groups([n])) }
-for n in [2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 127, 128, 129, 255, 256] {
+// Rotate the slot of each expert at the edges of the SIMD groups.
+// This also fills the highest bits of the last packed word.
+let edges = [0, 31, 32, 63, 64, 95, 96, 127]
+let rotated = (0..<limit).map { t in (0..<slots).map { edges[(t + $0) % slots] } }
+try check("rotated", rotated)
+for n in 2...limit {
     try check("shuffle-\(n)", shuffled(n))
 }
 print("\(checked) routed items, peak \(peak) wide records, \(bad) failures [M]")

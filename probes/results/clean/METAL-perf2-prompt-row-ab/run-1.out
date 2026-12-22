@@ -1,0 +1,8 @@
+RUN BASE
+prompt 520 tokens in 2.43 s | decode 0 tokens
+RUN NEW
+prompt 520 tokens in 2.77 s | decode 0 tokens
+RUN NEW
+prompt 520 tokens in 2.41 s | decode 0 tokens
+RUN BASE
+prompt 520 tokens in 2.55 s | decode 0 tokens

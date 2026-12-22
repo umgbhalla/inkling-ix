@@ -268,12 +268,17 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     for (uint i = 0; i < 8; i++) {
         top0 = max(top0, tops[0][i]); top1 = max(top1, tops[1][i]); top2 = max(top2, tops[2][i]);
     }
-    float z0 = 0, z1 = 0, z2 = 0;
-    float4 acc0 = 0, acc1 = 0, acc2 = 0;
-    if (!dyn) {
-        uint row = (first + sg) % RING;
+    // Eight chains per block, then the chains in order, then the blocks in order (lean/spec/IxSpec/Blocks.lean).
+    // A local window is one block. Up to BLOCK_ROWS positions a global sum is one block too.
+    float zsum[3] = {0, 0, 0};
+    float4 asum[3] = {0, 0, 0};
+    for (uint begin = first; begin <= pos; begin += BLOCK_ROWS) {
+        uint end = dyn ? min(pos + 1, begin + BLOCK_ROWS) : pos + 1;
+        float z0 = 0, z1 = 0, z2 = 0;
+        float4 acc0 = 0, acc1 = 0, acc2 = 0;
+        uint row = dyn ? begin + sg : (begin + sg) % RING;
         #pragma clang loop unroll_count(6)
-        for (uint j = first + sg; j <= pos; j += 8) {
+        for (uint j = begin + sg; j < end; j += 8) {
             float4 vf = widen(V[(row * 8 + kv) * 32 + lane]);
             float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);
             float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
@@ -281,39 +286,32 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             z0 += e0; z1 += e1; z2 += e2;
             acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
             row += 8;
-            if (row >= RING) row -= RING;
+            if (!dyn && row >= RING) row -= RING;
         }
-    } else {
-        #pragma clang loop unroll_count(6)
-        for (uint j = first + sg; j <= pos; j += 8) {
-            float4 vf = widen(V[(j * 8 + kv) * 32 + lane]);
-            float e0 = exp(sp[h0 * a.cap + (j - first)] - top0);
-            float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
-            float e2 = exp(sp[h2 * a.cap + (j - first)] - top2);
-            z0 += e0; z1 += e1; z2 += e2;
-            acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
+        if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
+        accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sg == 0) {
+            UNROLL for (uint m = 0; m < 3; m++) {
+                float zz = 0;
+                float4 aa = 0;
+                for (uint i = 0; i < 8; i++) { zz += zs[m][i]; aa += accs[m][i][lane]; }
+                zsum[m] = begin == first ? zz : zsum[m] + zz;
+                asum[m] = begin == first ? aa : asum[m] + aa;
+            }
         }
+        if (end > pos) break;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
-    accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sg != 0) return;
-    device const float *skp = sink + off;
-    device const float4 *gp = gate + off / 4;
-    device float4 *op = out + off / 4;
-#define FINAL_HEAD(M, HH, ZT, AT) \
-    { \
-        float zz = 0; float4 aa = 0; \
-        for (uint i = 0; i < 8; i++) { zz += zs[M][i]; aa += accs[M][i][lane]; } \
-        float open = sigmoid(ZT + log(zz) - skp[HH]); \
-        float4 gg = gp[HH * 32 + lane], oo = aa / zz * open; \
-        op[HH * 32 + lane] = float4(bf(oo.x * sigmoid(gg.x)), bf(oo.y * sigmoid(gg.y)), \
-                                    bf(oo.z * sigmoid(gg.z)), bf(oo.w * sigmoid(gg.w))); \
+    UNROLL for (uint m = 0; m < 3; m++) {
+        uint h = h0 + m;
+        float top = m == 0 ? top0 : m == 1 ? top1 : top2;
+        float open = sigmoid(top + log(zsum[m]) - sink[off + h]);
+        float4 g4 = gate[off / 4 + h * 32 + lane], o = asum[m] / zsum[m] * open;
+        out[off / 4 + h * 32 + lane] = float4(bf(o.x * sigmoid(g4.x)), bf(o.y * sigmoid(g4.y)),
+                                              bf(o.z * sigmoid(g4.z)), bf(o.w * sigmoid(g4.w)));
     }
-    FINAL_HEAD(0, h0, top0, acc0)
-    FINAL_HEAD(1, h1, top1, acc1)
-    FINAL_HEAD(2, h2, top2, acc2)
-#undef FINAL_HEAD
 }
 
 template [[host_name("attention_chunk")]] kernel void attention_chunk<24>(

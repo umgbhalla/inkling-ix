@@ -8,6 +8,7 @@ constant float EPS = 1e-6f;
 // Conv inputs kept per stream, by position. A conv reads 3 back. The rest lets a draft step of up to 29 tokens be
 // rejected without losing anything (KVLayout.past).
 constant uint PAST = 32;
+constant uint BLOCK_ROWS = 4096;  // global attention adds up its positions in blocks of this many, then the blocks in order
 constant uint THIN_ROWS = 8;  // rows of one threadgroup of expert_thin; both planners size its grid with this
 constant uint RING = 1024 + 256;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
 

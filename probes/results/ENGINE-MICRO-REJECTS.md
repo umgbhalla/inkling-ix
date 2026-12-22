@@ -105,3 +105,15 @@ Fresh worktree from `origin/main` `78bb5e9` (newer Lean/docs only):
 - rejected hash-equal `query` tau-branch split (separate bf scale loops for tau==0 vs tau>0):
   pos384 1.060x / 0.893x, pos900 0.998x / 1.004x, pos1100 0.963x / 1.004x
   (`METAL-perf2-query-tausplit`); neutral/mixed, kept original loop.
+
+## 27a39a3 reprofile + prompt-attention mixed unroll rejection [M]
+
+Fresh worktree `27a39a3`:
+- decode 31 tokens: **69.4 tok/s / 14.35 ms GPU**, stages 15.208 ms; attention_all
+  0.800 ms, attn_res 0.547 ms, attn_res_norm 0.452 ms, controller_up **0.292 ms**
+  (down from 0.356 in earlier baselines), pair_norm 0.228 ms, epilogue 0.221 ms
+  (`METAL-perf2-engine-reprofile-27a`).
+- long prompt 1196 tokens: **2.77 s**, final long-token attention_all 3.642 ms.
+- rejected prompt attention mixed unrolls: score loops u4 / V loops u8 (A: local 1.026/0.999x,
+  1.004/0.994x; global 0.996/1.000x, 0.996/1.006x), score u8 / V loops u4 (B: 0.932-0.972x
+  across positions) (`METAL-perf2-prompt-attn-mixed-unroll`); kept u8 all five loops.

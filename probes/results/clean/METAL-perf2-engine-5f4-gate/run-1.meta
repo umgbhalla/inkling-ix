@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-5f4-gate run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; cd /Users/umang/hub/umgbhalla/inkling-ix-attn29; engine/build/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c.trace; engine/build/ix generate $M $IDS 128 > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_ids.txt 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c.err; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c.err; IX_CHUNK=1 engine/build/ix state $M /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids300.txt /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_st1.bin > /dev/null 2>&1; engine/build/ix state $M /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids300.txt /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_st8.bin > /dev/null 2>&1; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_st1.bin /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_st8.bin; echo STATE_CHUNK_IDENTICAL=$?; wc -c /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/c_ids.txt
+wall_s=8.926
+pre_load=2.41 pre_gpu=0 post_load=2.04 post_gpu=0 max_other_cpu=25.4
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258620168 after=258421776
+leases=gpu

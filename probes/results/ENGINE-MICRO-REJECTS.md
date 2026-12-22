@@ -78,3 +78,20 @@ Fresh worktree from `origin/main` `87da49d` (includes prompt 430 tok/s host merg
 - Rejected: warp-`simd_shuffle` source-sum broadcast with lane-0 exp (removes one barrier
   from attn_res/attn_res_norm): hash-equal but res2 0.913-0.992x, res3 0.943-0.955x,
   norm 1.032-1.035x (`METAL-perf2-attnres-shums`); net negative, kept shared rS/eS.
+
+## 5f4eb6e fresh reprofile + gate + query shared-r rejection [M]
+
+Fresh worktree from `origin/main` `5f4eb6e` (includes prompt-430 host merge and Lean/doc merges):
+- decode 31 tokens: **68.7 tok/s / 14.49 ms GPU**, stages 15.218 ms; attention_all 0.764 ms
+  (48x15.9us), attn_res 0.546 ms, attn_res_norm 0.423 ms, controller_up 0.347 ms,
+  pair_norm 0.224 ms, epilogue 0.195 ms (`METAL-perf2-engine-reprofile-cur`).
+- long prompt 1196 tokens: **2.85 s**, final long-token attention_all **3.615 ms** (48x75.3us),
+  stages 18.053 ms.
+- gates (`METAL-perf2-engine-5f4-gate`): clean run 69.2 tok/s / 14.44 ms; `IX_CHUNK=1` vs
+  default `ix state` for 300-token prompt byte-identical (`STATE_CHUNK_IDENTICAL=0`);
+  `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
+  0.840, same top token 1.000, KL 0.00318; 128-ID output 801 bytes matches gate prefix.
+- rejected: `query` r[16] computed once in tid0 into shared rS[16] (reusing the existing q
+  barrier, no extra barrier): hash-equal but pos384 0.797-0.877x (serial tid0 work dominates
+  at short), pos900 0.993-0.997x, pos1100 0.997-1.008x (`METAL-perf2-query-sharedr`);
+  not adopted.

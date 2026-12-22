@@ -52,4 +52,4 @@
 | P-PROBE-TREE | T-HW | built | - | ix-astra |
 | R-HEAD-PACK | T-REF | built | - | ix-astra |
 | E-THIN-DENSE | T-MODEL | built | - | ix-astra |
-| E-STEP-GRID | T-MODEL | ready | - | - |
+| E-STEP-GRID | T-MODEL | claimed | - | ix-astra |

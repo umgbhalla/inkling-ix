@@ -71,6 +71,7 @@ kernel void query(device const float *qraw [[buffer(0)]], device const float *re
     for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); s += r[d] * r[d]; }
     float gain = clip_gain(s, REL_LIMIT);
     for (uint d = 0; d < 16; d++) { r[d] = bf(r[d] * gain); r[d] = tau > 0 ? bf(r[d] * tau) : r[d]; }
+    #pragma clang loop unroll_count(2)
     for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 128) {
         float b = 0;
         for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
@@ -261,6 +262,7 @@ kernel void attention_all(
             r[d] = bf(r[d] * rgain);
             if (a.tau > 0) r[d] = bf(r[d] * a.tau);
         }
+        #pragma clang loop unroll_count(2)
         for (uint dist = tid; dist <= activeDist; dist += 256) {
             float b = 0;
             #pragma clang loop unroll(full)

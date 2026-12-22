@@ -19,7 +19,7 @@ func buf(_ n: Int) -> MTLBuffer {
   for i in 0..<n { p[i] = UInt8((i * 37 + 11) & 0x3f) }  // finite small bf16-ish bytes
   return b
 }
-let sizes = [H*4, H*4, 4*H*4, 4*H*4, 8192*2, 8192*2, 32*4, 32*4, kvRows*1024*2, kvRows*1024*2,
+let sizes = [H*4, H*4, 32*H*4, 32*H*4, 8192*2, 8192*2, 32*4, 32*4, kvRows*1024*2, kvRows*1024*2,
              H*4, 384*4, H*2, 384*2, 16*1024*2, 24*4, 3072*4, 3072*4, H*4, 24*cap*4]
 let bufs = sizes.map(buf)
 // zero all buffers, then fill the float inputs with sane values

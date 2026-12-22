@@ -65,3 +65,16 @@ Rebuilt fresh worktree from `origin/main` `b33bdbc` (includes `9cc365d` speculat
 - `attention_all`/prompt attention V-load-before-exp prefetch: decode 0.997-1.015x (one noisy
   0.754x), prompt 0.986-0.994x and 0.820-0.993x (`METAL-perf2-attn-vprefetch`); neutral/slower,
   not adopted.
+
+## 87da49d reprofile + shuffle source-sum rejection [M]
+
+Fresh worktree from `origin/main` `87da49d` (includes prompt 430 tok/s host merge):
+- decode 31 tokens: **69.8 tok/s / 14.26 ms GPU**, stages 15.176 ms;
+  attention_all 0.779 ms (48x16.2us), attn_res 0.555 ms, attn_res_norm 0.453 ms,
+  controller_up 0.344 ms, pair_norm 0.224 ms, epilogue 0.216 ms
+  (`METAL-perf2-engine-reprofile-87d`).
+- `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats,
+  top-1 0.840, same top token 1.000, KL 0.00318.
+- Rejected: warp-`simd_shuffle` source-sum broadcast with lane-0 exp (removes one barrier
+  from attn_res/attn_res_norm): hash-equal but res2 0.913-0.992x, res3 0.943-0.955x,
+  norm 1.032-1.035x (`METAL-perf2-attnres-shums`); net negative, kept shared rS/eS.

@@ -1,0 +1,147 @@
+Official Base checkpoint. Standalone probes on the tree at 8bee834 [S].
+Probe counts, sizes, timings and machine details below are measurements [M].
+Only the last section is input to probes/weights/blockgemv/summarize.py.
+
+probe=ixr-pack run=1 clean=1 reasons=none
+wall_s=21.381
+pre_load=2.21 pre_gpu=0 post_load=2.40 post_gpu=0 max_other_cpu=58
+on_ac=1 macos=25F84 model=Mac16,6
+leases=cpu,mem
+{
+  "all": {
+    "tensors": 994,
+    "raw": 3854435328,
+    "header": 18280,
+    "descriptors": 120451104,
+    "payload": 2778291520,
+    "packed": 2898760904
+  },
+  "text": {
+    "tensors": 572,
+    "raw": 3217923072,
+    "header": 11488,
+    "descriptors": 100560096,
+    "payload": 2318121968,
+    "packed": 2418693552
+  },
+  "text_visits_excluding_embed": {
+    "tensors": 1283,
+    "raw": 3713504256,
+    "header": 22560,
+    "descriptors": 116047008,
+    "payload": 2674214600,
+    "packed": 2790284168
+  },
+  "entropy_probe_scope": {
+    "tensors": 289,
+    "raw": 3502669824,
+    "header": 6656,
+    "descriptors": 109458432,
+    "payload": 2522136288,
+    "packed": 2631601376
+  }
+}
+
+probe=ixr-dispatch run=1 clean=1 reasons=none
+wall_s=0.656
+pre_load=2.38 pre_gpu=0 post_load=2.38 post_gpu=0 max_other_cpu=22.4
+on_ac=1 macos=25F84 model=Mac16,6
+leases=gpu,mem
+w13 visits=8 experts=8 rows=2304 cols=2304 bytes_per_visit=23887872
+read_weights mismatches=0 gpu_min=45.00 gpu_us=47.03 gpu_max=74.18 wall_us=51.82 GBps=507.95
+expert_pair mismatches=0 gpu_min=82.43 gpu_us=84.82 gpu_max=382.32 wall_us=90.07 GBps=281.63
+expert_eight mismatches=0 gpu_min=59.60 gpu_us=62.06 gpu_max=190.62 wall_us=67.17 GBps=384.92
+w2 visits=8 experts=8 rows=2304 cols=1152 bytes_per_visit=11943936
+read_weights mismatches=0 gpu_min=20.53 gpu_us=22.82 gpu_max=22.94 wall_us=27.68 GBps=523.45
+expert_pair mismatches=0 gpu_min=45.71 gpu_us=50.79 gpu_max=51.35 wall_us=55.53 GBps=235.18
+expert_eight mismatches=0 gpu_min=32.03 gpu_us=34.80 gpu_max=37.01 wall_us=40.78 GBps=343.19
+
+probe=ixr-sweep-c run=1 clean=1 reasons=none
+wall_s=3.075
+pre_load=1.71 pre_gpu=0 post_load=1.73 post_gpu=0 max_other_cpu=56.3
+on_ac=1 macos=25F84 model=Mac16,6
+leases=gpu,mem
+codec words=4260416 widths=0..8 mismatches=0
+synthetic N=17 K=2304 raw=78336 packed=64848 fixed=135440 exceptions=579 bitMism=0
+pool=dense matrices=144 rows=261120 raw=1288175616 fixed=1010296064 exceptions=30394
+round=-4 path=raw gpu_us=10934.87 wall_us=75378.12
+round=-4 path=raw_pair gpu_us=5344.96 wall_us=5852.88
+round=-4 path=fixed gpu_us=10668.79 wall_us=50959.58
+round=-3 path=raw gpu_us=8176.79 wall_us=8710.21
+round=-3 path=raw_pair gpu_us=3411.37 wall_us=3906.92
+round=-3 path=fixed gpu_us=3469.50 wall_us=3991.29
+round=-2 path=raw_pair gpu_us=2989.38 wall_us=3276.21
+round=-2 path=fixed gpu_us=3849.87 wall_us=4147.54
+round=-2 path=raw gpu_us=4825.12 wall_us=5128.21
+round=-1 path=fixed gpu_us=3463.37 wall_us=3721.58
+round=-1 path=raw gpu_us=4306.17 wall_us=4553.79
+round=-1 path=raw_pair gpu_us=3545.50 wall_us=3898.17
+round=0 path=raw gpu_us=4551.87 wall_us=4882.62
+round=0 path=raw_pair gpu_us=3029.38 wall_us=3353.62
+round=0 path=fixed gpu_us=3717.79 wall_us=4063.75
+round=1 path=raw_pair gpu_us=3046.50 wall_us=3366.58
+round=1 path=fixed gpu_us=3623.46 wall_us=3949.42
+round=1 path=raw gpu_us=4104.62 wall_us=4372.67
+round=2 path=fixed gpu_us=3752.88 wall_us=4053.25
+round=2 path=raw gpu_us=4379.37 wall_us=4739.29
+round=2 path=raw_pair gpu_us=2935.63 wall_us=3281.38
+round=3 path=raw gpu_us=4068.50 wall_us=4417.33
+round=3 path=raw_pair gpu_us=3061.92 wall_us=3453.96
+round=3 path=fixed gpu_us=3890.50 wall_us=4281.62
+round=4 path=raw_pair gpu_us=2902.96 wall_us=3247.79
+round=4 path=fixed gpu_us=3451.75 wall_us=3842.04
+round=4 path=raw gpu_us=4747.25 wall_us=5102.83
+round=5 path=fixed gpu_us=3907.88 wall_us=4256.75
+round=5 path=raw gpu_us=4290.00 wall_us=4589.38
+round=5 path=raw_pair gpu_us=2991.46 wall_us=3253.58
+round=6 path=raw gpu_us=4705.79 wall_us=4960.83
+round=6 path=raw_pair gpu_us=3207.63 wall_us=3465.04
+round=6 path=fixed gpu_us=3448.75 wall_us=3741.54
+round=7 path=raw_pair gpu_us=3018.17 wall_us=3279.42
+round=7 path=fixed gpu_us=3944.00 wall_us=4233.00
+round=7 path=raw gpu_us=4548.08 wall_us=4815.38
+round=8 path=fixed gpu_us=4029.75 wall_us=4369.38
+round=8 path=raw gpu_us=4930.38 wall_us=5222.83
+round=8 path=raw_pair gpu_us=3456.75 wall_us=3690.50
+sweep bitMism=0
+pool=head matrices=1 rows=201024 raw=926318592 fixed=726176640 exceptions=19454
+round=-4 path=raw gpu_us=3411.79 wall_us=16881.71
+round=-4 path=raw_pair gpu_us=2208.79 wall_us=2481.50
+round=-4 path=fixed gpu_us=6094.75 wall_us=28141.62
+round=-3 path=raw gpu_us=3865.00 wall_us=4204.29
+round=-3 path=raw_pair gpu_us=2574.58 wall_us=2797.83
+round=-3 path=fixed gpu_us=5952.33 wall_us=6163.00
+round=-2 path=raw_pair gpu_us=2788.25 wall_us=3005.17
+round=-2 path=fixed gpu_us=2201.37 wall_us=2398.88
+round=-2 path=raw gpu_us=1901.21 wall_us=2080.88
+round=-1 path=fixed gpu_us=2183.13 wall_us=2353.38
+round=-1 path=raw gpu_us=1872.29 wall_us=2055.46
+round=-1 path=raw_pair gpu_us=1780.75 wall_us=1944.25
+round=0 path=raw gpu_us=1798.87 wall_us=1964.17
+round=0 path=raw_pair gpu_us=1780.58 wall_us=1964.21
+round=0 path=fixed gpu_us=2097.12 wall_us=2272.46
+round=1 path=raw_pair gpu_us=2132.62 wall_us=2313.71
+round=1 path=fixed gpu_us=2181.25 wall_us=2354.67
+round=1 path=raw gpu_us=1896.29 wall_us=2075.67
+round=2 path=fixed gpu_us=1905.25 wall_us=2073.04
+round=2 path=raw gpu_us=1802.33 wall_us=1981.25
+round=2 path=raw_pair gpu_us=1774.50 wall_us=1954.17
+round=3 path=raw gpu_us=1804.50 wall_us=1980.46
+round=3 path=raw_pair gpu_us=1780.50 wall_us=1946.12
+round=3 path=fixed gpu_us=2182.00 wall_us=2354.83
+round=4 path=raw_pair gpu_us=1856.87 wall_us=2036.71
+round=4 path=fixed gpu_us=1963.88 wall_us=2136.04
+round=4 path=raw gpu_us=1801.00 wall_us=1980.00
+round=5 path=fixed gpu_us=1905.13 wall_us=2069.71
+round=5 path=raw gpu_us=1798.96 wall_us=1965.75
+round=5 path=raw_pair gpu_us=1779.42 wall_us=1956.54
+round=6 path=raw gpu_us=1853.88 wall_us=2026.13
+round=6 path=raw_pair gpu_us=1785.63 wall_us=1956.46
+round=6 path=fixed gpu_us=2162.96 wall_us=2328.67
+round=7 path=raw_pair gpu_us=1855.50 wall_us=2033.92
+round=7 path=fixed gpu_us=1906.00 wall_us=2071.67
+round=7 path=raw gpu_us=1801.63 wall_us=1979.83
+round=8 path=fixed gpu_us=1979.79 wall_us=2148.54
+round=8 path=raw gpu_us=1836.71 wall_us=2034.33
+round=8 path=raw_pair gpu_us=1780.62 wall_us=1944.00
+sweep bitMism=0

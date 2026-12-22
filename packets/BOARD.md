@@ -66,9 +66,9 @@
 | P-ENCODE-CPU | T-HW | built | - | ix-astra |
 | E-ATTN-GRID | T-MODEL | built | - | ix-astra |
 | E-NORM-GRID | T-MODEL | built | - | ix-astra |
-| P-CHUNK-COMPACT | T-HW | ready | - | - |
-| R-OFFLINE | T-SEARCH | ready | - | - |
-| R-MEGAKERNELS | T-SEARCH | ready | - | - |
+| P-CHUNK-COMPACT | T-HW | built | - | ix-astra |
+| R-OFFLINE | T-SEARCH | built | - | ix-astra |
+| R-MEGAKERNELS | T-SEARCH | built | - | ix-astra |
 | P-HEAD-MASK | T-WEIGHTS | built | - | ix-perf |
 | P-BF16-HIST | T-WEIGHTS | built | - | ix-astra |
 | P-EXPERT-HIST | T-WEIGHTS | ready | - | - |
@@ -77,9 +77,11 @@
 | P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |
 | P-BLOCK-GEMV | T-WEIGHTS | built | - | ix-astra |
 | P-FIXED-GEMV | T-WEIGHTS | built | - | ix-astra |
+| P-ROW-WINDOW | T-WEIGHTS | built | - | ix-astra |
 | P-REF-BF16 | T-REF | ready | - | - |
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
 | P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |
 | E-DENSE | T-MODEL | built | - | ix-astra |
 | E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |
 | E-RES-GRID | T-MODEL | built | E-LONG-GRID | ix-astra |
+| P-AIR-GRID | T-HW | built | P-CHUNK-COMPACT | ix-astra |

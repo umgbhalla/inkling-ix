@@ -1,6 +1,6 @@
 # D-CHAT-KEEP: chat that keeps its caches between turns
 
-Status: design only. No engine edits before the user picks it. [M] measured, [S] from a source, [E] estimated.
+Status: in build on pk/D-CHAT-KEEP. No merge to main before the user says yes. Reviewed by ix-astra. [M] measured, [S] from a source, [E] estimated.
 
 ## Answer
 
@@ -37,28 +37,71 @@ Then reread the answer without its thinking. The same copy would give "try again
 
 Proved on the model of DraftLoop: `IxSpec.Turns.next_turn`, no `sorry`, standard axioms only. The new part is `good_after_stop`: the stop token
 may fall inside a checked step, or have single steps behind it, and those extra rows do no harm if there are at most 29.
-Today there are at most 28 behind a checked step and 2 behind single steps.
+Today there are at most 28 behind the stop token in a checked step, and 2 behind single steps.
 It inherits the assumptions of DraftLoop, above all that a step over many tokens equals single steps (tested, not proved).
+
+**What the proof does not say.** It gives equality for some number of steps, from the same given first pick. It does not cover how the
+program finds that first pick, where it cuts at the stop token or at COUNT, whether the ids have the shape of the official template, or
+an index that is off by one in the code. Those are tests: the first pick of turn 2 on its own, then the same number of tokens on both sides.
 
 **The caches are not equal byte for byte.** Rows that nobody reads may differ. Compare tokens, and the rows inside each window.
 
 ## What the engine must take care of
 
-1. **Drafter ahead of the text.** Single steps behind the stop token can make the drafter read tokens that are then thrown away. Set `ready = min(ready, kept)`.
-2. **Drafter behind the text.** Its features live in a ring of 512. Read the pending ones before turn 2 writes up to 256 new rows. This is the ring bug again.
-3. **Steps encoded ahead** belong to old positions. Drop them, and wait for all running steps, before turn 2.
-4. **Cut the text at the stop token.** A checked step may have written more. The stop token itself is the first token of turn 2.
-5. **Answer cut by COUNT:** add end-of-message and stop, so the next turn has the usual shape.
-6. **Copy drafting:** set `text.prompt` to the start of each new answer.
-7. **Room is fixed at the start.** 16,384 tokens cost 0.54 GB of global rows [E], and prompt steps keep their 256 tokens [E]. When it is full, say so and stop.
+**The cursor `p` is the index of the last token of the answer**, normally the stop token. Rows `[0, p)` are done. Token `p` may have run already or not:
+it is run again, once, as the first token of the next step. The order between two turns:
 
-1, 2 and 6 cost only speed. 3, 4 and 5 can change tokens.
+1. **Wait** for all running steps. **Drop** the steps encoded ahead: they belong to old positions.
+2. **Cut the text** after token `p`. A checked step may have written more. Rebuild the copy drafter from the cut text, with its index of
+   earlier places, not only its list of tokens.
+3. **Drafter ahead of the text:** `ready = min(ready, p)`. Single steps behind the stop token can push it past `p`.
+4. **Drafter behind the text:** read its features `[ready, p)` now. They live in a ring of 512, and turn 2 writes up to 256 rows per step.
+5. **Check the room:** `p + 1 + new + COUNT - 1 <= room`. Otherwise COUNT is cut, or the turn is refused.
+6. **Feed** token `p` and the new ids from position `p`. Set `text.prompt` to the start of the new answer.
+
+**An answer cut by COUNT is not a turn.** It can end between two messages, inside a tool call or inside a character. Adding end tokens
+would write a text that the official template never writes: in one saved answer, two of three cuts gave a double end or a header
+without a kind [M, ix-astra]. So the engine says `count`, and then accepts only `more` or `reset`.
+
+**Room is fixed at the start.** 16,384 tokens cost 0.54 GB of global rows [E], and prompt steps keep their 256 tokens [E].
+
+3, 4 and the copy drafter cost only speed. The rest can change tokens.
+
+## Protocol
+
+`ix chat MODEL.safetensors ROOM STOP`: ROOM is the most tokens in one chat, STOP the id that ends an answer (200006). One command per line on stdin, ids in decimal.
+Every line on stdout is flushed at once. Speed goes to stderr.
+
+| stdin | Meaning | Allowed |
+|---|---|---|
+| `turn COUNT ID ID ...` | new ids, then at most COUNT tokens of answer. In the first turn: the whole prompt. Later: only the new message. The engine keeps the stop token, do not send it | at the start, after `stop`, after `reset` |
+| `more COUNT` | go on with an answer that was cut, as if it had not been | after `count` |
+| `reset` | forget the chat | always |
+
+| stdout | Meaning |
+|---|---|
+| `ready ROOM` | after the start and after `reset` |
+| `+ ID ID ...` | the next tokens of the answer, final. Zero or more lines. The stop token is included |
+| `done stop USED` | the answer ended with the stop token. USED: tokens in the chat so far |
+| `done count USED` | cut by COUNT: `more` or `reset` |
+| `done room USED` | the chat is full: only `reset` |
+| `error TEXT` | the command was refused and nothing changed |
+
+Each command gets exactly one `ready`, `done` or `error`. End of stdin ends the program with status 0.
+
+```text
+> turn 512 200002 200004 ... 200010
+< + 200001 200008 3872
+< + 1044 200010 ... 200006
+< done stop 187
+> turn 512 200000 200004 5159 200010
+```
 
 ## Smallest build
 
-- `main.swift`: a mode `chat`. The body of `generate` becomes a function that takes new ids and returns an answer. Each line on stdin is one turn, each line on stdout one answer.
-- `Drafter.swift`: one function for points 1 and 2.
-- `ix.py --chat` without a question: keeps the process open, and sends the ids of each new message only.
+- `Writer.swift`: the decode loop of `generate`, moved out of main.swift so that both modes run the same code. `main.swift`: the mode `chat`.
+- `Drafter.swift`: one function for steps 3 and 4.
+- `ix.py --chat` without a question (ix-opus): keeps the process open, and sends the ids of each new message only.
 - No new kernel. About 100 lines [E].
 
 Gain: the wait before each answer. With 3,000 tokens of history, a reread at 636 tokens/s takes 4.7 s. Reading only 50 new tokens takes about 0.1 to 0.2 s [E].
@@ -69,15 +112,15 @@ Writing speed does not change.
 | Test | Passes if |
 |---|---|
 | 5 chats of 3 turns, kept against reread, drafter on and off | same tokens in every turn |
-| New question of 1, 30 and 300 tokens; text past 1,280 and past 4,096 | same tokens, same rows inside every window |
+| Cursor at 31/32, 1,279/1,280, 4,095/4,096 and 8,191/8,192; new ids with the stop token 1, 29, 30, 127, 128, 255, 256, 257 | same first pick, same tokens, same rows inside every window |
 | Stop token first, in the middle and last in a checked step, and behind single steps | same |
-| Answer cut by COUNT | same as a reread of the closed text |
+| Answer cut by COUNT, then `more` | same as an answer that was not cut |
 | Drafter after turn 2 | same guesses and confidence as after a reread |
 | Room of 16,384 against a room that just fits | same tokens |
-| Leave out point 3 or 4 on purpose | a test fails |
+| Cursor off by one, or steps encoded ahead not dropped, on purpose | a test fails |
 | scripts/gate.sh | as before |
 
-**Stop:** if one token differs and the cause is not one of the seven points, the assumption "many tokens equal single steps" is broken. Then fix that first.
+**If a token differs:** first look for a wrong index: the cursor, or a slice of the new ids counted from the wrong start. Then the steps between two turns. Only then doubt "many tokens equal single steps". The branch is not merged with an open difference.
 
 ## Not known
 

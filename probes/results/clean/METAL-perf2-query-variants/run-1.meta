@@ -1,0 +1,7 @@
+probe=METAL-perf2-query-variants run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn16 && for v in attn_queryU attn_queryE; do echo ==== $v; for args in '384 0' '900 1' '1100 1'; do timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/query_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_c2a.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/$v.metallib $args; done; done
+wall_s=0.688
+pre_load=1.99 pre_gpu=0 post_load=1.91 post_gpu=0 max_other_cpu=9.7
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258554212 after=258554168
+leases=gpu

@@ -68,3 +68,26 @@ The saved `ixperf-pair-h1b-*` runs [S] use the same Metal binary
 before tightening the check for incomplete libraries. The final
 `ixperf-pair-h2-*` runs [S] include that check. The final repeat at
 width 8 [S] overlapped CPU work and is used only for equality.
+
+## Neural drafter integration
+
+The neural drafter in 7d07ea7 [S] also needs the final normalized
+hidden state. When it is active, compute that state once for every
+token in the chunk and let both consumers read `y`. Removing `last`
+saves 9216 bytes of scratch per padded token [S]. When drafting is
+off, compute only the requested heads. For this revision include
+`Drafter.swift` when compiling the engine or the step probe.
+
+The draft check matched 1612800 bytes of hidden states and 2172 bytes
+of ids and printed confidences [M]. Ran the old and new binaries with
+neural drafting enabled and disabled on prompts of 26, 64 and 151
+tokens [S]. Each of the 3 continuations had 128 matching token ids [M]
+across all four configurations. Copy drafting also matched the saved
+26-token prompt continuation [M].
+
+The adaptive policy changes the number of checks with timing. On the
+short prompt it issued 9 neural steps before and 6 after [M]. Observed
+throughput fell from 63.1 to 55.9 tokens/s [M] on that single trial.
+On the code prompt, rates were 64.9 and 63.2 tokens/s [M]. The fixed
+width comparisons above isolate screening. These short variable-policy
+trials establish parity of the outputs only.

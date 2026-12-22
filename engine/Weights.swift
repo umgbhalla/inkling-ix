@@ -6,8 +6,10 @@ struct Weights {
     let buffer: MTLBuffer
     private var offsets: [String: Int] = [:]
     private var shapes: [String: [Int]] = [:]
+    private let prefix: String
 
-    init(_ path: String, _ device: MTLDevice) {
+    init(_ path: String, _ device: MTLDevice, prefix: String = "model.llm.") {
+        self.prefix = prefix
         let fd = open(path, O_RDONLY)
         precondition(fd >= 0, "cannot open \(path)")
         let size = Int(lseek(fd, 0, SEEK_END)), page = Int(getpagesize())
@@ -31,11 +33,11 @@ struct Weights {
         }
     }
 
-    /// Byte offset of a text-model tensor.
+    /// Byte offset of a tensor, named without the prefix.
     subscript(_ name: String) -> Int {
-        guard let o = offsets["model.llm." + name] else { fatalError("no tensor \(name)") }
+        guard let o = offsets[prefix + name] else { fatalError("no tensor \(name)") }
         return o
     }
 
-    func shape(_ name: String) -> [Int]? { shapes["model.llm." + name] }
+    func shape(_ name: String) -> [Int]? { shapes[prefix + name] }
 }

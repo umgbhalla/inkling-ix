@@ -84,6 +84,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     float top = -INFINITY;
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
@@ -92,10 +93,16 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
             if (row >= RING) row -= RING;
         }
     } else {
-        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+        uint j = a.first + sg;
+        #pragma clang loop unroll_count(2)
+        for (; j + 1024 <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
-            uint dist = a.pos - j;
-            if (dist < 1024) s += bias[head * 1024 + dist];
+            if (lane == 0) mine[j - a.first] = s;
+            top = max(top, s);
+        }
+        #pragma clang loop unroll_count(2)
+        for (; j <= a.pos; j += 8) {
+            float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
         }
@@ -107,6 +114,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     float4 acc = 0;
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
@@ -115,6 +123,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
             if (row >= RING) row -= RING;
         }
     } else {
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
@@ -256,6 +265,7 @@ kernel void attention_all(
     uint own = (a.pos - a.first) & 7u;
     if (!dyn) {
         uint row = (a.first + sg) % RING;
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j < a.pos; j += 8) {
             float4 kf = widen(*(device const ushort4 *)(K + row * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
@@ -266,12 +276,14 @@ kernel void attention_all(
         }
     } else {
         uint j = a.first + sg;
+        #pragma clang loop unroll_count(2)
         for (; j + 1024 <= a.pos; j += 8) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
             if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
             top = max(top, s);
         }
+        #pragma clang loop unroll_count(2)
         for (; j < a.pos; j += 8) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
@@ -292,6 +304,7 @@ kernel void attention_all(
     float4 acc = float4(0.f);
     if (!dyn) {
         uint row = (a.first + sg) % RING;
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j < a.pos; j += 8) {
             float e = exp(scoresS[j - a.first] - top);
             z += e;
@@ -301,6 +314,7 @@ kernel void attention_all(
             if (row >= RING) row -= RING;
         }
     } else {
+        #pragma clang loop unroll_count(2)
         for (uint j = a.first + sg; j < a.pos; j += 8) {
             float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
             z += e;

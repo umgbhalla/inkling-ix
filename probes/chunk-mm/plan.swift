@@ -77,6 +77,9 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
     var wrong = 0
     var used = Set<Int>()
     for (c, group) in plan.enumerated() {
+        if tokens.count <= widths[c] / 2 && header[3 * c + 1] != 0 {
+            fail("Engine would skip a nonempty expert grid for \(name).")
+        }
         let shape = [2304 / (widths[c] >= 8 ? 16 : 4), group.count, 1]
         for i in 0..<3 where header[3 * c + i] != shape[i] { wrong += 1 }
         for (j, tile) in group.enumerated() {
@@ -105,7 +108,10 @@ try check("collision", groups([25, 25, 9, 5] + Array(repeating: 16, count: 12)))
 try check("maximum", groups(Array(repeating: 25, count: 7) + Array(repeating: 9, count: 9)))
 try check("tails", groups(Array(1...16)))
 try check("concentrated", groups([256]))
-for n in [2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 127, 128, 129, 255, 256] {
+// All tokens pick the same experts. This maximizes the width of each
+// selected tile and exercises both sides of every host dispatch cutoff.
+for n in 2...9 { try check("shared-\(n)", groups([n])) }
+for n in [2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 127, 128, 129, 255, 256] {
     try check("shuffle-\(n)", shuffled(n))
 }
 print("\(checked) routed items, peak \(peak) wide records, \(bad) failures [M]")

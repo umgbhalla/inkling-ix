@@ -64,7 +64,7 @@ final class Engine {
     let w: Weights
     let cap: Int  // longest sequence
     let kv: KVLayout
-    private var pipes: [String: MTLComputePipelineState] = [:]
+    private(set) var pipes: [String: MTLComputePipelineState] = [:]
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -76,11 +76,14 @@ final class Engine {
     /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
     /// scratch regions, `arena.size` bytes apart.
     private var active = 0..<1
-    private let promptIds: MTLBuffer  // two chunks, used in turn, so two steps can be in flight
-    private var promptHalf = 0
+    static let idSlots = 16  // so that steps in flight or encoded ahead do not share token ids
+    private let promptIds: MTLBuffer
+    private(set) var idSlot = 0  // of the last encoded chunk
     let chunk: Int  // most tokens per prompt step; may be less than asked for
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
+    /// Gets the features of every token when set.
+    var drafter: Drafter?
     /// Called after each visit in trace mode, once the GPU is done: visit, slot of the residual stream.
     var onVisit: ((Int, Int) -> Void)?
 
@@ -113,7 +116,7 @@ final class Engine {
             return b
         }
         scratch = make(arena.size * (chunk == 1 ? 1 : (chunk + 15) / 16 * 16))  // gemm works on 16 tokens at a time
-        promptIds = make(2 * chunk * 4)
+        promptIds = make(Self.idSlots * chunk * 4)
         kv = KVLayout(cap: cap)
         keys = make(kv.bytes)
         values = make(kv.bytes)
@@ -475,7 +478,9 @@ final class Engine {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
         enc.setBuffer(fp8Table, offset: 0, index: 8)
         if active.count > 1 {
-            for (i, width) in [16, 8, 4, 2].enumerated() {
+            // Top-k selects each expert at most once per token. The planner
+            // uses the narrowest tile that fits, so wider grids are empty.
+            for (i, width) in [16, 8, 4, 2].enumerated() where active.count > width / 2 {
                 indirect("expert_\(nv ? "nvfp4" : "mxfp8")_\(width)",
                          [weight(name), weight(name + "_scale")] + extra + [at("tiles", (i + 3) % 4 * Self.tileSpan * Self.tileWords), x, y],
                          (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid", i * 3), by: 32)
@@ -509,12 +514,16 @@ final class Engine {
     /// The greedy token after each of the last `heads` tokens lands in generated, the final one also in `token`.
     func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int) -> MTLCommandBuffer {
         precondition(ids.count <= chunk)
-        promptHalf = 1 - promptHalf  // the other half may still be read by the previous step
-        let p = promptIds.contents().bindMemory(to: UInt32.self, capacity: 2 * chunk) + promptHalf * chunk
-        for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
+        idSlot = (idSlot + 1) % Self.idSlots
+        setPrompt(Array(ids), slot: idSlot)
         active = 0..<ids.count
         defer { active = 0..<1 }
-        return encode(pos: pos, ids: (promptIds, promptHalf * chunk * 4), heads: heads)
+        return encode(pos: pos, ids: (promptIds, idSlot * chunk * 4), heads: heads)
+    }
+    /// Token ids of an encoded chunk. May be changed until it is committed.
+    func setPrompt(_ ids: [Int], slot: Int) {
+        let p = promptIds.contents().bindMemory(to: UInt32.self, capacity: Self.idSlots * chunk) + slot * chunk
+        for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
     }
     /// Encode one token at position pos, whose id is in `token`.
     func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), heads: head ? 1 : 0) }
@@ -535,6 +544,10 @@ final class Engine {
             visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank)
             if l % 6 == 0 { blocks.append(partial) }
             partial = target
+            if let drafter, let part = Drafter.taps[v] {
+                then()
+                drafter.keep(enc, slot(partial), stride: arena.size / 4, part: part, pos: pos, count: active.count)
+            }
             if let onVisit {
                 enc.endEncoding()
                 cb.commit()
@@ -554,6 +567,19 @@ final class Engine {
         }
         for l in VisitPlan.coda { run(l, next: 4, bank: nil) }
 
+        if let drafter {
+            then()
+            attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
+            then()
+            drafter.keep(enc, at("y"), stride: arena.size / 4, part: 3, pos: pos, count: active.count)
+            // Several heads mean guesses are being checked, so not all of these tokens are final.
+            let end = pos + active.count
+            if heads <= 1 && end - drafter.ready >= 128 {
+                then()
+                drafter.read(enc, to: end)
+            }
+        }
+
         // (O1, O2) Screen consecutive heads together. Finish each pick
         // before reusing the shared shortlist or updating the token again.
         let first = pos, count = active.count
@@ -564,8 +590,11 @@ final class Engine {
             if !batch.contains(t) {
                 batch = t..<(t + Self.screenWidth(min(count - t, headBatch)))
                 active = batch
-                attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
-                then()
+                // The drafter already computed y for the entire chunk.
+                if drafter == nil {
+                    attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
+                    then()
+                }
                 if headAvailable { screenHeads() }
             }
             active = t..<t + 1

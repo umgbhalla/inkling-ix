@@ -17,13 +17,23 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
                      uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
     uint t = group / 8, head = group % 8, c = head * 128 + tid, pos = a.pos + t, at = t * a.stride;
     float2 now = float2(kraw[at + c], vraw[at + c]), acc = 0;
-    for (uint i = 0; i < 4; i++) {
-        uint lag = a.dynamic ? i : 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
-        float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
-        float2 w = a.dynamic
-            ? float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag], widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag])
-            : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
-        acc += w * x;
+    if (!a.dynamic) {
+        #pragma clang loop unroll(full)
+        for (uint i = 0; i < 4; i++) {
+            uint lag = 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
+            float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
+            float2 w = float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
+            acc += w * x;
+        }
+    } else {
+        #pragma clang loop unroll(full)
+        for (uint i = 0; i < 4; i++) {
+            uint lag = i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
+            float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
+            float2 w = float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag],
+                              widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag]);
+            acc += w * x;
+        }
     }
     float2 y = (acc + now) / (a.dynamic ? 3.0f : sqrt(5.0f));
     y = float2(bf(y.x), bf(y.y));

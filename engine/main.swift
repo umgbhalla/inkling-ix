@@ -2,6 +2,7 @@
 //   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
 //   ix state MODEL IDS_FILE OUT          caches and last hidden state after the prompt; must not depend on IX_CHUNK
+//   ix hidden MODEL IDS_FILE OUT         [tokens, 2304] f32: last hidden state of every token, read in chunks (loss_long.py)
 //   ix trace MODEL IDS_FILE OUT          every visit's values, for engine/check.py
 //   ix features MODEL IDS_FILE OUT       per token [4,2304] f32: residual before visits 5, 23, 41, then y (drafter input)
 import Foundation
@@ -13,12 +14,12 @@ func fail(_ message: String, status: Int32 = 2) -> Never {
 }
 
 let args = CommandLine.arguments
-let usage = "usage: ix generate|profile|state|trace|features MODEL IDS_FILE COUNT|OUT"
+let usage = "usage: ix generate|profile|state|hidden|trace|features MODEL IDS_FILE COUNT|OUT"
 guard args.count == 5 else { fail(usage) }
 let mode = args[1]
 let count: Int
 switch mode {
-case "state", "trace", "features": count = 0
+case "state", "hidden", "trace", "features": count = 0
 case "generate", "profile":
     guard let n = Int(args[4]), n > 0 else { fail("COUNT must be a positive integer") }
     count = n
@@ -72,6 +73,16 @@ if mode == "trace" {
         finish(cb)
         out.append(Data(buffer: engine.floats("y", H)))
         out.append(Data(bytes: engine.generated.contents() + pos * 4, count: 4))
+    }
+    try! out.write(to: URL(fileURLWithPath: args[4]))
+} else if mode == "hidden" {
+    var out = Data()
+    for pos in stride(from: 0, to: prompt.count, by: chunk) {
+        let end = min(pos + chunk, prompt.count)
+        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], heads: end - pos)
+        cb.commit()
+        finish(cb)
+        for t in 0..<end - pos { out.append(Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState(t)))) }
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
 } else if mode == "features" {

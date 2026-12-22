@@ -175,7 +175,7 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
 }
 
 // (L7) Static short conv over a chunk of tokens, `stride` floats apart. Thread i is channel i % H of token i / H.
-// hist is a ring of the last PAST inputs before the chunk; unwritten slots are 0.
+// hist holds earlier inputs by position, at least the last 4; unwritten slots are 0.
 struct ChunkArgs { uint pos, stride, tokens; };
 inline float conv_chunk(device const float *x, device const float *hist, float4 w, uint pos, uint stride, uint t, uint c) {
     float past[4];

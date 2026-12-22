@@ -159,3 +159,9 @@ Gate run (`METAL-perf2-engine-9c5-gate`): 69.2 tok/s / 14.45 ms;
 (`STATE_CHUNK_IDENTICAL=0`); `engine/check.py` final y error 0.7282; `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318; 128-ID output
 801 bytes matches gate prefix.
+
+## 9d5b9ab micro: 8-part reduction loop unroll neutral [M]
+
+Added `#pragma clang loop unroll(full)` to the 8-part shared reduction loops in `rms_norm`,
+`pair_norm`, `attn_res_norm`: hash-equal but neutral — rms 0.993x, pair 1.006x,
+res2/res3/norm 1.001-1.003x (`METAL-perf2-red8-loops`); kept original loops.

@@ -1,0 +1,7 @@
+probe=METAL-perf2-red8-loops run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn37 && echo ==== rms; timeout 20 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/rms_norm_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base9d.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_red8.metallib; echo ==== pair; timeout 20 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/pair_norm_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base9d.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_red8.metallib; echo ==== attnres; timeout 20 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_res_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base9d.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_red8.metallib
+wall_s=0.493
+pre_load=2.14 pre_gpu=0 post_load=2.14 post_gpu=0 max_other_cpu=2.9
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259388036 after=259388032
+leases=gpu

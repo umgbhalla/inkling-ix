@@ -1,0 +1,14 @@
+==== rms
+HASH_EQUAL true 10480936430908684387 10480936430908684387
+RMS_NORM_AB old_us=7.33 new_us=7.38 speedup=0.993x
+==== pair
+HASH_EQUAL true 4539847058306485367 4539847058306485367
+PAIR_NORM_AB old_us=5.41 new_us=5.38 speedup=1.006x
+==== attnres
+ARG_SIZE 36
+HASH res2 true old_ms 0.0321 new_ms 0.0324
+ATTN_RES_res2 old_us=7.56 new_us=7.55 speedup=1.001x
+HASH res3 true old_ms 0.0089 new_ms 0.0089
+ATTN_RES_res3 old_us=8.51 new_us=8.49 speedup=1.003x
+HASH norm true old_ms 0.0065 new_ms 0.0065
+ATTN_RES_NORM old_us=6.43 new_us=6.43 speedup=1.001x

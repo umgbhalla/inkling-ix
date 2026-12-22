@@ -1,6 +1,7 @@
 
 import struct, json
 import numpy as np
+from head_candidates import candidates
 F="/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors"
 f=open(F,"rb"); n=struct.unpack("<Q",f.read(8))[0]; h=json.loads(f.read(n)); base=8+n
 k=[q for q in h if q.endswith("unembed.weight")][0]; a,b=h[k]["data_offsets"]
@@ -20,8 +21,8 @@ for bits in (3,4,5,6):
 for c in (0.15,0.25,0.4,0.6):
     t=rng.integers(0,rows,24); u=W[t]/nr[t][:,None]; z=rng.standard_normal((24,D)).astype(np.float32); z-= (z*u).sum(1,keepdims=True)*u; z/=np.linalg.norm(z,axis=1,keepdims=True)
     H=(c*u+np.sqrt(1-c*c)*z).astype(np.float32)
-    ex=H@W.T; out=[]
+    winners=(H@W.T).argmax(axis=1); out=[]
     for bits in (3,4,5,6):
-        Q,e=S[bits]; s=H@Q.T; lo=(s-e).max(1); cand=((s+e)>=lo[:,None]).sum(1); ok=all(((s+e)>=lo[:,None])[i,ex[i].argmax()] for i in range(24))
+        Q,e=S[bits]; s=H@Q.T; cand,ok=candidates(s,e,winners)
         out.append((bits,int(np.median(cand)),int(cand.max()),ok))
     print("align",c,"(bits, median candidates, max, true argmax kept)",out)

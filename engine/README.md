@@ -60,7 +60,12 @@ taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift
 ../probes/harness/ixprobe kv-ring --lease gpu --repeat 1 -- build/kv-ring build/ix.metallib
 ~~~
 
-Prompts run in chunks of up to 256 tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
+The [prompt attention grid](../packets/E-LONG-GRID.md) uses 8 [S] groups per token
+for chunks of at least 128 [S] tokens when the compact entry point is available.
+Short chunks and older libraries keep the 24-group [S] layout. Both compute
+the same query heads in the same order within each group.
+
+Prompts run in chunks of up to 256 [S] tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
 its own copy of the scratch regions. Chunk kernels (gemm_32, gemm_8, expert_*_16, expert_*_8) use Apple's 8x8 matrix instruction.
 One-token kernels add in the same order, which is written down in kernels/common.h and measured in probes/chunk-mm. So the chunk size must not change a single bit.
 Check that after touching any kernel:

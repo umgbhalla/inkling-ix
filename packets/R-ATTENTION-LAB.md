@@ -4,7 +4,7 @@
 id:         R-ATTENTION-LAB
 track:      T-METAL
 module:     probes/attention-lab
-status:     claimed
+status:     closed (stopped, not in the engine: probes/attention-lab/RESULTS.md)
 owner:      ix-metal
 depends:    spec/21-prompt-attention.md, probes/attention-share
 produces:   Isolated kernels with timings, and a ranked list of what is worth building

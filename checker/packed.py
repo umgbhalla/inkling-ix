@@ -1,6 +1,6 @@
 """The 12-bit packed dense kernels give each row the same terms as gemv and wo_conv.
 
-    python3 checker/packed.py engine/build/dense.air engine/build/attention.air whole.air
+    python3 checker/packed.py engine/build/dense.air engine/build/attention.air engine/build/whole.air
 
 Weights are numbers here, inputs are symbols. Every weight of a row is different, so a weight in the wrong place shows.
 That each packed weight comes back unchanged is proved for all values in lean/spec/IxSpec/RowWindow.lean.

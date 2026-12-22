@@ -54,7 +54,7 @@ So the NPU cannot speed up a step that waits for memory. It can only help where 
 |---|---|
 | **Same maths.** Every plan gives the bits of level 2 | Pieces proved: sums, rounding, rings, drafting. No single theorem yet |
 | **Floor.** A step that must read B bytes takes at least B / memory speed, on any mix of units | Proved, `Engine.memory_floor` |
-| **One token at a time stays below 105 tokens per second** | Proved, `Engine.one_token_cap`, if a step reads all its weights from memory. That is an assumption, not a fact about the chip |
+| **One token at a time stays below 105 tokens per second** | Proved, `Engine.one_token_cap`, if a step reads all its weights from memory, with the dense weights at full size. That is an assumption, not a fact about the chip. The 12-bit weights are fewer bytes, so with them the limit is higher |
 | **Safe.** No race, no read outside a buffer, no lost cache row | Rings proved. Races and reads checked per kernel |
 | **Fast.** The kernel reaches its floor | Cannot be proved. Only timed |
 
@@ -62,16 +62,16 @@ The measured limits enter as assumptions. If a probe finds a higher limit, the f
 
 ## Where speed is left
 
-From `lean --run IxSpec/Engine.lean`, against what the engine does today:
+From `lean --run IxSpec/Engine.lean`, against the engine before the 32-row expert kernel and the 12-bit weights. It now writes 73 tok/s and reads a 1,208-token prompt at 636 tok/s [M]:
 
 | Work | Now [M] | At most [E] | Limit | What closes the gap |
 |---|---:|---:|---|---|
-| Writing, one token at a time | 69 tok/s | 100 | memory | less waiting between kernels, fewer bytes |
+| Writing, one token at a time | 73 tok/s | 100 | memory | less waiting between kernels, fewer bytes |
 | Writing, 8 tokens a step, every guess right and free | 195 [E] | 389 | memory | the same, and better guesses |
-| Reading prompts, 256 tokens a step | about 430 | 1,763 at peak, 1,100 at the best rate we measured (10.4 TFLOPS) with [attention](21-prompt-attention.md) counted, which is optimistic | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
+| Reading prompts, 256 tokens a step | 636, on a 1,208-token prompt | 1,763 at peak, 1,100 at the best rate we measured (10.4 TFLOPS) with [attention](21-prompt-attention.md) counted, which is optimistic | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
 
 - One token at a time keeps the matrix units about 5% busy even at the memory limit. No kernel changes that. Only more tokens per byte read does.
-- **The largest gap is prompt reading, about 4 times.** The bound leaves out attention scores, so the true ceiling is lower.
+- **The largest gap is prompt reading, about 3 times.** The bound leaves out attention scores, so the true ceiling is lower.
 - The 8-token row uses 28.8 different experts per visit, measured on one text. Less similar tokens need more: at 51.6 the bound is 259.
 - These are estimates to rank plans, not hard bounds. Mean expert counts hide differences between layers. ix-astra is collecting real routes.
 

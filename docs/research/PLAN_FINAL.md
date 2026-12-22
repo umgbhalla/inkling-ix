@@ -997,7 +997,7 @@ Agent lane: Lean boilerplate, tests, transcription, probe harnesses, eval harnes
 
 **Other systems lessons:** CompCert/Csmith (PLDI 2011), seL4 (SOSP 2009), Fiat-Crypto (S&P 2019), HACL* (CCS 2017).
 
-**This machine:** sysctl, toolchain versions, /Users/umang/AGENTS.md (shared machine; rg not grep/find).
+**This machine:** sysctl, toolchain versions, local agent rules (shared machine; rg not grep/find).
 
 ---
 

@@ -57,7 +57,7 @@ Goal: **>= 100 tok/s exact on ordinary text, >= 300 in copy mode.**
 - Running different loop passes of different tokens side by side to share weight reads: plain batching shares more for the same tokens in flight.
 
 ## Next experiment
-Draft acceptance on Base with the three published drafters. It is now the largest unknown.
+Done for one published drafter, DFlash2: on Base it gives 3.45 tokens per step on code and 1.54 on prose [M], from two prompts. A replay on more texts puts it at about break-even [E], so it is off by default. See [probes/speculation](../probes/speculation/README.md).
 
 ## Proof status (lean/spec, no sorry, standard axioms only)
 

@@ -1,11 +1,13 @@
 #!/bin/bash
 # The full check of an engine build. About 4 minutes, all GPU work through ixprobe.
-#   scripts/gate.sh MODEL.safetensors [BUILD_DIR]      BUILD_DIR holds ix and ix.metallib, default engine/build
+#   scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]      BUILD_DIR holds ix and ix.metallib, default engine/build
+# With the third argument it also checks the neural drafter. For Instruct: BUILD_DIR engine/build-instruct.
 # It does not build. Run engine/build.sh first, or pass a private copy so that other agents' runs are not disturbed.
 set -u
 cd "$(dirname "$0")/.." || exit 2
-[ $# -ge 1 ] || { echo "usage: scripts/gate.sh MODEL.safetensors [BUILD_DIR]"; exit 2; }
+[ $# -ge 1 ] || { echo "usage: scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]"; exit 2; }
 MODEL="$1"; BUILD="$(cd "${2:-engine/build}" && pwd)" || exit 2; DATA="$PWD/engine/tests/data"
+EXPECTED="$DATA/short.expected"; case "$MODEL" in *Instruct*) EXPECTED="$DATA/short.instruct.expected";; esac
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; bad=0
 
 run() {  # run ENV=VALUE... -- command: one leased run, its output on stdout
@@ -18,7 +20,7 @@ ids() { rg '^\d+( \d+){50}' | head -1; }
 say() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; bad=1; fi; }
 
 run X=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/short"
-[ "$(ids <"$TMP/short")" = "$(cat "$DATA/short.expected")" ]; say $? "128 tokens as recorded, $(rg -o '[\d.]+ tok/s' "$TMP/short" | head -1)"
+[ "$(ids <"$TMP/short")" = "$(cat "$EXPECTED")" ]; say $? "128 tokens as recorded, $(rg -o '[\d.]+ tok/s' "$TMP/short" | head -1)"
 
 for c in 1 2 5 8 9 29 256; do
   run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$DATA/wrap.ids" "$TMP/state.$c" >/dev/null
@@ -33,6 +35,14 @@ rm -f "$TMP"/far.*
 
 for d in 1 0; do run IX_DRAFT=$d -- "$BUILD/ix" generate "$MODEL" "$DATA/prompt.ids" 300 >"$TMP/draft.$d"; done
 [ -n "$(ids <"$TMP/draft.0")" ] && [ "$(ids <"$TMP/draft.0")" = "$(ids <"$TMP/draft.1")" ]; say $? "300 tokens with and without copy drafting"
+
+# The neural drafter on a chat question.
+if [ -n "${3:-}" ]; then
+  run IX_DRAFT=0 -- "$BUILD/ix" generate "$MODEL" "$DATA/chat.ids" 300 >"$TMP/plain"
+  run IX_DRAFTER="$3" -- "$BUILD/ix" generate "$MODEL" "$DATA/chat.ids" 300 >"$TMP/neural"
+  [ -n "$(ids <"$TMP/plain")" ] && [ "$(ids <"$TMP/plain")" = "$(ids <"$TMP/neural")" ] && rg -q 'neural steps' "$TMP/neural"
+  say $? "300 tokens with and without the neural drafter, $(rg -o '[\d.]+ tok/s' "$TMP/plain" | head -1) and $(rg -o '[\d.]+ tok/s' "$TMP/neural" | head -1)"
+fi
 
 # Several texts at once, on two places, so that the third text takes over a used one.
 printf '%s\n' "$DATA/short.ids" "$DATA/wrap.ids" "$DATA/prompt.ids" >"$TMP/list"

@@ -9,6 +9,8 @@ contains only `_CodeSignature` and `Resources`. `dyld_info` and `dlopen` resolve
 
 ## Inventory files written (all under `probes/results/private/`)
 
+The raw dumps are no longer in the repository: nothing in the engine used them. The programs in `probes/prv` write them again.
+
 | File | ObjC classes | Exported symbols | Notes |
 |---|---:|---:|---|
 | `AppleNeuralEngine.txt` | 34 | 133 | ANE runtime client (`_ANEClient`, `_ANEInMemoryModel`, `_ANEModel`, `_ANERequest`, …) |

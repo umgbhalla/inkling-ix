@@ -1,6 +1,6 @@
 # 19. Compounding: big changes under proof
 
-Research of 2026-12-22. Nothing here is built yet. Labels: [M] measured, [S] source, [E] estimated or derived on paper.
+Research of 2026-12-22. Step 1, the checker, is built. The exact expert sum of step 2 is proved, but no kernel uses it yet. Speeds on this page are from before the 12-bit weights: writing is now 73 tok/s [M]. Labels: [M] measured, [S] source, [E] estimated or derived on paper.
 
 ## The rule
 

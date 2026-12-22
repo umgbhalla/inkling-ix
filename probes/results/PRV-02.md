@@ -5,6 +5,8 @@ Probe: `probes/prv/ioreport_probe.c` (dlopen `/usr/lib/libIOReport.dylib` from d
 energy helper `probes/prv/ioreport_energy.c`. Raw output: `probes/results/private/IOReport.raw.txt`
 and `IOReport.txt`.
 
+The raw dumps are no longer in the repository: nothing in the engine used them. The programs in `probes/prv` write them again.
+
 ## Library location and exports
 - `libIOReport` is **only** in the dyld shared cache as `/usr/lib/libIOReport.dylib`; there is no on-disk
   `/usr/lib/libIOReport*` or `/System/Library/PrivateFrameworks/IOReport.framework` [M].

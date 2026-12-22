@@ -22,7 +22,7 @@ addresses only. Absolute positions still determine the first key,
 relative bias, convolution state, and accumulation order. The current
 row is shared within the threadgroup as before.
 
-This applies to the serial engine. A batched prefill that writes several
+This applies to the serial engine of that time. The engine now keeps up to 1,280 rows [S] per local visit, the window plus one prompt chunk. A batched prefill that writes several
 new positions before computing earlier queries must keep any older keys
 those queries still need.
 

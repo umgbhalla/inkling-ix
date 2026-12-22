@@ -15,6 +15,8 @@ Guessing, extra units and any cut-down weights come after that.
 
 ## Where we stand
 
+**Update, 2026-12-22:** the step times below are from before the 32-row expert kernel and the 12-bit weights. The engine now writes 73 tok/s and reads a 1,208-token prompt at 636 tok/s [M].
+
 In the time the memory delivers 1 byte, the matrix units can do about 31 operations [E]. A step gives them far fewer:
 
 | Tokens in a step | Operations per byte [E] | Limited by | Memory time, in one-token steps [E] |
@@ -54,7 +56,7 @@ M4 Max, 40 GPU cores. All of these run the Instruct model, we run Base. The netw
 |---|---|---:|---:|
 | llama.cpp | nearly full precision | 37 tok/s [S] | 593 [S] |
 | [TrevorS fork](https://github.com/TrevorS/llama.cpp-inkling2) | nearly full precision | 47.6 [S] | 900 [S] |
-| **ours** | **as published, exact** | **69** [M] | **430** [M], about 570 with the split expert kernel (512 tokens, not merged) [M] |
+| **ours** | **as published, exact** | **73** [M] | **636** [M] (1,208 tokens) |
 | [oMLX, 4-bit file](https://omlx.ai/benchmarks/performance/j7x18iyo) | cut to 4 and 8 bits | 85 at 1k [S] | 1,071 at 8k [S] |
 
 - **Writing: they read fewer bytes.** A mixed 4 and 8 bit file like oQ4e needs about 3.7 GB per token, ours 4.9 [E]. If the 85 tok/s file is alike, both engines use 60 to 66% of what memory allows [E].
@@ -79,7 +81,7 @@ Each rung opens the next. A rung ends when its target is met, or when its stop t
 | 1 | **Wide experts.** Rebuild the expert kernel, and let a prompt step hold up to 2,048 tokens | 900 prompt tokens per second, stretch 1,150. First stop: 256 tokens in 250 ms | three different designs stay above 200 ms for the experts |
 | 2 | **Small kernels.** Merge norms, mixing, routing and rounding into their neighbours | one-token step from 14.5 to 12 ms, stretch 11 | merged kernels save under 0.5 ms in total |
 | 3 | **Wide guesses, up to 100.** A tree of guesses in one step, without training a drafter | over 100 kept tokens per second on ordinary text | **Replay done: wide trees fail on ordinary text.** Narrow steps with a chosen width stay |
-| 4 | **Fewer bytes.** Packed dense weights, unpacked once and used by all tokens of a step | 25% fewer dense bytes, faster at some width | unpacking costs more than the bytes save at every width |
+| 4 | **Fewer bytes.** Packed dense weights, unpacked once and used by all tokens of a step | 25% fewer dense bytes, faster at some width. **Built:** attention weights from 1.29 to 1.03 GB, writing 68 to 73 tok/s [M] | unpacking costs more than the bytes save at every width |
 | 5 | **All units on prompts.** CPU matrix unit and NPU beside the GPU | 30% more prompt speed | the other unit cannot give the same bits, or it slows the GPU as much as it adds |
 | 6 | **One theorem** for the whole engine, over every plan the generator can write | no gaps but the listed assumptions | |
 

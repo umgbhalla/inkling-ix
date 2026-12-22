@@ -53,7 +53,7 @@ def run_model(model, x, compute_units, label, runs=20, warmup=3):
     # check output
     return m, out, load_s, ts
 
-TMP = tempfile.mkdtemp(prefix="ix-ane-", dir="/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode")
+TMP = tempfile.mkdtemp(prefix="ix-ane-")
 log("tmp", TMP)
 
 # 1) tiny 64x64x64 matmul to verify pipeline and compare compute units

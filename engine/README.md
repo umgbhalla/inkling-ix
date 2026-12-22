@@ -16,6 +16,11 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/dense.metal | bf16 matrix products, greedy pick |
 | kernels/head_screen.metal | the certified 5-bit output head |
 | kernels/drafter.metal | kernels of the neural drafter |
+| kernels/attention_far.metal | global attention of one token past 4,096 positions, in blocks |
+| kernels/whole.metal | matrix products with the 12-bit dense weights |
+| kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |
+| Table.swift, build_packed.py, pack.cpp | the 12-bit dense weights: loading them, and building them once (optional) |
+| Together.swift | several texts at once |
 | kernels/common.h | number formats and the one written sum order |
 | build_head.py, build_drafter.py | tables for the output head and the drafter, built once |
 | ix.py | text in, text out |
@@ -31,13 +36,16 @@ What is proved (Lean, lean/spec/IxSpec, models written by hand after the code) a
 | 4-bit rounding (scaled_e2m1) | proved in f32: QuantE2M1 |
 | matrix products, one token or many | proved equal for any rounding: SumOrder. Rests on two measured facts, named there |
 | drafting with ring caches and rejected guesses | proved to print the plain tokens: DraftLoop. Assumptions listed there |
-| ring sizes, expert tile table | proved: SumOrder, DraftLoop |
+| ring sizes, room for the full tiles in the expert tile table | proved: SumOrder, DraftLoop |
+| 12-bit weights come back unchanged | proved: RowWindow. Every value is also checked when they are built |
+| several texts at once, each as if alone | proved if each text has its own state: Together. Tested by the gate |
+| global attention in blocks | proved that one block changes nothing and every position is counted once: Blocks. Step sizes tested bit for bit at 4,865 tokens |
 | output head screen | method and error bound proved: NoLoss, SumError. The kernel's own error constants are argued in comments |
 | attention, norms, controllers, one token or many | tested bit for bit |
 | the engine computes the published model | tested against ref/, probes/results/LONG-ACCURACY.md |
 
 The serial engine keeps separate keys and values for each visit. The
-40 local visits [S] each keep up to 1,024 positions [S] in a ring. The
+40 local visits [S] each attend to 1,024 positions [S] and keep up to 1,280 in a ring. The
 8 global visits [S] keep the full sequence. Only cache addresses wrap.
 Time order, relative distances, and the trace format stay the same.
 
@@ -45,7 +53,7 @@ Run the layout check from `engine/` without a model or GPU workload.
 
 ~~~sh
 mkdir -p build
-taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift tests/kv_layout.swift -o build/kv-layout
+taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Table.swift Engine.swift Draft.swift Drafter.swift tests/kv_layout.swift -o build/kv-layout
 build/kv-layout
 ~~~
 
@@ -56,7 +64,7 @@ limit. The tests expect the specified window plus one maximum chunk and
 exercise both sides of each wrap.
 
 ~~~sh
-taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Engine.swift tests/kv_ring.swift -o build/kv-ring
+taskpolicy -b nice -n 19 swiftc -O -j 2 Weights.swift Profile.swift Table.swift Engine.swift Draft.swift Drafter.swift tests/kv_ring.swift -o build/kv-ring
 ../probes/harness/ixprobe kv-ring --lease gpu --repeat 1 -- build/kv-ring build/ix.metallib
 ~~~
 

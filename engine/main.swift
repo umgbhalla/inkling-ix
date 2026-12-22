@@ -1,4 +1,4 @@
-// ix: run Inkling-2-Mini-Base on token ids.
+// ix: run Inkling-2-Mini-Base, or Inkling-2-Mini (Instruct), on token ids.
 //   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
 //   ix together MODEL LIST COUNT         greedy continuation of several texts at once; LIST names their ids files
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
@@ -197,8 +197,18 @@ if mode == "trace" {
         encoded.append((pos, guesses, engine.prepare(pos: pos, count: guesses + 1)))
         pace.encode += 0.1 * (now() - t - pace.encode)
     }
+    // IX_STOP=id ends the text right after that token. The tokens before it stay the same.
+    let stop = Int(ProcessInfo.processInfo.environment["IX_STOP"] ?? "")
+    var end = total, looked = prompt.count
+    func stopped() -> Bool {
+        while looked < text.tokens.count {
+            looked += 1
+            if text.tokens[looked - 1] == stop { end = looked; return true }
+        }
+        return false
+    }
     var clock = now()
-    while text.tokens.count < total {
+    while text.tokens.count < total, !stopped() {
         let pos = text.tokens.count - 1, limit = min(total - text.tokens.count, engine.chunk) - 1
         let copies = drafting ? text.guesses(limit: limit) : []
         let neurally = copies.isEmpty && engine.drafter != nil && pace.rest == 0 && limit >= 7
@@ -246,6 +256,9 @@ if mode == "trace" {
         if running.count == 1 && !neurally && copies.isEmpty { pace.plain += 0.1 * (min(t - clock, 2 * pace.plain) - pace.plain) }
         clock = t
     }
+    if end == total { _ = stopped() }  // the last step may have written it
+    while !running.isEmpty { retire() }
+    let written = end - prompt.count
     let wall = ProcessInfo.processInfo.systemUptime - t1
     if mode == "profile" {
         engine.profile = Profile(engine.device)
@@ -254,10 +267,10 @@ if mode == "trace" {
         finish(cb)
         engine.profile!.report()
     }
-    print(text.tokens[prompt.count...].map(String.init).joined(separator: " "))
-    var timing = String(format: "prompt %d tokens in %.2f s | decode %d tokens", prompt.count, t1 - t0, count - 1)
-    if count > 1 && wall > 0 {
-        let steps = Double(count - 1)
+    print(text.tokens[prompt.count..<end].map(String.init).joined(separator: " "))
+    var timing = String(format: "prompt %d tokens in %.2f s | decode %d tokens", prompt.count, t1 - t0, written - 1)
+    if written > 1 && wall > 0 {
+        let steps = Double(written - 1)
         timing += String(format: ": %.1f tok/s, %.2f ms wall, %.2f ms GPU per token",
                          steps / wall, wall / steps * 1e3, gpu / steps * 1e3)
     }

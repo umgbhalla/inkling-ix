@@ -12,5 +12,5 @@ branch:     pk/P-ROW-WINDOW
 ~~~
 
 [Proof scope, measured controls, logs and command](../probes/weights/row-window/README.md).
-Keep raw for the dense pool. The full output GEMV gained time in both
+The decision at this point was to keep raw for the dense pool. The engine now has an optional 12-bit row layout for the dense attention weights (engine/kernels/whole.metal). The full output GEMV gained time in both
 orders. Measure the actual tiled verifier before applying it there.

@@ -2,8 +2,9 @@
 
 Machine: Mac16,6 Apple M4 Max, macOS 26.5.2 (25F84), Xcode 26.6 [M].
 Light exploration only: no 1000-run sweeps, no long CPU stress; one ~1.6 s ANE matmul loop was used to
-confirm the ANE energy channel. All temp venvs/models live under
-`/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/`.
+confirm the ANE energy channel. All temp venvs/models lived in a temporary folder.
+
+The raw dumps are no longer in the repository: nothing in the engine used them. The programs in `probes/prv` write them again.
 
 ## Tooling availability [M]
 - `python3.12` (`/opt/homebrew/bin/python3.12`): numpy 2.3.3, **no** torch/coremltools initially.

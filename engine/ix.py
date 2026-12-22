@@ -1,21 +1,51 @@
-"""Text in, text out: tokenises, calls build/ix, prints the continuation.
+"""Text in, text out: tokenises, calls ix, prints the continuation.
 
-usage: ix.py MODEL_DIR "prompt" [COUNT]
+usage: ix.py [--build DIR] MODEL_DIR "prompt" [COUNT]                       Base: continues the text
+       ix.py --chat [--effort 0.9] [--build DIR] MODEL_DIR "question" [COUNT]   Instruct: thinks, then answers
+
+--build is the folder with ix and its tables. Default: engine/build, with --chat engine/build-instruct.
+Set IX_DRAFTER=DFLASH2.safetensors to turn on the neural drafter.
 """
+import argparse
+import os
 import pathlib
 import subprocess
-import sys
 import tempfile
 
 from tokenizers import Tokenizer
 
-model = pathlib.Path(sys.argv[1])
-tok = Tokenizer.from_file(str(model / "tokenizer.json"))
-ids = tok.encode(sys.argv[2], add_special_tokens=False).ids
+SYSTEM, USER, TEXT, THINKING, END, STOP = 200002, 200000, 200004, 200008, 200010, 200006  # tokenizer_config.json
+
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+p.add_argument("--chat", action="store_true")
+p.add_argument("--effort", default="0.9", help="how much Instruct thinks, 0 to 1")
+p.add_argument("--build", type=pathlib.Path)
+p.add_argument("model", type=pathlib.Path)
+p.add_argument("prompt")
+p.add_argument("count", nargs="?", type=int)
+a = p.parse_args()
+
+tok = Tokenizer.from_file(str(a.model / "tokenizer.json"))
+encode = lambda s: tok.encode(s, add_special_tokens=False).ids  # noqa: E731
+ids, env = encode(a.prompt), dict(os.environ)
+if a.chat:  # the model's chat_template.jinja for one question
+    ids = [SYSTEM, TEXT, *encode(f"Thinking effort level: {a.effort}"), END, USER, TEXT, *ids, END]
+    env["IX_STOP"] = str(STOP)
+build = a.build or pathlib.Path(__file__).parent / ("build-instruct" if a.chat else "build")
 with tempfile.NamedTemporaryFile("w", suffix=".ids") as f:
     f.write(" ".join(map(str, ids)))
     f.flush()
-    ix = pathlib.Path(__file__).parent / "build/ix"
-    out = subprocess.run([ix, "generate", model / "model-00001-of-00001.safetensors", f.name, sys.argv[3] if len(sys.argv) > 3 else "32"],
-                         stdout=subprocess.PIPE, text=True, check=True).stdout
-print(sys.argv[2] + tok.decode([int(i) for i in out.split()]))
+    out = subprocess.run([build / "ix", "generate", a.model / "model-00001-of-00001.safetensors", f.name, str(a.count or (2048 if a.chat else 32))],
+                         stdout=subprocess.PIPE, text=True, check=True, env=env).stdout
+new = [int(i) for i in out.split()]
+if a.chat:
+    message = []
+    for i in new + [END]:
+        if i in (END, STOP):
+            if message:
+                print("[thinking]" if THINKING in message[:2] else "[answer]", tok.decode(message).strip(), sep="\n", end="\n\n")
+            message = []
+        else:
+            message.append(i)
+else:
+    print(a.prompt + tok.decode(new))

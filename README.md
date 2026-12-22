@@ -21,7 +21,7 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 All measured here [M]. Elsewhere, [S] means from a source and [E] estimated.
 "First version" is the first one that could do the job, so 22 at 65,536 tokens is from today, not from the first day.
 llama.cpp ran an NVFP4 file with an 8-bit attention and output head, so it did not use exactly the same weights.
-All rows are for Base unless they say Instruct. Over whole Instruct answers of 1,609 to 3,000 tokens the gain is smaller and depends on how warm the Mac is: from 56 → 51 to 46 → 71 tokens/s ([details](probes/instruct/README.md)).
+All rows are for Base unless they say Instruct. The Instruct gain depends on the text: our own question gained only 20% over 300 tokens, 73 → 87. Over whole answers it also depends on how warm the Mac is: from 56 → 51 to 46 → 71 tokens/s ([details](probes/instruct/README.md)).
 The speed at 65,536 tokens was timed with empty caches: it says nothing about quality there. Accuracy has been checked on 1,600 tokens.
 
 **What made the difference**
@@ -454,7 +454,7 @@ cmp a.bin b.bin && echo same
 Here `prompt.ids` is a text file of token numbers. Use one longer than 1,280 tokens as well, so the ring wraps.
 GPU tests go through [probes/harness/ixprobe](probes/harness/ixprobe), which waits for a quiet machine and flags disturbed runs.
 
-**Last full check:** passed on commit `6c5ce91`: same tokens, same bits for chunk sizes 1, 2, 5, 8, 9, 29 and 256, 0 mismatches in 105,992 results.
+**Full check:** [scripts/gate.sh](scripts/gate.sh) compares recorded tokens, the saved state for steps of 1 to 256 tokens, 4,865 tokens in two step sizes, drafting on and off, three texts together, and the kernels against plain sums. Last pass: commit `ea3d436`, 11 of 11 checks with Base and 12 of 12 with Instruct and its drafter, 0 mismatches in 105,992 results.
 
 ## Repository map
 

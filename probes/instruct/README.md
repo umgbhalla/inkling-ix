@@ -16,6 +16,10 @@ Tokens per second while writing, one text at a time [M]. Each prompt ran once pe
 DFlash2 was faster on 14 of 14, and all 1,792 tokens were the same in all three ways. Per prompt: [results.csv](results.csv).
 On the chat questions these first 128 tokens are all "thinking". An earlier study by ix-astra, on the engine before attention in blocks, got 139 and 120.
 
+## 300 tokens of our own question
+
+hashmap, on a cool Mac, once in each of the three orders [M]: plain 73, 73, 73, copy + DFlash2 87, 87, 87. Very steady, but a gain of only 20%: the drafter guesses this text less well (159 of 228 guesses kept).
+
 ## Whole answers
 
 Up to the end of the answer, at most 3,000 tokens, with 25 seconds of rest between runs [M]:

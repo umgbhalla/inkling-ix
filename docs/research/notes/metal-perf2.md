@@ -209,3 +209,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   loss 1.1171 vs1.1144; no new engine code gain adopted.
 - `ENGINE-MICRO-REJECTS.md`: 9d5b9ab micro 8-part shared reduction unroll in rms_norm/
   pair_norm/attn_res_norm neutral (0.993-1.006x); rejected.
+- `ENGINE-MICRO-REJECTS.md`: prompt attention shared local scores retested on current kernel:
+  hash-equal but 0.966-0.999x dyn0, neutral; kept device score buffer.

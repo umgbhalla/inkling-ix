@@ -165,3 +165,10 @@ Gate run (`METAL-perf2-engine-9c5-gate`): 69.2 tok/s / 14.45 ms;
 Added `#pragma clang loop unroll(full)` to the 8-part shared reduction loops in `rms_norm`,
 `pair_norm`, `attn_res_norm`: hash-equal but neutral — rms 0.993x, pair 1.006x,
 res2/res3/norm 1.001-1.003x (`METAL-perf2-red8-loops`); kept original loops.
+
+## ab2df1d micro: prompt attention shared local scores retested [M]
+
+Retested `threadgroup float scoresS[1024]` for local prompt attention layers with the current
+unroll8 global-split kernel: hash-out equal but neutral/slightly slower — dyn0 pos384
+0.990-0.996x, pos900 0.986-0.991x, pos1100 0.966-0.999x; dyn1 unchanged ~1.0
+(`METAL-perf2-prompt-attn-sharedscore2`). Kept device `mine` buffer.

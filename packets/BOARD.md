@@ -66,3 +66,6 @@
 | P-ENCODE-CPU | T-HW | built | - | ix-astra |
 | E-ATTN-GRID | T-MODEL | built | - | ix-astra |
 | E-NORM-GRID | T-MODEL | built | - | ix-astra |
+| P-CHUNK-COMPACT | T-HW | ready | - | - |
+| R-OFFLINE | T-SEARCH | ready | - | - |
+| R-MEGAKERNELS | T-SEARCH | ready | - | - |

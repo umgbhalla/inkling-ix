@@ -57,18 +57,21 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     if (two) q1 = float3(Q[H + c.x], Q[H + c.y], Q[H + c.z]) / 48.0f;
     if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]) / 48.0f;
     threadgroup float4 part[24][5];
-    float3 x[5];
-    #pragma clang loop unroll_count(4)
-    for (uint n = 0; n < a.nsrc; n++) {
-        device const float *s = R + a.src[n] * H;
-        x[n] = float3(s[c.x], s[c.y], s[c.z]);
-        if (a.add >= 0 && n == a.nsrc - 1) {
-            device const float *t = R + uint(a.add) * H;
-            x[n] += float3(t[c.x], t[c.y], t[c.z]);
-        }
-        float4 sum = simd_sum(float4(dot(x[n], x[n]), dot(x[n], q0), dot(x[n], q1), dot(x[n], q2)));
-        if (simd_is_first()) part[sg][n] = sum;
+    float3 x0, x1, x2, x3, x4;
+#define LOADRES(N) \
+    if ((N) < a.nsrc) { \
+        device const float *s = R + a.src[N] * H; \
+        float3 xv = float3(s[c.x], s[c.y], s[c.z]); \
+        if (a.add >= 0 && (N) == a.nsrc - 1) { \
+            device const float *t = R + uint(a.add) * H; \
+            xv += float3(t[c.x], t[c.y], t[c.z]); \
+        } \
+        if ((N) == 0) x0 = xv; else if ((N) == 1) x1 = xv; else if ((N) == 2) x2 = xv; else if ((N) == 3) x3 = xv; else x4 = xv; \
+        float4 sum = simd_sum(float4(dot(xv, xv), dot(xv, q0), dot(xv, q1), dot(xv, q2))); \
+        if (simd_is_first()) part[sg][N] = sum; \
     }
+    LOADRES(0) LOADRES(1) LOADRES(2) LOADRES(3) LOADRES(4)
+#undef LOADRES
     threadgroup_barrier(mem_flags::mem_threadgroup);
     threadgroup float rS[5];
     threadgroup float4 eS[5];
@@ -118,13 +121,9 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (many) {
         float3 o0 = 0, o1 = 0, o2 = 0;
-        #pragma clang loop unroll_count(4)
-        for (uint n = 0; n < a.nsrc; n++) {
-            float3 p = pS[n].xyz;
-            o0 += p.x * x[n];
-            o1 += p.y * x[n];
-            o2 += p.z * x[n];
-        }
+#define ACC3(N, XN) if ((N) < a.nsrc) { float3 p = pS[N].xyz; o0 += p.x * XN; o1 += p.y * XN; o2 += p.z * XN; }
+        ACC3(0, x0) ACC3(1, x1) ACC3(2, x2) ACC3(3, x3) ACC3(4, x4)
+#undef ACC3
         for (uint i = 0; i < 3; i++) {
             out[c[i]] = o0[i] / zS.x;
             out[H + c[i]] = o1[i] / zS.y;
@@ -132,20 +131,18 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         }
     } else if (two) {
         float3 o0 = 0, o1 = 0;
-        #pragma clang loop unroll_count(4)
-        for (uint n = 0; n < a.nsrc; n++) {
-            float2 p = pS[n].xy;
-            o0 += p.x * x[n];
-            o1 += p.y * x[n];
-        }
+#define ACC2(N, XN) if ((N) < a.nsrc) { float2 p = pS[N].xy; o0 += p.x * XN; o1 += p.y * XN; }
+        ACC2(0, x0) ACC2(1, x1) ACC2(2, x2) ACC2(3, x3) ACC2(4, x4)
+#undef ACC2
         for (uint i = 0; i < 3; i++) {
             out[c[i]] = o0[i] / zS.x;
             out[H + c[i]] = o1[i] / zS.y;
         }
     } else {
         float3 o0 = 0;
-        #pragma clang loop unroll_count(4)
-        for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
+#define ACC1(N, XN) if ((N) < a.nsrc) o0 += pS[N].x * XN;
+        ACC1(0, x0) ACC1(1, x1) ACC1(2, x2) ACC1(3, x3) ACC1(4, x4)
+#undef ACC1
         for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
     }
 }
@@ -294,18 +291,21 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     uint3 c = tid + uint3(0, 768, 1536);
     float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f;
     threadgroup float4 part[24][6];
-    float3 x[5];
-    #pragma clang loop unroll_count(4)
-    for (uint n = 0; n < a.nsrc; n++) {
-        device const float *s = R + a.src[n] * H;
-        x[n] = float3(s[c.x], s[c.y], s[c.z]);
-        if (a.add >= 0 && n == a.nsrc - 1) {
-            device const float *t = R + uint(a.add) * H;
-            x[n] += float3(t[c.x], t[c.y], t[c.z]);
-        }
-        float4 sum = simd_sum(float4(dot(x[n], x[n]), dot(x[n], q0), 0.0f, 0.0f));
-        if (simd_is_first()) part[sg][n] = sum;
+    float3 x0, x1, x2, x3, x4;
+#define LOADN(N) \
+    if ((N) < a.nsrc) { \
+        device const float *s = R + a.src[N] * H; \
+        float3 xv = float3(s[c.x], s[c.y], s[c.z]); \
+        if (a.add >= 0 && (N) == a.nsrc - 1) { \
+            device const float *t = R + uint(a.add) * H; \
+            xv += float3(t[c.x], t[c.y], t[c.z]); \
+        } \
+        if ((N) == 0) x0 = xv; else if ((N) == 1) x1 = xv; else if ((N) == 2) x2 = xv; else if ((N) == 3) x3 = xv; else x4 = xv; \
+        float4 sum = simd_sum(float4(dot(xv, xv), dot(xv, q0), 0.0f, 0.0f)); \
+        if (simd_is_first()) part[sg][N] = sum; \
     }
+    LOADN(0) LOADN(1) LOADN(2) LOADN(3) LOADN(4)
+#undef LOADN
     threadgroup_barrier(mem_flags::mem_threadgroup);
     threadgroup float rS[5];
     threadgroup float2 eS[5];
@@ -333,8 +333,9 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float3 o0 = 0;
-    #pragma clang loop unroll_count(4)
-    for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
+#define ACCN(N, XN) if ((N) < a.nsrc) o0 += pS[N].x * XN;
+    ACCN(0, x0) ACCN(1, x1) ACCN(2, x2) ACCN(3, x3) ACCN(4, x4)
+#undef ACCN
     threadgroup float uS[H];
     uS[c.x] = o0.x / zS;
     uS[c.y] = o0.y / zS;

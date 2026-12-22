@@ -204,3 +204,25 @@ Gates vs `8df0eff` (`METAL-perf2-engine-ctrlu8-gate`): `TRACE_IDENTICAL=0`, `IDS
 `LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
 `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
 0.840, same top token 1.000, KL 0.00318.
+
+## 10. attn_res / attn_res_norm: explicit scalar x0..x4 registers instead of dynamic `x[5]` [M]
+
+Replaced the runtime-indexed `float3 x[5]` arrays in `attn_res` and `attn_res_norm` with explicit
+`float3 x0..x4` registers and five compile-time-guarded source loads/accumulations (`N < a.nsrc`),
+preserving exact per-source order, arithmetic, and shared `part[24][...]`/`pS`/`rS`/`eS` layout.
+Removes dynamic local-array indexing/spill around the nsrc loops. Hash-equal isolated ABBA
+(`probes/metal-undoc/attn_res_ab.swift`, baseline `9455f5a`):
+```
+run1: res2 11.51->9.88us 1.166x, res3 15.88->12.87us 1.233x, norm 10.22->8.62us 1.186x
+run2: res2 12.71->9.95us 1.278x, res3 16.96->13.96us 1.215x, norm 10.42->8.98us 1.160x
+run3: res2 1.047x, res3 1.242x, norm 1.174x
+HASH res2/res3/norm true all runs
+```
+Engine profile (clean `METAL-perf2-engine-rsx-profile-gate`, same window baseline `edba421`):
+`attn_res` 0.582->0.498 ms (52x11.2->9.6 us), `attn_res_norm` 0.480->0.429 ms
+(44x10.9->9.8 us), stages 15.387->15.258 ms. Long-prompt profile run was concurrent-load
+throttled (3.85 s vs 2.66 s baseline; `attn_res` 0.787 vs 0.561 ms), so isolated ABBA is authoritative.
+Gates (`METAL-perf2-engine-rsx-profile-gate`): `IX_CHUNK=1` vs default 300-token `ix state`
+byte-identical; 1208-token state 242,230,276 B; `engine/check.py` final y error 0.7282;
+`engine/loss.py` engine 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
+KL 0.00318; 128-ID output 801 bytes; 8-token long decode 49 B generated.

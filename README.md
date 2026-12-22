@@ -260,7 +260,8 @@ flowchart TB
 | Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
-| Attention, norms and controllers: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
+| Compiled dense and attention kernels: many tokens equal one at a time | checked symbolically at key sizes and positions | [checker](checker/README.md) |
+| Norms and controllers: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
 | The engine computes the published model | tested on one text | [Accuracy](#accuracy) |
 
 **The main gap:** the Lean models were written by hand after the code. No tool checks yet that the two match.
@@ -322,7 +323,7 @@ flowchart LR
 | 6 | Apple's matrix instruction adds as one left-to-right chain. [Evidence](probes/chunk-mm/README.md) | One order of additions for single tokens and prompt chunks | Prompts 280 → 365 tokens/s, same bits at every chunk size tested |
 | 7 | Most expert groups in a chunk are small and left wide tiles half empty | Tiles for 2, 4, 8 and 16 tokens | Prompts 365 → 401 tokens/s. An 8-token step fell from 106 to 59 ms |
 | 8 | Neighbouring tokens share experts: 28.8 different ones for 8 tokens, not 51.6 | Several guesses checked in one step. Copy drafting | 2.0 to 2.8 times faster on repeating text |
-| 9 | The published drafter's confidence can be trusted, but its guesses are weak on Base. [Evidence](probes/speculation/README.md) | Guess count chosen by confidence. Drafter call cut from 8.3 to 3.2 ms | About break-even, so off by default. Needs a drafter trained on Base |
+| 9 | The published drafter's confidence can be trusted, but its guesses are weak on Base. [Evidence](probes/speculation/README.md) | Guess count chosen by confidence. Drafter call cut from 8.3 to 3.2 ms | About break-even, so off by default. Not pursued further |
 | 10 | Changing only the order of additions moves predictions as far as the reference does. [Evidence](probes/results/LONG-ACCURACY.md) | A control run next to every long accuracy test | The gap to the reference is explained, no visible loss |
 | 11 | Writing down the assumptions of a proof exposes host bugs | Drafting loop proved. Each step now owns its token numbers | One bug fixed that no test had hit |
 | 12 | Kernels re-read the same values, and prompt chunks sent one GPU command per token | Values kept in registers, loops unrolled, one command per chunk | Writing 66.5 → 69, prompts 401 → 430 tokens/s, then about 7% less prompt time in a paired test |
@@ -363,10 +364,10 @@ The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to 
 
 ### Next checkpoints
 
-1. Run the full check on the latest engine changes.
-2. Train a drafter on Base.
+1. Extend the checker to experts, norms and controllers.
+2. Pin every rounding with `fma()`, so that no compiler choice is left.
 3. Prove that attention, norms and controllers give the same bits for many tokens as for one.
-4. Tie the Lean models to the real kernels.
+4. Compute the 4-bit experts as exact integers, so the order of additions stops mattering.
 
 Every result, good or bad, is one line in [climb.jsonl](probes/results/climb.jsonl). Rejected GPU micro-changes are in [ENGINE-MICRO-REJECTS.md](probes/results/ENGINE-MICRO-REJECTS.md).
 
@@ -395,8 +396,7 @@ cmp a.bin b.bin && echo same
 Here `prompt.ids` is a text file of token numbers. Use one longer than 1,280 tokens as well, so the ring wraps.
 GPU tests go through [probes/harness/ixprobe](probes/harness/ixprobe), which waits for a quiet machine and flags disturbed runs.
 
-**Last full check:** commit `8d4b880`. Four later engine changes (`7182412`, `9d2976b`, `613c574`, `bf52673`) passed their author's tests, which also show prompts at about 500 tokens/s.
-They still need this full check, and one compiler warning in `stream.metal` needs a look.
+**Last full check:** passed on commit `df804da`: same tokens, same bits for chunk sizes 1, 2, 5, 8, 9, 29 and 256, 0 mismatches in 105,992 results.
 
 ## Repository map
 
@@ -404,6 +404,7 @@ They still need this full check, and one compiler warning in `stream.metal` need
 |---|---|
 | [engine/](engine/README.md) | The engine: Swift host, Metal kernels, tests |
 | [lean/spec/](lean/spec/IxSpec) | The proofs |
+| [checker/](checker/README.md) | Compares compiled kernels symbolically |
 | [ref/](ref/README.md) | Slow, readable CPU version of the model |
 | [spec/](spec) | Design documents |
 | [probes/](probes) | Hardware tests, benchmarks and all results |
@@ -440,6 +441,5 @@ The specs were written before the engine and describe more than is built, includ
 - **Sampling.** The engine always picks the top token.
 - **Proofs for attention, norms and controllers.** Tested only.
 - **A link from Lean to the real code.** Either generate the kernels from the spec or check them against it automatically.
-- **A drafter trained on Base.** With perfect guess lengths, the current one could reach about 95 tokens/s [E].
 - **More accuracy texts**, and a comparison of the CPU reference with another implementation.
 - **The tile language and the tools for looking inside the model.** Specified, not built.

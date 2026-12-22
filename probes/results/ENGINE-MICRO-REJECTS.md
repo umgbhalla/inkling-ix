@@ -193,3 +193,11 @@ Fresh worktree `ebd127d`: decode 31 tokens **68.9 tok/s / 14.47 ms GPU**, stages
 pair_norm 0.238 ms, epilogue 0.200 ms); long prompt 1196 tokens **2.74 s**, final long-token
 attention_all 3.696 ms. Gate: `IX_CHUNK=1` vs default state identical, `check.py` final y error
 0.7282, `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+
+## 5a48fdf micro: attention_all shared 2048-score buffer rejected [M]
+
+Tested replacing global `scoreOut` local/global score traffic with `threadgroup float scoresS[2048]` in
+`attention_all` (2048 scores limits pos-first<2048; hash mismatch on dyn path due missed write, local path
+hash-equal). Timing gain tiny and inconsistent: pos57 1.011-1.013x, pos512 1.002-1.016x, pos1200
+0.991-1.060x mixed (`METAL-perf2-attn-allshared`). Rejected: ~1% peak gain not worth 8KB/occupancy
+or cap limit; kept current kernel.

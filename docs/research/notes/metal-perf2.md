@@ -216,3 +216,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   barrier (neutral/mixed).
 - `ENGINE-MICRO-REJECTS.md`: ebd127d fresh reprofile 68.9 tok/s/14.47ms (long 2.74s
   attention_all 3.696ms), gates pass.
+- `ENGINE-MICRO-REJECTS.md`: attention_all shared 2048-score buffer tested; ~1% mixed
+  (0.991-1.060x) + cap limit; rejected.

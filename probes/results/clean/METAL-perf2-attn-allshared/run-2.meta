@@ -1,0 +1,7 @@
+probe=METAL-perf2-attn-allshared run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn42 && for args in '57 0' '57 1' '512 0' '512 1' '1200 0' '1200 1'; do echo ==== args $args; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2>/dev/null || timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args; done
+wall_s=0.435
+pre_load=2.81 pre_gpu=0 post_load=2.58 post_gpu=0 max_other_cpu=8.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259319748 after=259318568
+leases=gpu

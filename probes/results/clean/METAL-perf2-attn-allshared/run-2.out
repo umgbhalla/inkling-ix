@@ -1,0 +1,24 @@
+==== args 57 0
+bash: line 1: 93071 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL true 2937231700327080164 2937231700327080164 pos 57 dyn 0 first 0
+ATTN_LONG_AB old_us=28.83 new_us=28.53 speedup=1.011x
+==== args 57 1
+bash: line 1: 93085 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL false 11099378352234057312 1590802252492292235 pos 57 dyn 1 first 0
+ATTN_LONG_AB old_us=32.32 new_us=31.91 speedup=1.013x
+==== args 512 0
+bash: line 1: 93089 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL true 12086075255901445190 12086075255901445190 pos 512 dyn 0 first 0
+ATTN_LONG_AB old_us=93.33 new_us=93.12 speedup=1.002x
+==== args 512 1
+bash: line 1: 93093 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL false 13556700036272737297 15523928283137568834 pos 512 dyn 1 first 0
+ATTN_LONG_AB old_us=35.45 new_us=34.92 speedup=1.015x
+==== args 1200 0
+bash: line 1: 93097 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL true 4390746915630423137 4390746915630423137 pos 1200 dyn 0 first 177
+ATTN_LONG_AB old_us=60.81 new_us=61.36 speedup=0.991x
+==== args 1200 1
+bash: line 1: 93101 Trace/BPT trap: 5          timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_long_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_5a/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_gshared.metallib $args 2> /dev/null
+HASH_OUT_EQUAL false 12249874940464146220 5778886963527832139 pos 1200 dyn 1 first 0
+ATTN_LONG_AB old_us=105.65 new_us=99.65 speedup=1.060x

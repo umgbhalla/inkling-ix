@@ -265,3 +265,11 @@ vs attention_all_v2 122.50/173.44/175.98us = 0.235x/0.348x/0.366x (2.7-4.3x slow
 Engine profile short (`METAL-attnlab-b4-profile`): attention_all 48x16.6us=0.795ms vs
 attention_all_v2 48x57.2us=2.744ms; decode 69.1 vs 61.6 tok/s. Per B4 stop rule (slower),
 report negative STOP; not for engine.
+
+## Attention lab closed — final patch
+
+`b4-engine.patch` is the single final patch against the main engine: prompt path `attention_b2`
+(3-head K/V reuse tree join, capped at pos < 32768), one-token path `attention_all_v2`, KVLayout
+rows rounded up to a multiple of 8 zero-padded (#663), and the two new kernel files
+`kernels/attention_b2.metal` + `kernels/attention_all_v2.metal`. Applies cleanly with
+`git apply --check`. Engine copies and uncited raw result folders removed; this lab is closed.

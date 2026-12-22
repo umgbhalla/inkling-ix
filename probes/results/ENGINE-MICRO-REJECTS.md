@@ -172,3 +172,16 @@ Retested `threadgroup float scoresS[1024]` for local prompt attention layers wit
 unroll8 global-split kernel: hash-out equal but neutral/slightly slower — dyn0 pos384
 0.990-0.996x, pos900 0.986-0.991x, pos1100 0.966-0.999x; dyn1 unchanged ~1.0
 (`METAL-perf2-prompt-attn-sharedscore2`). Kept device `mine` buffer.
+
+## b0eeb15 reprofile + gate + attention_all barrier split rejection [M]
+
+Fresh worktree `b0eeb15`: decode 31 tokens **69.7 tok/s / 14.29 ms GPU**, stages 15.262 ms
+(attention_all 0.833 ms, attn_res 0.561 ms, attn_res_norm 0.478 ms, controller_up 0.294 ms,
+epilogue 0.236 ms, pair_norm 0.231 ms).
+Gate (`METAL-perf2-engine-b0-gate`): 69.0 tok/s / 14.48 ms; `IX_CHUNK=1` vs default `ix state`
+for 300-token prompt byte-identical; `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref
+1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318; 128-ID output 801 bytes.
+Rejected hash-out equal attention_all barrier split (local branch uses mem_threadgroup only,
+global uses mem_threadgroup|mem_device): neutral/mixed 0.985-1.007x at short/pos512, one
+noisy 0.701x long sample, ~0.99x in repeat (`METAL-perf2-attn-barrier-split`); kept unified
+barrier.

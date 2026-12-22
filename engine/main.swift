@@ -168,6 +168,7 @@ if mode == "trace" {
     gpu = 0
     let ids = engine.generated.contents().bindMemory(to: UInt32.self, capacity: engine.cap)
     var text = CopyDraft(), pace = DraftPace(), issued = prompt.count, steps = 0, guessed = 0, kept = 0
+    if let drafter = engine.drafter { pace.right = drafter.shape.right }
     var neural = (steps: 0, guessed: 0, kept: 0, prepared: 0, ms: 0.0)
     for id in prompt { text.append(id) }
     text.append(Int(ids[prompt.count - 1]))

@@ -12,21 +12,21 @@ kernel void draft_keep(device const float *x [[buffer(0)]], device float *feats 
 }
 
 // RMS norm and rotation of one 128-wide head. A lane holds dimensions 2l, 2l+1 and the ones 64 further on.
-inline float4 turned(device const float *x, device const ushort *gain, uint pos, uint lane) {
+inline float4 turned(device const float *x, device const ushort *gain, uint pos, uint lane, float theta) {
     uint4 d = 2 * lane + uint4(0, 1, 64, 65);
     float4 v = float4(x[d.x], x[d.y], x[d.z], x[d.w]);
     v *= rsqrt(simd_sum(dot(v, v)) / 128 + EPS) * widen(ushort4(gain[d.x], gain[d.y], gain[d.z], gain[d.w]));
-    float2 angle = float(pos) * exp(-9.210340372f / 64 * float2(d.xy)), c = cos(angle), s = sin(angle);
+    float2 angle = float(pos) * exp(-log(theta) / 64 * float2(d.xy)), c = cos(angle), s = sin(angle);
     return float4(v.xy * c - v.zw * s, v.zw * c + v.xy * s);
 }
-struct TurnArgs { uint stride, pos; };
+struct TurnArgs { uint stride, pos; float theta; };
 // Keys (rotated) and values into the cache, 8 heads. Grid: heads x tokens.
 kernel void draft_kv(device const float *k [[buffer(0)]], device const float *v [[buffer(1)]],
                      device const ushort *gain [[buffer(2)]], device ushort *K [[buffer(3)]],
                      device ushort *V [[buffer(4)]], constant TurnArgs &a [[buffer(5)]],
                      uint2 g [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]]) {
     uint in = g.y * a.stride + g.x * 128, out = (a.pos + g.y) % ROWS * 1024 + g.x * 128;
-    float4 r = turned(k + in, gain, a.pos + g.y, lane);
+    float4 r = turned(k + in, gain, a.pos + g.y, lane, a.theta);
     uint4 d = 2 * lane + uint4(0, 1, 64, 65);
     UNROLL for (uint i = 0; i < 4; i++) {
         K[out + d[i]] = bf_bits(r[i]);
@@ -37,19 +37,21 @@ kernel void draft_query(device const float *x [[buffer(0)]], device const ushort
                         device float *q [[buffer(2)]], constant TurnArgs &a [[buffer(3)]],
                         uint2 g [[threadgroup_position_in_grid]], uint lane [[thread_index_in_simdgroup]]) {
     uint at = g.y * a.stride + g.x * 128;
-    float4 r = turned(x + at, gain, a.pos + g.y, lane);
+    float4 r = turned(x + at, gain, a.pos + g.y, lane, a.theta);
     uint4 d = 2 * lane + uint4(0, 1, 64, 65);
     UNROLL for (uint i = 0; i < 4; i++) q[at + d[i]] = r[i];
 }
 
-// One head of one slot over the last 2048 tokens and the whole block. Grid: 32 heads x 8 slots, one SIMD group each.
+// One head of one slot over the last tokens and the whole block. Grid: heads x 8 slots, one SIMD group each.
+// sliding: the window of a slot counts from the slot itself. shared: query heads per key head.
+struct LookArgs { uint stride, pos, window, sliding, shared; };
 kernel void draft_attention(device const float *q [[buffer(0)]], device const ushort4 *K [[buffer(1)]],
                             device const ushort4 *V [[buffer(2)]], device float4 *out [[buffer(3)]],
-                            constant TurnArgs &a [[buffer(4)]], uint2 g [[threadgroup_position_in_grid]],
+                            constant LookArgs &a [[buffer(4)]], uint2 g [[threadgroup_position_in_grid]],
                             uint lane [[thread_index_in_simdgroup]]) {
     threadgroup float score[WINDOW + SLOTS + 24];
-    uint at = (g.y * a.stride + g.x * 128) / 4, head = g.x / 4 * 32;
-    uint first = a.pos > WINDOW ? a.pos - WINDOW : 0, n = a.pos + SLOTS - first;
+    uint at = (g.y * a.stride + g.x * 128) / 4, head = g.x / a.shared * 32;
+    uint end = a.pos + (a.sliding ? g.y + 1 : 0), first = min(a.pos, end > a.window ? end - a.window : 0), n = a.pos + SLOTS - first;
     float4 query[32];
     UNROLL for (uint i = 0; i < 32; i++) query[i] = ((device const float4 *)q)[at + i];
     float top = -INFINITY;
@@ -121,11 +123,12 @@ kernel void draft_exact(device float2 *best [[buffer(0)]], device const ushort4 
 
 // The 7 guesses in turn: 16 candidates per slot, exact logits, then the selector's correction for the token before.
 // 16 SIMD groups, one per candidate. out: 7 ids, then the drafter's probability of each.
+struct PickArgs { uint stride; float softcap; };
 kernel void draft_pick(device const float2 *best [[buffer(0)]], device const ushort4 *head [[buffer(1)]],
                        device const float4 *y [[buffer(2)]], device const float4 *code [[buffer(3)]],
                        device const ushort4 *before [[buffer(4)]], device const ushort4 *after [[buffer(5)]],
                        device const uint *anchor [[buffer(6)]], device uint *out [[buffer(7)]],
-                       constant uint &stride [[buffer(8)]], uint sg [[simdgroup_index_in_threadgroup]],
+                       constant PickArgs &a [[buffer(8)]], uint sg [[simdgroup_index_in_threadgroup]],
                        uint lane [[thread_index_in_simdgroup]]) {
     threadgroup uint ids[SLOTS - 1][16];
     threadgroup float score[16];
@@ -148,10 +151,11 @@ kernel void draft_pick(device const float2 *best [[buffer(0)]], device const ush
     for (uint slot = 0; slot < SLOTS - 1; slot++) {
         uint id = ids[slot][sg], last = previous;
         float s = 0;
-        for (uint i = lane; i < H / 4; i += 32) s += dot(widen(head[ulong(id) * (H / 4) + i]), y[slot * (stride / 4) + i]);
+        for (uint i = lane; i < H / 4; i += 32) s += dot(widen(head[ulong(id) * (H / 4) + i]), y[slot * (a.stride / 4) + i]);
         UNROLL for (uint i = lane; i < 64; i += 32)
-            s += dot(widen(after[ulong(id) * 64 + i]), widen(before[ulong(last) * 64 + i]) * code[slot * (stride / 4) + i]);
-        s = 30 * tanh(simd_sum(s) / 30);
+            s += dot(widen(after[ulong(id) * 64 + i]), widen(before[ulong(last) * 64 + i]) * code[slot * (a.stride / 4) + i]);
+        s = simd_sum(s);
+        if (a.softcap > 0) s = a.softcap * tanh(s / a.softcap);
         if (lane == 0) score[sg] = s;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (sg == 0 && lane == 0) {

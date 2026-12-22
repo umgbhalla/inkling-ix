@@ -5,11 +5,39 @@ import Metal
 
 final class Drafter {
     typealias Ref = (MTLBuffer, Int)
-    static let slots = 8, layers = 5, mask: UInt32 = 200_056
-    /// Residual stream before these visits is what the drafter reads, plus the last hidden state.
-    static let taps = [4: 0, 22: 1, 40: 2]
+    static let slots = 8
+
+    /// What differs between the published DFlash2 drafters. Sizes come from the file, the rest from its config.json.
+    struct Shape {
+        let layers, heads, gate: Int  // query heads; rows of the MLP
+        /// taps[v]: which feature the residual stream after visit v is. -1 is the embedding. The last hidden state comes last.
+        let taps: [Int: Int]
+        let mask: UInt32
+        let window: Int, theta: Float
+        /// Context rows are counted back from each slot, not from the anchor.
+        let sliding: Bool
+        /// First slot that guesses. 0: the anchor's own slot does.
+        let first: Int
+        /// The slots read normed embeddings, as the target does.
+        let normed: Bool
+        /// Bound on the candidates' scores, 0 for none.
+        let softcap: Float
+        /// How often a guess is right, by confidence (DraftPace.edges).
+        let right: [Double]
+        var parts: Int { taps.count + 1 }
+
+        static let incoai = Shape(layers: 5, heads: 32, gate: 6912, taps: [4: 0, 22: 1, 40: 2], mask: 200_056, window: 2048, theta: 10_000,
+                                  sliding: false, first: 1, normed: true, softcap: 30,
+                                  right: ProcessInfo.processInfo.environment["IX_RIGHT"] == "base" ? DraftPace.measured
+                                      : [0.35, 0.18, 0.35, 0.46, 0.5, 0.59, 0.68, 0.77, 0.81, 0.88, 0.97])
+        static let redhat = Shape(layers: 3, heads: 24, gate: 9216, taps: [-1: 0, 40: 1, 41: 2, 46: 3], mask: 200_058, window: 1024, theta: 1_000_000,
+                                  sliding: true, first: 0, normed: false, softcap: 0,
+                                  right: [0.24, 0.29, 0.4, 0.42, 0.53, 0.62, 0.71, 0.81, 0.88, 0.92, 0.97])
+    }
+    let shape: Shape
+    var taps: [Int: Int] { shape.taps }
     private static let featRows = 512, kvRows = 4096, buckets = 1024  // FEATS, ROWS, BUCKETS in kernels/drafter.metal
-    private static let rowFloats = 6 * H + 2 * 1024  // a token's 4 features, two hidden states, keys, values
+    private let rowFloats: Int  // a token's features, two hidden states, keys, values
     private let w: Weights, target: Weights, pipes: [String: MTLComputePipelineState], queue: MTLCommandQueue
     /// Rank-512 stand-in for the output head (build_drafter.py): 512 directions x H, then every row x 512, bf16.
     static let rank = 512, headRows = (VOCAB + 15) / 16 * 16
@@ -24,13 +52,15 @@ final class Drafter {
 
     init(path: String, rough table: String, engine: Engine) {
         w = Weights(path, engine.device, prefix: "")
+        shape = [Shape.incoai, .redhat].first { [w] s in w.shape("fc.weight") == [H, s.parts * H] && w.shape("layers.0.mlp.up_proj.weight") == [s.gate, H] }!
+        rowFloats = (shape.parts + 2) * H + 2 * 1024
         (target, pipes, queue) = (engine.w, engine.pipes, engine.queue)
         for (name, n) in [("x", H), ("h", H), ("delta", 576), ("c", H), ("q", 4096), ("k", 1024), ("v", 1024), ("o", 4096),
-                          ("a", H), ("gate", 6912), ("up", 6912), ("code", 256), ("few", Self.rank), ("rough", Self.headRows)] { arena.add(name, n) }
+                          ("a", H), ("gate", shape.gate), ("up", shape.gate), ("code", 256), ("few", Self.rank), ("rough", Self.headRows)] { arena.add(name, n) }
         func make(_ bytes: Int) -> MTLBuffer { engine.device.makeBuffer(length: bytes, options: .storageModeShared)! }
-        feats = make((Self.featRows + 16) * Self.rowFloats * 4)  // gemm works on whole groups of 16 tokens
-        keys = make(Self.layers * Self.kvRows * 2048)
-        values = make(Self.layers * Self.kvRows * 2048)
+        feats = make((Self.featRows + 16) * rowFloats * 4)  // gemm works on whole groups of 16 tokens
+        keys = make(shape.layers * Self.kvRows * 2048)
+        values = make(shape.layers * Self.kvRows * 2048)
         scratch = make(arena.size * Self.slots)
         ids = make(Self.slots * 4)
         best = make((Self.slots - 1) * Self.buckets * 8)
@@ -47,7 +77,7 @@ final class Drafter {
     /// Store part of the features of `count` tokens from position pos on. x: one row per token, stride floats apart.
     func keep(_ enc: MTLComputeCommandEncoder, _ x: Ref, stride: Int, part: Int, pos: Int, count: Int) {
         self.enc = enc
-        threads("draft_keep", [x, (feats, 0)], u32(stride, Self.rowFloats, pos, part), H, count)
+        threads("draft_keep", [x, (feats, 0)], u32(stride, rowFloats, pos, part), H, count)
     }
 
     /// Bring the drafter's cache up to token n. Only for tokens that are final.
@@ -55,14 +85,14 @@ final class Drafter {
         self.enc = enc
         while ready < n {
             let row = ready % Self.featRows, count = min(n - ready, Self.featRows - row, KVLayout.chunk)
-            func at(_ floats: Int) -> Ref { (feats, (row * Self.rowFloats + floats) * 4) }
-            let raw = at(4 * H), h = at(5 * H), k = at(6 * H), v = at(6 * H + 1024)
-            gemm("fc.weight", at(0), raw, rows: H, cols: 4 * H, stride: Self.rowFloats, count)
+            func at(_ floats: Int) -> Ref { (feats, (row * rowFloats + floats) * 4) }
+            let n = shape.parts * H, raw = at(n), h = at(n + H), k = at(n + 2 * H), v = at(n + 2 * H + 1024)
+            gemm("fc.weight", at(0), raw, rows: H, cols: shape.parts * H, stride: rowFloats, count)
             then()
-            for t in 0..<count { norm(raw, "hidden_norm.weight", h, stride: Self.rowFloats, t) }
-            for i in 0..<Self.layers {
+            for t in 0..<count { norm(raw, "hidden_norm.weight", h, stride: rowFloats, t) }
+            for i in 0..<shape.layers {
                 then()
-                store(i, h, k, v, stride: Self.rowFloats, pos: ready, count)
+                store(i, h, k, v, stride: rowFloats, pos: ready, count)
             }
             then()
             ready += count
@@ -73,8 +103,9 @@ final class Drafter {
         gemm(p + "k_proj.weight", h, k, rows: 1024, stride: stride, count)
         gemm(p + "v_proj.weight", h, v, rows: 1024, stride: stride, count)
         then()
-        groups("draft_kv", [k, v, weight(p + "k_norm.weight"), cache(keys, i), cache(values, i)], u32(stride, pos), 8, count)
+        groups("draft_kv", [k, v, weight(p + "k_norm.weight"), cache(keys, i), cache(values, i)], turn(stride, pos), 8, count)
     }
+    private func turn(_ stride: Int, _ pos: Int) -> [UInt32] { u32(stride, pos) + [shape.theta.bitPattern] }
     private func cache(_ b: MTLBuffer, _ layer: Int) -> Ref { (b, layer * Self.kvRows * 2048) }
 
     // MARK: drafting
@@ -82,51 +113,52 @@ final class Drafter {
     /// Start seven guesses after token `anchor` at position n, whose predecessors are all final.
     func start(after anchor: Int, at n: Int) {
         let slot = ids.contents().bindMemory(to: UInt32.self, capacity: Self.slots)
-        for t in 0..<Self.slots { slot[t] = t == 0 ? UInt32(anchor) : Self.mask }
+        for t in 0..<Self.slots { slot[t] = t == 0 ? UInt32(anchor) : shape.mask }
         let all = Self.slots, s = arena.size / 4
         cb = queue.makeCommandBuffer()!
         open()
         read(enc, to: n)
-        for t in 0..<all { threads("embed", [(target.buffer, target["embed.weight"]), (ids, t * 4), at("h", t)], [], H, 1) }
-        then()
-        for t in 0..<all { groups("rms_norm", [at("h", t), (target.buffer, target["embed_norm.weight"]), at("x", t)], [], 1, 1, by: 256) }
-        for i in 0..<Self.layers {
+        for t in 0..<all { threads("embed", [(target.buffer, target["embed.weight"]), (ids, t * 4), at(shape.normed ? "h" : "x", t)], [], H, 1) }
+        if shape.normed { then() }
+        for t in 0..<(shape.normed ? all : 0) { groups("rms_norm", [at("h", t), (target.buffer, target["embed_norm.weight"]), at("x", t)], [], 1, 1, by: 256) }
+        for i in 0..<shape.layers {
             let p = "layers.\(i).", a = p + "self_attn."
             then()
             wrapped(p + "input_layernorm.weight", p + "attention_conv") {
-                gemm(a + "q_proj.weight", at("c"), at("o"), rows: 4096, stride: s, all)
+                gemm(a + "q_proj.weight", at("c"), at("o"), rows: shape.heads * 128, stride: s, all)
                 store(i, at("c"), at("k"), at("v"), stride: s, pos: n, all)
-                groups("draft_query", [at("o"), weight(a + "q_norm.weight"), at("q")], u32(s, n), 32, all)
+                groups("draft_query", [at("o"), weight(a + "q_norm.weight"), at("q")], turn(s, n), shape.heads, all)
                 then()
-                groups("draft_attention", [at("q"), cache(keys, i), cache(values, i), at("o")], u32(s, n), 32, all)
+                groups("draft_attention", [at("q"), cache(keys, i), cache(values, i), at("o")], u32(s, n, shape.window, shape.sliding ? 1 : 0, shape.heads / 8), shape.heads, all)
                 then()
-                gemm(a + "o_proj.weight", at("o"), at("a"), rows: H, cols: 4096, stride: s, all)
+                gemm(a + "o_proj.weight", at("o"), at("a"), rows: H, cols: shape.heads * 128, stride: s, all)
             }
             then()
             wrapped(p + "post_attention_layernorm.weight", p + "mlp_conv") {
-                gemm(p + "mlp.gate_proj.weight", at("c"), at("gate"), rows: 6912, stride: s, all)
-                gemm(p + "mlp.up_proj.weight", at("c"), at("up"), rows: 6912, stride: s, all)
+                gemm(p + "mlp.gate_proj.weight", at("c"), at("gate"), rows: shape.gate, stride: s, all)
+                gemm(p + "mlp.up_proj.weight", at("c"), at("up"), rows: shape.gate, stride: s, all)
                 then()
-                threads("draft_silu", [at("gate"), at("up"), at("gate")], u32(s), 6912, all)
+                threads("draft_silu", [at("gate"), at("up"), at("gate")], u32(s), shape.gate, all)
                 then()
-                gemm(p + "mlp.down_proj.weight", at("gate"), at("a"), rows: H, cols: 6912, stride: s, all)
+                gemm(p + "mlp.down_proj.weight", at("gate"), at("a"), rows: H, cols: shape.gate, stride: s, all)
             }
         }
         then()
-        for t in 1..<all { norm(at("x"), "norm.weight", at("h"), stride: s, t) }
+        let first = shape.first
+        for t in 0..<all { norm(at("x"), "norm.weight", at("h"), stride: s, t) }
         then()
         gemm("candidate_selector.hidden_projection.weight", at("h"), at("code"), rows: 256, stride: s, all)
         gemm((rough, 0), at("h"), at("few"), rows: Self.rank, stride: s, all)
         then()
         gemm((rough, Self.rank * H * 2), at("few"), at("rough"), rows: Self.headRows, cols: Self.rank, stride: s, all)
         then()
-        threads("draft_bucket", [at("rough", 1), (best, 0)], u32(s, VOCAB), Self.buckets, all - 1)
+        threads("draft_bucket", [at("rough", first), (best, 0)], u32(s, VOCAB), Self.buckets, all - 1)
         then()
-        groups("draft_exact", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", 1)], u32(s), Self.buckets, all - 1)
+        groups("draft_exact", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first)], u32(s), Self.buckets, all - 1)
         then()
-        groups("draft_pick", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", 1), at("code", 1),
+        groups("draft_pick", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first), at("code", first),
                               weight("candidate_selector.predecessor_codebook"), weight("candidate_selector.successor_codebook"),
-                              (ids, 0), (out, 0)], u32(s), 1, 1, by: 512)
+                              (ids, 0), (out, 0)], u32(s) + [shape.softcap.bitPattern], 1, 1, by: 512)
         enc.endEncoding()
         cb.commit()
     }
@@ -195,6 +227,6 @@ final class Drafter {
     }
     /// The 7 hidden rows of the last draft, for build_drafter.py.
     var hidden: Data {
-        (1..<Self.slots).reduce(into: Data()) { d, t in let r = at("h", t); d.append(Data(bytes: r.0.contents() + r.1, count: H * 4)) }
+        (shape.first..<shape.first + Self.slots - 1).reduce(into: Data()) { d, t in let r = at("h", t); d.append(Data(bytes: r.0.contents() + r.1, count: H * 4)) }
     }
 }

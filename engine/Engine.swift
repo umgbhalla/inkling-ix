@@ -763,6 +763,7 @@ final class Engine {
         then()
         norm(at("u"), "embed_norm.weight", slot(0))
         then()
+        if let drafter, let part = drafter.taps[-1] { drafter.keep(enc, slot(0), stride: arena.size / 4, part: part, pos: pos, count: active.count) }
 
         // Slots: 0 embedding, 1 prelude, (2,3) or (5,6) the two core blocks of a pass, 4 coda, 7 attention output.
         // A pass reads the previous pass's pair as its bank, so passes alternate pairs.
@@ -772,7 +773,7 @@ final class Engine {
             visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank)
             if l % 6 == 0 { blocks.append(partial) }
             partial = target
-            if let drafter, let part = Drafter.taps[v] {
+            if let drafter, let part = drafter.taps[v] {
                 then()
                 drafter.keep(enc, slot(partial), stride: arena.size / 4, part: part, pos: pos, count: active.count)
             }
@@ -799,7 +800,7 @@ final class Engine {
             then()
             attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
             then()
-            drafter.keep(enc, at("y"), stride: arena.size / 4, part: 3, pos: pos, count: active.count)
+            drafter.keep(enc, at("y"), stride: arena.size / 4, part: drafter.shape.parts - 1, pos: pos, count: active.count)
             // Several heads mean guesses are being checked, so not all of these tokens are final.
             let end = pos + active.count
             if heads <= 1 && end - drafter.ready >= 128 {

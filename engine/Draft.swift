@@ -35,7 +35,8 @@ struct DraftPace {
     static let step: [Double] = [15.1, 20.2, 24.0, 27.7, 31.2, 34.5, 38.0, 40.8]
     /// How often a guess is right, by the drafter's own confidence, once all before it were right (probes/speculation).
     static let edges: [Float] = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98]
-    static let right = [0.08, 0.22, 0.23, 0.31, 0.36, 0.46, 0.54, 0.66, 0.66, 0.81, 0.89]
+    static let measured = [0.08, 0.22, 0.23, 0.31, 0.36, 0.46, 0.54, 0.66, 0.66, 0.81, 0.89]
+    var right = measured
     /// Ms per token without drafting, followed while it is off.
     var plain = 15.1
     /// Steps left without drafting.
@@ -45,13 +46,13 @@ struct DraftPace {
     var encode = 4.0
     /// How often each guess count was chosen lately.
     private var often: [Double] = [0.05, 0.2, 0.2, 0.2, 0.1, 0.1, 0.05, 0.1]
-    private static func chance(_ c: Float) -> Double { right[edges.firstIndex { c < $0 } ?? edges.count] }
+    private func chance(_ c: Float) -> Double { right[Self.edges.firstIndex { c < $0 } ?? Self.edges.count] }
 
     /// Next steps worth encoding ahead, likeliest first: how many of the guesses now being checked are kept, and the
     /// guess count after that.
     func ahead(_ confidence: ArraySlice<Float>) -> [(kept: Int, guesses: Int)] {
         var out: [(p: Double, kept: Int, guesses: Int)] = [], all = 1.0
-        for (n, p) in (confidence.map(Self.chance) + [0]).enumerated() {
+        for (n, p) in (confidence.map(chance) + [0]).enumerated() {
             for k in 0...7 { out.append((all * (1 - p) * often[k], n, k)) }
             all *= p
         }
@@ -63,7 +64,7 @@ struct DraftPace {
         var tokens = 1.0, chance = 1.0, best = 0, most = -Double.infinity
         for k in 0...min(limit, 7) {
             if k > 0 {
-                chance *= Self.chance(confidence[k - 1])
+                chance *= self.chance(confidence[k - 1])
                 tokens += chance
             }
             let saved = tokens * plain - Self.step[k] * plain / Self.step[0] - (ready.contains(k) ? 0 : encode)

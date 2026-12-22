@@ -258,7 +258,7 @@ flowchart TB
 |---|---|---|
 | 4-bit rounding picks the nearest value, in 32-bit floats | proved | [QuantE2M1](lean/spec/IxSpec/QuantE2M1.lean) |
 | Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
-| One token at a time cannot reach 104 tokens per second on this memory, with any mix of GPU, CPU and NPU | proved from the weight sizes and the measured memory speed | [Engine](lean/spec/IxSpec/Engine.lean) |
+| One token at a time stays below 105 tokens per second, with any mix of GPU, CPU and NPU | proved, if a step reads all its weights from memory at the measured speed | [Engine](lean/spec/IxSpec/Engine.lean) |
 | A 4-bit expert sum is an exact 64-bit integer, in any order of additions | proved, not used by a kernel yet | [ExactExpert](lean/spec/IxSpec/ExactExpert.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
@@ -433,6 +433,7 @@ The specs were written before the engine and describe more than is built, includ
 | [13-research-gaps](spec/13-research-gaps.md) | What is not known yet |
 | [14-attention](spec/14-attention.md) | Attention shortcuts |
 | [17-strategy](spec/17-strategy.md), [18-moonshots](spec/18-moonshots.md) | Strategy, ideas and their results |
+| [GOAL](GOAL.md) | Targets, order of work, stop tests, budget |
 | [20-design](spec/20-design.md) | The system design: network and Mac in Lean, everything else generated |
 | [19-compounding](spec/19-compounding.md) | The next big changes, and the proof rule each must pass |
 

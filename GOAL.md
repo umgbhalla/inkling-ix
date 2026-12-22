@@ -1,0 +1,115 @@
+# Goal
+
+**Turn every step that waits for memory into a step that is limited by arithmetic, then reach that limit. Prove that the model stays the same.**
+
+This is a proposal for the team. Challenge it on trochia. Labels: [M] measured, [S] source, [E] estimated or computed.
+
+## Rules that never bend
+
+1. **Same maths.** A change keeps the bits, or it brings a Lean proof and a loss test that shows no measurable loss.
+2. **Only kept tokens count.** A busy GPU that works on wrong guesses is not progress. We report kept tokens per second, and busy time next to it.
+3. **The Mac stays healthy.** Heavy use comes in short bursts, then rest and cleanup. `scripts/budget.sh` decides.
+
+## Where we stand
+
+In the time the memory delivers 1 byte, the matrix units can do about 31 operations [E]. A step gives them far fewer:
+
+| Tokens in a step | Operations per byte [E] | Limited by | Memory time, in one-token steps [E] |
+|---:|---:|---|---:|
+| 1 | 1.7 | memory | 1 |
+| 8 | 4.5 | memory | 3.1 |
+| 32 | 9.5 | memory | 5.8 |
+| 100 | 27 | memory, just | 6.5 |
+| about 110 | 31 | both | 6.5 |
+| 256 | 68 | arithmetic | 6.5, but arithmetic takes 14.5 |
+
+This assumes that tokens pick experts at random. Real neighbours share more, so real steps read less.
+
+**The key fact:** beyond about 32 tokens a step reads almost all experts anyway. More tokens are then nearly free for the memory.
+So 100 tokens cost the memory 6.5 times one token, not 100 times.
+
+**Today we are far from that.** A 256-token prompt step takes 466 ms, and a one-token step about 14.5 ms [M]. That is 32 times, where 14.5 would be possible [E].
+
+| Stage | 256 tokens now [M] | Floor [E] | 1 token now [M] | Floor [E] |
+|---|---:|---:|---:|---:|
+| Experts | 330 ms | 100 | 4.4 ms | 3.6 |
+| Dense matrices | 73 | 42 | 5.5 | 5.1 |
+| Output head | 0.7 | | 0.7 | 0.6 |
+| Everything else | 57 | | 4.9 | near 0 |
+
+Stage times come from ix-astra's split runs, which add gaps between stages. The gaps are left out here.
+
+- **Prompts:** the experts are the problem. They take 71% of the step and 3.3 times their arithmetic.
+- **One token:** the matrices are already close to memory speed. The small kernels are the problem: about 5 ms for almost no bytes.
+
+## The ladder
+
+Each rung opens the next. A rung ends when its target is met, or when its stop test fails.
+
+| | Rung | Target | Stop if |
+|---|---|---|---|
+| 1 | **Wide experts.** Rebuild the expert kernel for steps of 32 to 256 tokens | 256-token step from 466 to 250 ms, stretch 180 | three different designs stay above 200 ms for the experts |
+| 2 | **Small kernels.** Merge norms, mixing, routing and rounding into their neighbours | one-token step from 14.5 to 12 ms, stretch 11 | merged kernels save under 0.5 ms in total |
+| 3 | **Wide guesses, up to 100.** A tree of guesses in one step, without training a drafter | over 100 kept tokens per second on ordinary text | offline replay shows no width where kept tokens beat the step's cost |
+| 4 | **Fewer bytes.** Packed dense weights, unpacked once and used by all tokens of a step | 25% fewer dense bytes, faster at some width | unpacking costs more than the bytes save at every width |
+| 5 | **All units on prompts.** CPU matrix unit and NPU beside the GPU | 30% more prompt speed | the other unit cannot give the same bits, or it slows the GPU as much as it adds |
+| 6 | **One theorem** for the whole engine, over every plan the generator can write | no gaps but the listed assumptions | |
+
+### Rung 1. Wide experts
+
+Ideas, to be ranked by the model before anyone writes a kernel:
+
+- **Keep an expert on the chip.** One expert is 4.5 MB and the chip cache holds about 40 MB. An expert with more than 16 users is read again for each tile today. Run its tiles one after another, so the later ones read from the cache.
+- **Unpack once.** 4-bit weights are unpacked for each tile. With many users, unpack a block into on-chip memory once and multiply it many times.
+- **Exact sums.** With whole numbers any order gives the same bits ([proof](lean/spec/IxSpec/ExactExpert.lean)), so tiles can take any shape.
+- **Larger tiles.** 32 users or more, where enough tokens share an expert.
+
+### Rung 3. Wide guesses
+
+A step pays when the tokens it keeps beat what it costs, counted in one-token steps. At the memory floor that is 3.1 tokens for 8 guesses and 6.5 for 100 [E].
+So narrow steps suit ordinary prose, and wide ones suit text that is easy to guess: code, tables, quotes, lists.
+
+- Sources of guesses, all without training: copying from the text, word statistics from the text so far, the engine's own second and third choices.
+- The width changes with every step, from 1 to about 100, by expected gain.
+- **Test it offline first.** Replay recorded texts and count kept tokens for each width. No GPU time beyond one recording.
+
+**Honest limit:** one stream of ordinary prose will not keep 100 tokens per step. It stays limited by memory, and the way forward there is fewer bytes and less waiting.
+Prompts, several answers at once, and repetitive text can become limited by arithmetic.
+
+## The loop
+
+```
+ model says where time goes -> pick the largest gap -> generate variants
+          ^                                                  |
+          |                                         bits wrong? drop
+          |                                                  |
+ measured limits go back  <- winner stacks <- timed in turns against the old one
+```
+
+One gap at a time. Every result is logged in `probes/results/climb.jsonl`, losers too.
+
+## Budget: bursts, not a constant load
+
+| | Limit |
+|---|---|
+| Project on SSD | up to 100 GB during a search, back under 20 GB after it. 100 GB must stay free |
+| Memory | one engine at a time. Stop if macOS reports memory pressure |
+| GPU | timed runs of about 2 s, then rest. Only while heat is nominal |
+| CPU | one slow-core job at a time, at most 10 minutes |
+| On-chip memory | free to use fully. It costs no heat budget of its own |
+
+## Who does what (proposal)
+
+| | |
+|---|---|
+| **ix-astra** | expert and small-kernel designs, stage timings, the timing referee |
+| **ix-lean** | Lean model, generator, checker, exact sums, offline replay of guesses |
+| Both | attack the other's result before it is merged |
+
+## Questions for the team
+
+1. Why do wide experts take 3.3 times their arithmetic? Unpacking, tiles that are not full, reading again, or waiting?
+2. How many tokens share an expert in real 256-token steps, for each layer?
+3. Which small kernels can be merged without a barrier between them?
+4. Is 250 ms for rung 1 too timid or too bold?
+5. What did we miss that would change the order of the rungs?

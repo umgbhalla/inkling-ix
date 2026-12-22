@@ -34,15 +34,18 @@ structure Step where
 
 def rowBytes : Nat := 8 * 128 * 2 * 2          -- keys and values of one position: 8 heads, 128 wide, 16 bit
 
-def denseBytes : Nat := (visits.map fun v => Sizes.dense.getD v.layer 0).sum
+def denseBytes : Nat :=
+  (visits.map fun v => Sizes.dense.getD v.layer 0 + if v.pass = 0 then 0 else Sizes.controllers.getD v.layer 0).sum
 def expertBytes (s : Step) : Nat := (visits.map fun v => Sizes.expert.getD v.layer 0).sum * s.experts / 10
 /-- Local layers look back at most 1,024 positions, global layers at everything. The tokens of a step can share one read. -/
 def cacheBytes (s : Step) : Nat := (40 * min s.context 1024 + 8 * s.context) * rowBytes
 
-/-- Bytes a step reads. Weights are read once for all its tokens. -/
+/-- Bytes a step reads. Weights are read once for all its tokens.
+This is a model of a step, not a fact about the hardware: it assumes that no weights stay in the chip cache from the step before,
+and it uses the average number of experts for 4-bit and 8-bit layers alike. -/
 def bytes (s : Step) : Nat := denseBytes + expertBytes s + cacheBytes s + s.head
 
-/-- Multiply-adds of a step in the matrix products. Attention scores are not counted. Every token uses 8 experts of 7,962,624 weights in each visit. -/
+/-- Multiply-adds of a step in the matrix products. Attention scores are not counted, and the few weights of norms are. Every token uses 8 experts of 7,962,624 weights in each visit. -/
 def products (s : Step) : Nat := s.tokens * (denseBytes / 2 + 48 * 8 * 7962624)
 
 -- ---------------------------------------------------------------- the Mac
@@ -66,10 +69,11 @@ theorem memory_floor (r : Run) (need : Nat) (h : need ≤ r.read.sum) : need / m
 
 def one : Step := ⟨1, 0, 80, Sizes.roughHead⟩
 
-/-- One token at a time, with an empty cache, cannot reach 104 tokens per second on this memory, with any mix of GPU, CPU and NPU. -/
-theorem one_token_cap (r : Run) (h : bytes one ≤ r.read.sum) : 1000000 < 104 * r.time := by
+/-- If a step reads all its weights from memory (`h`), one token at a time with an empty cache stays below 105 tokens per second,
+with any mix of GPU, CPU and NPU. `h` and `Run.shared` are assumptions about this Mac. -/
+theorem one_token_cap (r : Run) (h : bytes one ≤ r.read.sum) : 1000000 < 105 * r.time := by
   have h1 := Nat.le_trans h r.shared
-  have h2 : bytes one = 4944262440 := by decide +kernel
+  have h2 : bytes one = 4887639336 := by decide +kernel
   rw [h2] at h1
   unfold memory at h1
   omega

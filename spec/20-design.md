@@ -2,7 +2,7 @@
 
 Labels: [M] measured, [S] source, [E] estimated or computed from measured numbers.
 
-**Goal.** Model the whole system in Lean. Prove that a change keeps the maths. Use the model to find what is worth building.
+**Goal.** See [GOAL.md](../GOAL.md) for targets and order. Model the whole system in Lean. Prove that a change keeps the maths. Use the model to find what is worth building.
 Raise tokens per second and hardware use on this Mac, with no measurable loss.
 
 ## The whole thing in one picture
@@ -54,7 +54,7 @@ So the NPU cannot speed up a step that waits for memory. It can only help where 
 |---|---|
 | **Same maths.** Every plan gives the bits of level 2 | Pieces proved: sums, rounding, rings, drafting. No single theorem yet |
 | **Floor.** A step that must read B bytes takes at least B / memory speed, on any mix of units | Proved, `Engine.memory_floor` |
-| **One token at a time stays below 104 tokens per second** on this memory | Proved from the weight file's sizes, `Engine.one_token_cap` |
+| **One token at a time stays below 105 tokens per second** | Proved, `Engine.one_token_cap`, if a step reads all its weights from memory. That is an assumption, not a fact about the chip |
 | **Safe.** No race, no read outside a buffer, no lost cache row | Rings proved. Races and reads checked per kernel |
 | **Fast.** The kernel reaches its floor | Cannot be proved. Only timed |
 
@@ -66,13 +66,14 @@ From `lean --run IxSpec/Engine.lean`, against what the engine does today:
 
 | Work | Now [M] | At most [E] | Limit | What closes the gap |
 |---|---:|---:|---|---|
-| Writing, one token at a time | 69 tok/s | 99 | memory | less waiting between kernels, fewer bytes |
-| Writing, 8 tokens a step, every guess right | 195 | 387 | memory | the same, and better guesses |
-| Reading prompts, 256 tokens a step | about 430 | 1,752 | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
+| Writing, one token at a time | 69 tok/s | 100 | memory | less waiting between kernels, fewer bytes |
+| Writing, 8 tokens a step, every guess right and free | 195 [E] | 389 | memory | the same, and better guesses |
+| Reading prompts, 256 tokens a step | about 430 | 1,763 | arithmetic | more of the matrix units, CPU or NPU beside the GPU |
 
 - One token at a time keeps the matrix units about 5% busy even at the memory limit. No kernel changes that. Only more tokens per byte read does.
 - **The largest gap is prompt reading, about 4 times.** The bound leaves out attention scores, so the true ceiling is lower.
-- The 8-token row uses 28.8 different experts per visit, measured on one text. Less similar tokens need more: at 51.6 the bound is 258.
+- The 8-token row uses 28.8 different experts per visit, measured on one text. Less similar tokens need more: at 51.6 the bound is 259.
+- These are estimates to rank plans, not hard bounds. Mean expert counts hide differences between layers. ix-astra is collecting real routes.
 
 ## One source, many outputs
 
@@ -121,7 +122,7 @@ Rules that keep it small:
 **Heat.** `scripts/budget.sh` must pass before a heavy run. Timed GPU runs last about 2 s, with a rest after each. If the heat state leaves nominal, everything stops.
 
 **SSD.** Lean with Mathlib takes 7.7 GB, once, in the main checkout only. The weights are mapped, never copied.
-The search keeps the recipe and the numbers of each variant and deletes its binaries. Limits: 100 GB free, 20 GB for the project.
+The search keeps the recipe and the numbers of each variant and deletes its binaries. Limits: 100 GB stay free, the project may take 100 GB during a search and goes back under 20 GB after it.
 
 ## Build order
 

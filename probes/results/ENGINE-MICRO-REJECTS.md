@@ -38,3 +38,30 @@ evidence.
 `4*H*4` bytes although the kernels use `PAST=32` ring slots. Fixed to `32*H*4` bytes.
 Engine trace/state/profile gates are unaffected and independently validate all landed code;
 future isolated runs use the corrected harness.
+
+## b33bdbc verification + second rejection batch [M]
+
+Rebuilt fresh worktree from `origin/main` `b33bdbc` (includes `9cc365d` speculation/drafter merges):
+- Clean reprofile (`METAL-perf2-engine-reprofile-b33`): decode **69.5 tok/s / 14.33 ms GPU**,
+  stages 15.436 ms; attention_all **0.783 ms** (48x16.3us), attn_res 0.558 ms,
+  attn_res_norm 0.434 ms, controller_up 0.347 ms, pair_norm 0.232 ms, epilogue 0.229 ms.
+  Long prompt 1196 tokens: 3.21 s, final long-token attention_all 4.055 ms.
+- Gates (`METAL-perf2-engine-b33-gate`): `engine/check.py` final y error **0.7282**;
+  `engine/loss.py` engine **1.1171** vs ref **1.1144** nats, top-1 0.840, same top token
+  1.000, KL 0.00318; `IX_CHUNK=1` vs default chunk `ix state` for 300-token prompt
+  byte-identical (`STATE_CHUNK_IDENTICAL=0`); 128 greedy IDs match expected gate prefix;
+  1208-token state (242,230,276 B) and 8-token long decode output generated.
+- Clean paired A/B for `a27a9e2` vs `5bee9be` retried (`METAL-perf2-engine-a27-clean-ab2`):
+  system was severely throttled (25-37 tok/s vs normal ~69), 3 ABBA passes; BASE avg 31.7 vs
+  NEW 32.2 tok/s, GPU 32.0 vs 31.5 ms; relative positive in two later passes but not a clean
+  window; do not use as primary evidence.
+
+### New rejected hash-equal variants (corrected PAST=32 harnesses)
+- `query` r-compute/scale loops unroll_count(4): pos384 0.959-0.961x, pos900 0.975-0.982x,
+  pos1100 0.984-1.007x (`METAL-perf2-query-relu4`); not adopted.
+- `attention_all` phase1 local `kw`/`vw` ushort4 vector loads + hoisted local/global taps:
+  pos57 1.024-1.027x, pos512 1.001-1.002x, pos1200 local 1.000x (one noisy 0.530x sample),
+  global 0.961-1.005x (`METAL-perf2-attn-phase1-vec`); mixed/neutral, not adopted.
+- `attention_all`/prompt attention V-load-before-exp prefetch: decode 0.997-1.015x (one noisy
+  0.754x), prompt 0.986-0.994x and 0.820-0.993x (`METAL-perf2-attn-vprefetch`); neutral/slower,
+  not adopted.

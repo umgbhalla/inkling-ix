@@ -441,18 +441,29 @@ final class Engine {
         group("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
                            weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row)],
               (UInt32(pos), global, span), 8 * n, by: 128, token: 0)
-        for t in active {
-            let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0
-            group("query", [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
-                            weight(a + "rel_logits_proj.proj"), at("q"), at("bias")], (tau, UInt32(pos + t)), 24, by: 128, token: t)
+        let queryRefs = [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
+                         weight(a + "rel_logits_proj.proj"), at("q"), at("bias")]
+        func tau(_ t: Int) -> Float { isGlobal ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0 }
+        if pipes["query_chunk"] != nil {
+            bind("query_chunk", queryRefs, SIMD2(UInt32(pos), span), token: 0)
+            active.map(tau).withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 8) }
+            enc.dispatchThreadgroups(MTLSize(width: 24 * n, height: 1, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
+        } else {
+            for t in active { group("query", queryRefs, (tau(t), UInt32(pos + t)), 24, by: 128, token: t) }
         }
         then()
         saveHistory(at("kraw"), hist(0), pos, width: 1024)
         saveHistory(at("vraw"), hist(1), pos, width: 1024)
-        for t in active {
-            let first = isGlobal ? 0 : max(0, pos + t + 1 - KVLayout.window)
-            group("attention", [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")],
-                  (UInt32(pos + t), UInt32(first), UInt32(cap), global), 24, by: 256, token: t)
+        let attnRefs = [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")]
+        if pipes["attention_chunk"] != nil {
+            let window = UInt32(isGlobal ? 0 : KVLayout.window)
+            group("attention_chunk", attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), 24 * n, by: 256, token: 0)
+        } else {
+            for t in active {
+                let first = isGlobal ? 0 : max(0, pos + t + 1 - KVLayout.window)
+                group("attention", attnRefs, (UInt32(pos + t), UInt32(first), UInt32(cap), global), 24, by: 256, token: t)
+            }
         }
         then()
         gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)

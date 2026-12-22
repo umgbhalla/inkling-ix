@@ -1,5 +1,5 @@
-// Paired whole-engine step check. Compile with Weights.swift, Engine.swift and Profile.swift.
-// Pass MODEL IDS WIDTH FIRST.metallib SECOND.metallib. Put the same head table beside both libraries.
+// Whole-engine step costs. Compile with Weights.swift, Engine.swift, Profile.swift and Draft.swift.
+// Add a second library for paired comparisons. Put the same head table beside both libraries.
 import Foundation
 import Metal
 
@@ -27,8 +27,8 @@ private func compare(_ a: Engine, _ b: Engine, at position: Int) {
 struct Steps {
     static func main() throws {
         let args = CommandLine.arguments
-        guard args.count == 6, let width = Int(args[3]), (2...8).contains(width) else {
-            fail("usage: steps MODEL IDS WIDTH FIRST.metallib SECOND.metallib")
+        guard (5...6).contains(args.count), let width = Int(args[3]), (1...8).contains(width) else {
+            fail("usage: steps MODEL IDS WIDTH FIRST.metallib [SECOND.metallib]")
         }
         let text = try String(contentsOfFile: args[2], encoding: .utf8)
         let ids = text.split(whereSeparator: \.isWhitespace).map { field -> Int in
@@ -38,16 +38,18 @@ struct Steps {
         // Use only full chunks. A short tail selects a different kernel.
         let count = ids.count / width
         guard count >= 4 else { fail("Need at least four complete chunks.") }
-        let engines = args[4...5].map { Engine(model: args[1], library: $0, cap: max(ids.count, 64), chunk: width) }
-        guard engines.allSatisfy({ $0.chunk == width }), engines[0].headAvailable == engines[1].headAvailable else {
+        let engines = args[4...].map { Engine(model: args[1], library: $0, cap: max(ids.count, 64), chunk: width) }
+        let paired = engines.count == 2, head = engines[0].headAvailable
+        guard engines.allSatisfy({ $0.chunk == width && $0.headAvailable == head }) else {
             fail("The engines must use the requested width and matching head settings.")
         }
         if ids.count % width != 0 { print("Skipping \(ids.count % width) tail tokens [M].") }
-        var gpu = [[Double]](repeating: [], count: 2), wall = gpu
+        var gpu = [[Double]](repeating: [], count: engines.count), wall = gpu
         // Use disjoint model states. Alternate the order of dispatch for each pair.
         for step in 0..<count {
             let start = step * width, prompt = ids[start..<(start + width)]
-            for i in [step % 2, 1 - step % 2] {
+            let order = paired ? [step % 2, 1 - step % 2] : [0]
+            for i in order {
                 let t0 = ProcessInfo.processInfo.systemUptime
                 let cmd = engines[i].step(pos: start, prompt: prompt, heads: width)
                 cmd.commit()
@@ -59,13 +61,20 @@ struct Steps {
                     wall[i].append(elapsed * 1000)
                 }
             }
-            compare(engines[0], engines[1], at: start)
+            if paired { compare(engines[0], engines[1], at: start) }
         }
-        print("Matched \(count) chunks of \(width) tokens, \(gpu[0].count) timed pairs [M], head table \(engines[0].headAvailable)")
-        for (i, label) in ["first", "second"].enumerated() {
+        if paired {
+            print("Matched \(count) chunks of \(width) \(width == 1 ? "token" : "tokens"), \(gpu[0].count) timed pairs [M], head table \(head)")
+        } else {
+            print("Measured \(gpu[0].count) steps at width \(width) [M], head table \(head)")
+        }
+        for i in engines.indices {
+            let label = i == 0 ? "first" : "second"
             print(String(format: "%@ median GPU %.3f ms, wall %.3f ms [M]", label, median(gpu[i]), median(wall[i])))
             print("GPU ms [M]", gpu[i].map { String(format: "%.3f", $0) }.joined(separator: " "))
+            print("Wall ms [M]", wall[i].map { String(format: "%.3f", $0) }.joined(separator: " "))
         }
+        guard paired else { return }
         let delta = zip(gpu[1], gpu[0]).map { $0 - $1 }
         print(String(format: "Median GPU change, second minus first %+.3f ms [M]", median(delta)))
     }

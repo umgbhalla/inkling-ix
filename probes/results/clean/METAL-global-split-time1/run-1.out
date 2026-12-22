@@ -1,0 +1,5 @@
+device Apple M4 Max, maxThreadgroupMemoryLength 32768
+pipelines ready: all 1024, block 1024, join 1024
+pos   8192: blocks  3, attention_all 0.446 ms (75 GB/s), split 0.296 ms (113 GB/s), speedup 1.50x, 8 visits 3.57 -> 2.37 ms (save 1.20 ms)
+pos  32768: blocks  9, attention_all 1.818 ms (74 GB/s), split 0.394 ms (341 GB/s), speedup 4.61x, 8 visits 14.55 -> 3.15 ms (save 11.39 ms)
+pos  65536: blocks 17, attention_all 3.649 ms (74 GB/s), split 0.776 ms (346 GB/s), speedup 4.70x, 8 visits 29.19 -> 6.21 ms (save 22.99 ms)

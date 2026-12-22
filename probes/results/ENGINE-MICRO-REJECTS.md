@@ -95,3 +95,13 @@ Fresh worktree from `origin/main` `5f4eb6e` (includes prompt-430 host merge and 
   barrier, no extra barrier): hash-equal but pos384 0.797-0.877x (serial tid0 work dominates
   at short), pos900 0.993-0.997x, pos1100 0.997-1.008x (`METAL-perf2-query-sharedr`);
   not adopted.
+
+## 78bb5e9 reprofile + query tau-split rejection [M]
+
+Fresh worktree from `origin/main` `78bb5e9` (newer Lean/docs only):
+- decode 31 tokens: **68.7 tok/s / 14.51 ms GPU**, stages 15.385 ms; attention_all
+  0.782 ms, attn_res 0.542 ms, attn_res_norm 0.440 ms, controller_up 0.350 ms,
+  pair_norm 0.230 ms, epilogue 0.198 ms (`METAL-perf2-engine-reprofile-tau`).
+- rejected hash-equal `query` tau-branch split (separate bf scale loops for tau==0 vs tau>0):
+  pos384 1.060x / 0.893x, pos900 0.998x / 1.004x, pos1100 0.963x / 1.004x
+  (`METAL-perf2-query-tausplit`); neutral/mixed, kept original loop.

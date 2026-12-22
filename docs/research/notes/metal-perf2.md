@@ -158,3 +158,6 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   decode IDs identical, loss 1.1171 vs1.1144. Rejected attention_all phase1 hoist (neutral).
 - Prompt-u8/attn_res-u2 commit rebased onto `76c31ea` (drafter merge): trace/128 IDs/
   1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs1.1144.
+- `ENGINE-PROMPT-ATTN.md` sec 9: prompt kv_store hoists dynamic branch and unrolls 4-tap
+  conv; hash-equal K/V isolated dyn0 1.040-1.057x, dyn1 1.081-1.104x; trace/128 IDs/
+  1208-token state/long decode IDs identical, check 0.7282, loss 1.1171 vs1.1144.

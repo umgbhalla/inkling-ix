@@ -199,3 +199,25 @@ Rebased cleanly; re-verified against baseline `76c31ea`
 `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
 0.840, same top token 1.000, KL 0.00318. (The paired decode timing in that probe was
 invalidated by a sudden ~2x system throttling during the NEW run; gates are the evidence.)
+
+## 9. `kv_store` prompt kernel: hoist dynamic branch + unroll 4-tap loop [M]
+
+`kv_store` (prompt chunk path, 8*n groups x128) had per-tap `a.dynamic` ternaries in the
+4-tap conv loop. Split local/global loops, hoisted `a.dynamic`, and added
+`#pragma clang loop unroll(full)`. Per-tap tap order, source selection (`now`, chunk input,
+or history ring by `((pos-lag)%PAST)*H+c`), weights, division, bf rounding and simd
+reduction are unchanged.
+
+Output-hash-equal isolated ABBA (`kv_store_ab.swift`, K/V hash, base `715ba11`, 2 runs,
+`METAL-perf2-kvstore-hoist`):
+```
+run1: dyn0 19.15->18.12 us (1.057x), dyn1 23.33->21.13 us (1.104x)
+run2: dyn0 21.33->20.51 us (1.040x), dyn1 26.15->24.20 us (1.081x)
+HASH_KV_EQUAL true for all four
+```
+Engine gates vs `715ba11` (`METAL-perf2-engine-kvhoist-gate`): `TRACE_IDENTICAL=0`,
+`IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB, exercises local and global
+chunk kv_store across ring wrap / >1024), `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py`
+final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token
+1.000, KL 0.00318. Latest profile at `715ba11` (`METAL-perf2-engine-reprofile-715`):
+67.5 tok/s / 14.74 ms GPU, attention_all 1.004 ms.

@@ -7,6 +7,21 @@ Written before two results of ours, which come first here.
 - **Unpacking weights once into threadgroup memory**, as MLX does: 53 to 87% slower in ix-astra's version with two barriers per inner step [M].
 - **32 rows per threadgroup with shared inputs:** 6 to 19% faster than the split chains, one balanced order each [M, ix-astra]. The symbolic checker finds the same formulas as the one-token kernel in 8 of 8 cases [M].
 
+- **12-bit packing, the ranking's first idea for writing:** its guess that we packed in the wrong order is wrong. [row-window](../weights/row-window/README.md) uses the same idea, one lane per group of a chain.
+  But look at the speed of its raw control [E from its measured times]:
+
+  | Test | Raw kernel reads at | Packed against raw |
+  |---|---:|---:|
+  | Full head, 926 MB | 492 to 511 GB/s | **-22 to -23%** |
+  | Dense pool, reverse order | 312 GB/s | -6% |
+  | Dense pool, forward order | 205 GB/s | +2% |
+  | Dense stage inside the engine | about 470 to 500 GB/s | not tested |
+
+  Fewer bytes help only where memory is the limit. The dense pool ran far below that, so the test could not show the gain. In the engine the dense stage does run near the limit.
+  Next: test it inside a whole one-token step. Up to 1.1 ms of 14.5 [E].
+- **The missing time in prompt steps is growth, not a fixed cost:** eight 256-token steps in a row take 442, 466, 490, 509, 523, 527, 530 and 533 ms on the GPU [M, ix-astra, preliminary]. The CPU adds 27 ms in total.
+  The growth levels off after about 1,024 tokens, where the local attention window is full. So attention is the suspect: up to 91 ms per step.
+
 ## Self-drafting with one loop
 
 [inkling-selfspec](https://github.com/TarunTomar122/inkling-selfspec) reports 1.9 times the speed of plain decoding. Not for us now:

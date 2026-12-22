@@ -290,7 +290,7 @@ final class Engine {
             let args = SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count))
             // Keep the lane kernel for the 24-row sink and smaller threadgroup limits.
             if rows % 16 == 0, let step = pipes["gemm_step"], step.maxTotalThreadsPerThreadgroup >= 512 {
-                return group("gemm_step", [weight(matrix), x, y], args, rows / 16, by: 512, token: 0)
+                return group("gemm_step", [weight(matrix), x, y], args, rows / 16, by: 512, token: active.lowerBound)
             }
             return group(active.count <= 4 ? "gemm_thin4" : "gemm_thin8", [weight(matrix), x, y],
                          args, rows / 2, by: 32, token: 0)
@@ -513,6 +513,24 @@ final class Engine {
 
     private static func screenWidth(_ count: Int) -> Int { count >= 8 ? 8 : min(count, 4) }
 
+    private static let headParts = (VOCAB + 1023) / 1024
+
+    // Score full verification steps with the same dense chains as the
+    // single-token output. The last ten vocabulary rows form no full tile.
+    private func fullHeads() {
+        if active.count > 1 {
+            let rows = VOCAB / 16 * 16
+            gemv("unembed.weight", at("y"), at("logits"), rows: rows, round: false)
+            groups("gemv", [weight("unembed.weight", rows * H * 2), at("y"), at("logits", rows)],
+                   SIMD2<UInt32>(UInt32(H), 0), (VOCAB - rows) / 2, by: 32)
+        } else {
+            gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
+        }
+        then()
+        groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), Self.headParts, by: 32)
+        then()
+    }
+
     private func screenHeads() {
         for (i, t) in active.enumerated() {
             group("head_hnorm", [at("y"), (headHnorm, i * 4), (headCtrl, i * 20)], none, 1, by: 256, token: t)
@@ -602,22 +620,29 @@ final class Engine {
         // (O1, O2) Screen consecutive heads together. Finish each pick
         // before reusing the shared shortlist or updating the token again.
         let first = pos, count = active.count
-        var batch = 0..<0
+        // A dense step reads eight inputs even for a short last tile.
+        // Start at zero only for full verification. The scratch arena
+        // pads that range to a multiple of sixteen tokens.
+        let tiled = heads == count && count > 1 && (pipes["gemm_step"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 512
+        var batch = 0..<0, screen = headAvailable
         for t in count - heads..<count {
             let pos = first + t
             if t > count - heads { then() }
             if !batch.contains(t) {
-                batch = t..<(t + Self.screenWidth(min(count - t, headBatch)))
+                let n = min(8, count - t)
+                let matrix = tiled && n >= (headAvailable ? 4 : 2)
+                screen = headAvailable && !matrix
+                batch = t..<(t + (matrix ? n : Self.screenWidth(min(n, headBatch))))
                 active = batch
                 // The drafter already computed y for the entire chunk.
                 if drafter == nil {
                     attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
                     then()
                 }
-                if headAvailable { screenHeads() }
+                if screen { screenHeads() } else { fullHeads() }
             }
             active = t..<t + 1
-            if headAvailable {
+            if screen {
                 let i = t - batch.lowerBound
                 let low = (headLow, i * VOCAB * 4), high = (headHigh, i * VOCAB * 4)
                 let ctrl = (headCtrl, i * 20)
@@ -638,13 +663,8 @@ final class Engine {
                                      (token, 0), (generated, pos * 4)],
                        HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
             } else {
-                gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
-                then()
-                let parts = (VOCAB + 1023) / 1024
-                groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), parts, by: 32)
-                then()
                 each("argmax_final", [at("best"), (token, 0), (generated, 0)],
-                     SIMD2<UInt32>(UInt32(parts), p32(pos)), 1)
+                     SIMD2<UInt32>(UInt32(Self.headParts), p32(pos)), 1)
             }
         }
         enc.endEncoding()

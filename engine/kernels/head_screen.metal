@@ -42,6 +42,14 @@ kernel void head_hnorm(device const float *y [[buffer(0)]],
     }
 }
 
+inline void head_interval(float s, float error, float norm, device float *low, device float *high, uint row) {
+    // The table includes the relative dot error. Cover the absolute term
+    // for flushed sums and products in both dots too (SumError.lean).
+    float e = nextafter(fma(error, norm, 0x1p-112f), INFINITY);
+    low[row] = nextafter(s - e, -INFINITY);
+    high[row] = nextafter(s + e, INFINITY);
+}
+
 // Fast-packed 5-bit screen: 4 lanes per 32-weight block, 8 consecutive 5-bit codes/lane.
 kernel void head_screen5f(device const uchar *codes [[buffer(0)]],
                           device const ushort *scales [[buffer(1)]],
@@ -81,13 +89,69 @@ kernel void head_screen5f(device const uchar *codes [[buffer(0)]],
     if (lane == 0) {
         float s = 0.0f;
         for (uint i = 0; i < 32; ++i) s += sm[i];
-        // The table includes the relative dot error. Cover the absolute term
-        // for flushed sums and products in both dots too (SumError.lean).
-        float e = nextafter(fma(rowerr[row], hnorm[0], 0x1p-112f), INFINITY);
-        low[row] = nextafter(s - e, -INFINITY);
-        high[row] = nextafter(s + e, INFINITY);
+        head_interval(s, rowerr[row], hnorm[0], low, high, row);
     }
 }
+
+// (O1) Reuse a decoded row across N consecutive output heads. The packed
+// block has five aligned words. Lane c needs bytes [5*c, 5*c+5), which
+// start c bytes into word c and always end within the next word.
+struct HeadBatchArgs { uint rows, nb, stride; };
+template <uint N>
+kernel void head_screen_batch(device const uint *codes [[buffer(0)]],
+                              device const ushort *scales [[buffer(1)]],
+                              device const float *rowerr [[buffer(2)]],
+                              device const float *y [[buffer(3)]],
+                              device const float *hnorm [[buffer(4)]],
+                              device float *low [[buffer(5)]],
+                              device float *high [[buffer(6)]],
+                              constant HeadBatchArgs &a [[buffer(7)]],
+                              uint row [[threadgroup_position_in_grid]],
+                              uint lane [[thread_position_in_threadgroup]]) {
+    if (row >= a.rows) return;
+    uint c = lane % 4;
+    float acc[N] = {};
+    for (uint b = lane / 4; b < a.nb; b += 8) {
+        ulong block = ulong(row) * a.nb + b;
+        device const uint *p = codes + block * 5 + c;
+        ulong raw = (ulong(p[0]) | (ulong(p[1]) << 32)) >> (8 * c);
+        float scale = float(as_type<half>(scales[block]));
+        float w[8];
+        UNROLL for (uint j = 0; j < 8; j++) {
+            uint bits = uint(raw >> (j * 5)) & 31;
+            w[j] = float((bits & 16) ? int(bits) - 32 : int(bits)) * scale;
+        }
+        UNROLL for (uint t = 0; t < N; t++) {
+            device const float4 *x = (device const float4 *)(y + t * a.stride + b * 32 + c * 8);
+            UNROLL for (uint j = 0; j < 2; j++) {
+                float4 v = x[j];
+                UNROLL for (uint i = 0; i < 4; i++) acc[t] += v[i] * w[j * 4 + i];
+            }
+        }
+    }
+
+    threadgroup float partial[N][32];
+    UNROLL for (uint t = 0; t < N; t++) partial[t][lane] = acc[t];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane < N) {
+        float s = 0;
+        for (uint i = 0; i < 32; i++) s += partial[lane][i];
+        head_interval(s, rowerr[row], hnorm[lane], low, high, lane * a.rows + row);
+    }
+}
+
+template [[host_name("head_screen_x2")]] kernel void head_screen_batch<2>(
+    device const uint *, device const ushort *, device const float *, device const float *, device const float *,
+    device float *, device float *, constant HeadBatchArgs &, uint, uint);
+template [[host_name("head_screen_x3")]] kernel void head_screen_batch<3>(
+    device const uint *, device const ushort *, device const float *, device const float *, device const float *,
+    device float *, device float *, constant HeadBatchArgs &, uint, uint);
+template [[host_name("head_screen_x4")]] kernel void head_screen_batch<4>(
+    device const uint *, device const ushort *, device const float *, device const float *, device const float *,
+    device float *, device float *, constant HeadBatchArgs &, uint, uint);
+template [[host_name("head_screen_x8")]] kernel void head_screen_batch<8>(
+    device const uint *, device const ushort *, device const float *, device const float *, device const float *,
+    device float *, device float *, constant HeadBatchArgs &, uint, uint);
 
 // Parallel max over low (also resets ctrl[0]=count and ctrl[3]=fallback; keeps ctrl[4]=hbad).
 kernel void head_reduce_max(device const float *low [[buffer(0)]],

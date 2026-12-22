@@ -1,0 +1,7 @@
+probe=METAL-perf2-attnres-shums run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn28 && timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_res_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_c9/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_shums.metallib
+wall_s=0.257
+pre_load=2.08 pre_gpu=0 post_load=2.08 post_gpu=0 max_other_cpu=99.2
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258658744 after=258658772
+leases=gpu

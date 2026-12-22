@@ -178,3 +178,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   (slower), V-loop unroll8 (short regression), query relvec/d4 (neutral/slower), attn_res u8
   (slower), controller shared h (slower), prompt attention u16 (neutral/slower). Fixed
   attention_long_ab/attention_phase_ab history buffers to PAST=32 slots.
+- `ENGINE-MICRO-REJECTS.md` b33 section: fresh b33 worktree reprofile 69.5 tok/s/14.33ms,
+  long attention_all 4.055ms; gates check 0.7282, loss 1.1171 vs1.1144, chunk state identical;
+  retry A/B throttled 25-37 tok/s (base31.7 vs new32.2). Rejected hash-equal query r-loop u4,
+  attention_all phase1 kw/vw vector+hoist, and V-load-before-exp prefetch.

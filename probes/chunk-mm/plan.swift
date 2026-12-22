@@ -80,7 +80,7 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
         if tokens.count <= widths[c] / 2 && header[3 * c + 1] != 0 {
             fail("Engine would skip a nonempty expert grid for \(name).")
         }
-        let shape = [2304 / (widths[c] >= 8 ? 16 : 4), group.count, 1]
+        let shape = [2304 / (widths[c] >= 8 ? 16 : 8), group.count, 1]
         for i in 0..<3 where header[3 * c + i] != shape[i] { wrong += 1 }
         for (j, tile) in group.enumerated() {
             let index = starts[c] + j

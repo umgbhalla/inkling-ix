@@ -249,7 +249,10 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
     }
     uint left = users % 16, last = left > 8 ? 0 : left > 4 ? 1 : left > 2 ? 2 : 3;
     uint4 mine = uint4(users / 16, 0, 0, 0);
-    if (left) mine[last]++;
+    // In a check of at most 8 tokens a tile for 8 users is slower than two narrow ones.
+    bool split = a.x <= 8 && left > 4;
+    if (split) { mine[2]++; mine[left > 6 ? 2 : 3]++; }
+    else if (left) mine[last]++;
 
     // Prefix within each SIMD group, then add the preceding groups.
     threadgroup uint4 need[4];
@@ -270,13 +273,15 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
             uint shift = ctz(choices) & ~3u;
             uint token = b * 8 + shift / 4, slot = (choices >> shift) & 7;
             choices &= ~(15u << shift);
-            device Tile &t = tiles[k / 16 < mine[0] ? first[0] + k / 16 : first[last]];
-            if (k % 16 == 0) {
+            uint width = split ? 4 : 16, place = k % width;
+            device Tile &t = tiles[split ? (k < 4 ? first[2] : left > 6 ? first[2] + 1 : first[3])
+                                         : k / 16 < mine[0] ? first[0] + k / 16 : first[last]];
+            if (place == 0) {
                 t.expert = e;
-                t.count = min(16u, users - k);
+                t.count = min(width, users - k);
             }
-            uint end = k + 1 == users ? 16 : k % 16 + 1;
-            for (uint j = k % 16; j < end; j++) t.item[j] = token * 8 + slot;
+            uint end = k + 1 == users ? 16 : place + 1;
+            for (uint j = place; j < end; j++) t.item[j] = token * 8 + slot;
             k++;
         }
     }

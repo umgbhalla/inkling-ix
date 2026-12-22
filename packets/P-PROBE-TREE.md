@@ -2,8 +2,8 @@
 id:         P-PROBE-TREE
 track:      T-HW
 module:     probes/harness
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Keep CPU work launched by a measured command in the measured process tree
 ladder:     L4 [S] measurement plumbing only. Keep the existing CPU and GPU thresholds.

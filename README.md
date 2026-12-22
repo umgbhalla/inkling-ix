@@ -4,7 +4,7 @@ An inference engine for one model on one computer:
 [Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) on an Apple M4 Max with 64 GB.
 It runs the official weights, is written from scratch in Swift and Metal, and uses Lean 4 to prove that its main shortcuts do not change the output.
 
-**Status, 2026-12-22:** works end to end, greedy output only. All speeds below were measured on this Mac.
+**Status:** works end to end, greedy output only. All speeds below were measured on this Mac.
 
 | | inkling-ix | llama.cpp, same Mac |
 |---|---:|---:|
@@ -16,7 +16,7 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 Every number carries a label: [M] measured here, [S] from a source, [E] estimated.
 llama.cpp ran an NVFP4 file with an 8-bit attention and output head, so it did not use exactly the same weights.
 
-**Contents:** [Quick start](#quick-start) · [How it fits together](#how-it-fits-together) · [The model](#the-model) · [The shortcuts](#the-shortcuts) · [What is proved](#what-is-proved) · [Accuracy](#accuracy) · [How it got faster](#how-it-got-faster) · [Checking a change](#checking-a-change) · [Repository map](#repository-map) · [What is missing](#what-is-missing)
+**Contents:** [Quick start](#quick-start) · [How it fits together](#how-it-fits-together) · [The model](#the-model) · [The shortcuts](#the-shortcuts) · [What is proved](#what-is-proved) · [Accuracy](#accuracy) · [Research checkpoints](#research-checkpoints) · [Checking a change](#checking-a-change) · [Repository map](#repository-map) · [What is missing](#what-is-missing)
 
 ## Quick start
 
@@ -289,7 +289,47 @@ so a change in the last bit can flip a rounded value.
 This was one text, and a steady loss below about 0.013 nats would not show. Our reference has not been compared with another implementation yet.
 Full result: [LONG-ACCURACY.md](probes/results/LONG-ACCURACY.md).
 
-## How it got faster
+## Research checkpoints
+
+Each checkpoint is one finding, what was built from it, and what it changed. Later ones build on earlier ones.
+
+```mermaid
+flowchart LR
+  M["Measure"] --> F["Finding"]
+  F --> A["Argue or prove<br/>the output stays the same"]
+  A --> B["Build it"]
+  B --> C{"Same output,<br/>and faster?"}
+  C -->|"yes"| K["Checkpoint"]
+  C -->|"no"| D["Drop it,<br/>keep the result"]
+  K --> M
+  D --> M
+  classDef proved fill:#1f6f54,stroke:#0f3d2e,color:#ffffff
+  classDef tested fill:#9a6700,stroke:#5c3d00,color:#ffffff
+  classDef open fill:#8b2c2c,stroke:#561a1a,color:#ffffff
+  classDef gpu fill:#1f4f82,stroke:#0e2b4a,color:#ffffff
+  classDef mem fill:#17635f,stroke:#0b3a37,color:#ffffff
+  class K proved
+  class D open
+```
+
+| # | Found | Built | Changed |
+|---:|---|---|---|
+| 1 | Memory reads top out at 510 GB/s, and one token needs 5.66 GB. [Evidence](probes/results/CLEAN.md) | Weights mapped straight into the GPU. Work ranked by bytes read | A known limit: 88 tokens/s [E] with plain reads |
+| 2 | Fast code needs something slow and readable to be compared with | CPU reference with every rounding step of the model. [ref/](ref/README.md) | Every kernel has values to match |
+| 3 | Small steps ran on a few GPU threads while the rest sat idle | Controllers, block mixing and router spread over many threads | 32.4 → 53.3 tokens/s |
+| 4 | A 5-bit copy of the output head leaves 5 of 200,058 rows in the median. [Evidence](probes/results/REAL-ACTIVATIONS.md) | Certified output head, with a proof that the winner stays in | 53.3 → 56.7 tokens/s, limit up to 99 [E] |
+| 5 | 4-bit rounding only needs comparisons with midpoints, and those are exact in 32-bit floats | Rounding and weight unpacking done in registers, without tables | 56.7 → 65.8 tokens/s, with fused norms |
+| 6 | Apple's matrix instruction adds as one left-to-right chain. [Evidence](probes/chunk-mm/README.md) | One order of additions for single tokens and prompt chunks | Prompts 280 → 365 tokens/s, same bits at every chunk size tested |
+| 7 | Most expert groups in a chunk are small and left wide tiles half empty | Tiles for 2, 4, 8 and 16 tokens | Prompts 365 → 401 tokens/s. An 8-token step fell from 106 to 59 ms |
+| 8 | Neighbouring tokens share experts: 28.8 different ones for 8 tokens, not 51.6 | Several guesses checked in one step. Copy drafting | 2.0 to 2.8 times faster on repeating text |
+| 9 | The published drafter's confidence can be trusted, but its guesses are weak on Base. [Evidence](probes/speculation/README.md) | Guess count chosen by confidence. Drafter call cut from 8.3 to 3.2 ms | About break-even, so off by default. Needs a drafter trained on Base |
+| 10 | Changing only the order of additions moves predictions as far as the reference does. [Evidence](probes/results/LONG-ACCURACY.md) | A control run next to every long accuracy test | The gap to the reference is explained, no visible loss |
+| 11 | Writing down the assumptions of a proof exposes host bugs | Drafting loop proved. Each step now owns its token numbers | One bug fixed that no test had hit |
+| 12 | Kernels re-read the same values, and prompt chunks sent one GPU command per token | Values kept in registers, loops unrolled, one command per chunk | Writing 66.5 → 69, prompts 401 → 430 tokens/s, then about 7% less prompt time in a paired test |
+
+All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
+
+### Where the speed came from
 
 ```mermaid
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b7dd8, #e08a2e"}}}}%%
@@ -313,28 +353,20 @@ xychart-beta
 
 The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to half, so these are runs at normal clock.
 
-| When (IST) | What |
-|---|---|
-| 21 Dec, 18:03 | Spec written |
-| 18:39 | Memory measured at 510 GB/s |
-| 22 Dec, 01:16 | First Lean proofs |
-| 01:47 | CPU reference runs the official weights |
-| 02:43 | First GPU run, 32 tokens/s |
-| 03:16 | 62 tokens/s, past llama.cpp |
-| 05:21 | Prompts at 401 tokens/s |
-| 05:30 | Copy drafting |
-| 05:52 | No visible accuracy loss on 1,600 tokens |
-| 07:18 | Drafting loop proved |
-| 07:23 | Prompts at 430 tokens/s |
-| 07:38 | Writing at 69 tokens/s |
+### Dropped, with the reason
 
-**Tried and dropped**
-
-| Idea | Why |
+| Idea | Finding |
 |---|---|
 | Losslessly compressed weights | 27% smaller, same bits, but not faster to read on the GPU |
 | Skipping expert columns with zero input | Proved exact, but saves at most 12.7% of the bytes |
-| Drafting with one loop pass of the model itself | A guess would cost 0.58 of a full step |
+| Drafting with one loop pass of the model itself | A guess would cost 0.58 of a full step [E] |
+
+### Next checkpoints
+
+1. Run the full check on the latest engine changes.
+2. Train a drafter on Base.
+3. Prove that attention, norms and controllers give the same bits for many tokens as for one.
+4. Tie the Lean models to the real kernels.
 
 Every result, good or bad, is one line in [climb.jsonl](probes/results/climb.jsonl). Rejected GPU micro-changes are in [ENGINE-MICRO-REJECTS.md](probes/results/ENGINE-MICRO-REJECTS.md).
 

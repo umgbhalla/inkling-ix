@@ -18,7 +18,17 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 
 Swapping a kernel: keep its buffers, run check.py, then measure.
 
-Proved so far: the rounding branches in kernels/moe.metal (scaled_e2m1), see lean/spec/IxSpec/QuantE2M1.lean. The rest is tested, not proved.
+What is proved (Lean, lean/spec/IxSpec, models written by hand after the code) and what is only tested:
+
+| Part | Status |
+|---|---|
+| 4-bit rounding (scaled_e2m1) | proved in f32: QuantE2M1 |
+| matrix products, one token or many | proved equal for any rounding: SumOrder. Rests on two measured facts, named there |
+| drafting with ring caches and rejected guesses | proved to print the plain tokens: DraftLoop. Assumptions listed there |
+| ring sizes, expert tile table | proved: SumOrder, DraftLoop |
+| output head screen | method and error bound proved: NoLoss, SumError. The kernel's own error constants are argued in comments |
+| attention, norms, controllers, one token or many | tested bit for bit |
+| the engine computes the published model | tested against ref/, probes/results/LONG-ACCURACY.md |
 
 The serial engine keeps separate keys and values for each visit. The
 40 local visits [S] each keep up to 1,024 positions [S] in a ring. The

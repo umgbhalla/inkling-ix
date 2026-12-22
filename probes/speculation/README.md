@@ -60,3 +60,20 @@ The first eight texts were kind. 13 more, not used for any setting, gave this [E
 width.py replays steps of 1 to 100 tokens on the 21 texts, with guesses as a line or as a tree. Which guesses are right is measured, step costs are estimates.
 A tree of 100 keeps 1.58 tokens per step from the text so far, and 2.48 with the drafter's recorded guesses [E]. The step costs 6.5 single steps, so wide trees lose on ordinary text.
 Choosing the width by chance: about 73 tok/s with either source, against 66 without guesses. The best text, a dialogue that repeats itself, reaches 252. The [table](../../GOAL.md) is in GOAL.md.
+
+## Two ideas that lose, 2026-12-23
+**Chained drafts screened by loop 1** ([OmegaLoop](https://arxiv.org/abs/2612.35519), [LoopMax](https://arxiv.org/abs/2612.11533)). chain_bound.py simulates it on the step costs in Draft.swift [E].
+If loop 1 judged every guess right it would give +9 to +36%. With loop 1 agreeing on 92% of right guesses and fixing 60% of wrong ones, about what was seen overall (88%, 444 of 504 [M]), it gives -8 to +4%.
+Loop 1 with the final layers is 24 of 48 visits, half a check. The 92 and 60% were assumed, not measured. The drafter would also lack most of its inputs for the second block, which the simulation ignores.
+
+**Two published drafters, check the more promising line.** two_drafters.py replays 1,960 positions of 5 Instruct texts [E], with 1.5 ms outside the GPU per round.
+
+| Drafts | tok/s [E] | |
+|---|---:|---:|
+| RedHatAI alone | 104.2 | |
+| incoai alone | 101.6 | -2.6% |
+| both, by confidence | 93.9 | -9.9% |
+| both, agreement raises trust | 96.5 | -7.4% |
+
+The better line of the two keeps 4.61 tokens per check against 4.18 [M], but the second draft costs 3.3 ms and confidence does not find the better line often enough.
+The step table in Draft.swift dates from Base. Using the Instruct table instead changes the result by 0.1% [E], so it can stay.

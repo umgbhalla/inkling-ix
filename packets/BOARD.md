@@ -63,3 +63,6 @@
 | E-PLAN-TILES | T-MODEL | built | - | ix-astra |
 | E-PROMPT-IDS | T-MODEL | built | - | ix-astra |
 | E-MOE-GRID | T-MODEL | built | - | ix-astra |
+| P-ENCODE-CPU | T-HW | built | - | ix-astra |
+| E-ATTN-GRID | T-MODEL | built | - | ix-astra |
+| E-NORM-GRID | T-MODEL | built | - | ix-astra |

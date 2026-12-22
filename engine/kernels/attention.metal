@@ -262,7 +262,7 @@ kernel void attention_all(
             r[d] = bf(r[d] * rgain);
             if (a.tau > 0) r[d] = bf(r[d] * a.tau);
         }
-        #pragma clang loop unroll_count(2)
+        #pragma clang loop unroll_count(4)
         for (uint dist = tid; dist <= activeDist; dist += 256) {
             float b = 0;
             #pragma clang loop unroll(full)

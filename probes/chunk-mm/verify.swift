@@ -207,12 +207,18 @@ func dense(cols: Int, rows: Int) throws {
         for i in want.indices { slab[i / rows * pitch + i % rows] = want[i] }
         check("gemm_\(tile) cols=\(cols) round=\(round)", chunk, slab)
         if thin {
-            for count in [2, 3, 4, 5, 7, 8] {
+            for count in 2...8 {
                 let kernel = count <= 4 ? "gemm_thin4" : "gemm_thin8"
                 let result = output(16 * pitch)
                 try run(kernel, [weights, input, result, args(cols, round, pitch, count)], rows / 2)
                 let unused = Array(repeating: UInt32.max, count: (16 - count) * pitch)
-                check("\(kernel) tokens=\(count)", result, Array(slab.prefix(count * pitch)) + unused)
+                let expected = Array(slab.prefix(count * pitch)) + unused
+                check("\(kernel) tokens=\(count)", result, expected)
+                if rows % 16 == 0 && lib.functionNames.contains("gemm_step") {
+                    let step = output(16 * pitch)
+                    try run("gemm_step", [weights, input, step, args(cols, round, pitch, count)], rows / 16, threads: 512)
+                    check("gemm_step cols=\(cols) tokens=\(count)", step, expected)
+                }
             }
         }
     }
@@ -286,6 +292,7 @@ func experts(nv: Bool, cols: Int) throws {
 try head()
 try headGuards()
 try dense(cols: H, rows: 24)
+try dense(cols: H, rows: 32)
 try dense(cols: 3072, rows: 32)
 try dense(cols: 4608, rows: 64)
 for nv in [true, false] {

@@ -80,6 +80,38 @@ kernel void gemm_thin(device const ushort4 *W [[buffer(0)]], device const float 
 template [[host_name("gemm_thin4")]] kernel void gemm_thin<4>(device const ushort4 *, device const float *, device float *, constant GemmArgs &, uint, uint);
 template [[host_name("gemm_thin8")]] kernel void gemm_thin<8>(device const ushort4 *, device const float *, device float *, constant GemmArgs &, uint, uint);
 
+// Short prompt, 16 output rows. Each of the 16 SIMD groups owns one whole
+// chain from common.h. The first two groups fold the chains in ascending order.
+kernel void gemm_step(device const bfloat *W [[buffer(0)]], device const float *x [[buffer(1)]],
+                      device float *y [[buffer(2)]], constant GemmArgs &a [[buffer(3)]],
+                      uint group [[threadgroup_position_in_grid]], uint p [[simdgroup_index_in_threadgroup]],
+                      uint lane [[thread_index_in_simdgroup]]) {
+    device const bfloat *w = W + ulong(group) * 16 * a.cols;
+    simdgroup_float8x8 part[2] = {simdgroup_float8x8(0), simdgroup_float8x8(0)};
+    for (uint b = p * 16; b < a.cols; b += 256) UNROLL for (uint c = b; c < b + 16; c += 8) {
+        simdgroup_float8x8 u;
+        simdgroup_load(u, x + c, a.stride);
+        UNROLL for (uint i = 0; i < 2; i++) {
+            simdgroup_bfloat8x8 v;
+            simdgroup_load(v, w + i * 8 * a.cols + c, a.cols, ulong2(0), true);
+            simdgroup_multiply_accumulate(part[i], u, v, part[i]);
+        }
+    }
+    threadgroup float2 sums[16][2][32];
+    UNROLL for (uint i = 0; i < 2; i++) sums[p][i][lane] = mine(part[i]);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (p >= 2) return;
+
+    // As in expert_tile, a lane holds two adjacent columns. Ignore the
+    // unused rows of the padded input tile when the step has fewer tokens.
+    uint t = lane % 8 / 2 + lane / 16 * 4, col = lane % 2 * 2 + lane / 8 % 2 * 4;
+    if (t >= a.tokens) return;
+    float2 result = 0;
+    UNROLL for (uint i = 0; i < 16; i++) result += sums[i][p][lane];
+    if (a.round) result = float2(bf(result.x), bf(result.y));
+    *(device float2 *)(y + t * a.stride + group * 16 + p * 8 + col) = result;
+}
+
 // Greedy pick, two steps. Ties go to the lower id. The final softcap is monotone, so it is skipped.
 kernel void argmax_part(device const float *logits [[buffer(0)]], device float2 *part [[buffer(1)]],
                         constant uint &n [[buffer(2)]], uint g [[threadgroup_position_in_grid]],

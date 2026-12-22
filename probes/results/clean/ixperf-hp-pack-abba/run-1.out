@@ -1,0 +1,11 @@
+old ms 813.984 physical peak MB 268.222 growth MB 233.390
+new ms 706.533 physical peak MB 266.830 growth MB 232.096
+new ms 573.688 physical peak MB 266.945 growth MB 232.096
+old ms 793.601 physical peak MB 268.255 growth MB 233.390
+old ms 801.201 physical peak MB 268.042 growth MB 233.374
+new ms 684.098 physical peak MB 266.977 growth MB 232.112
+new ms 669.156 physical peak MB 266.748 growth MB 232.063
+old ms 797.672 physical peak MB 268.321 growth MB 233.488
+medians old 8193 4096 [799.436, 268.239, 233.39]
+medians new 8193 4096 [676.627, 266.887, 232.096]
+verified all rows and metadata

@@ -469,7 +469,9 @@ final class Engine {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]
         enc.setBuffer(fp8Table, offset: 0, index: 8)
         if active.count > 1 {
-            for (i, width) in [16, 8, 4, 2].enumerated() {
+            // Top-k selects each expert at most once per token. The planner
+            // uses the narrowest tile that fits, so wider grids are empty.
+            for (i, width) in [16, 8, 4, 2].enumerated() where active.count > width / 2 {
                 indirect("expert_\(nv ? "nvfp4" : "mxfp8")_\(width)",
                          [weight(name), weight(name + "_scale")] + extra + [at("tiles", (i + 3) % 4 * Self.tileSpan * Self.tileWords), x, y],
                          (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), at("grid", i * 3), by: 32)

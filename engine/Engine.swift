@@ -76,9 +76,6 @@ final class Engine {
     /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
     /// scratch regions, `arena.size` bytes apart.
     private var active = 0..<1
-    static let idSlots = 16  // so that steps in flight or encoded ahead do not share token ids
-    private let promptIds: MTLBuffer
-    private(set) var idSlot = 0  // of the last encoded chunk
     let chunk: Int  // most tokens per prompt step; may be less than asked for
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
@@ -116,7 +113,6 @@ final class Engine {
             return b
         }
         scratch = make(arena.size * (chunk == 1 ? 1 : (chunk + 15) / 16 * 16))  // gemm works on 16 tokens at a time
-        promptIds = make(Self.idSlots * chunk * 4)
         kv = KVLayout(cap: cap)
         keys = make(kv.bytes)
         values = make(kv.bytes)
@@ -550,20 +546,44 @@ final class Engine {
     }
 
     /// Encode a chunk of prompt tokens starting at position pos.
+    /// Each encoded command retains its own input until completion. A cached
+    /// step can outlive any number of intervening copy or prompt steps.
+    private func encodePrompt(pos: Int, input: MTLBuffer, count: Int, heads: Int) -> MTLCommandBuffer {
+        active = 0..<count
+        defer { active = 0..<1 }
+        return encode(pos: pos, ids: (input, 0), heads: heads)
+    }
+
     /// The greedy token after each of the last `heads` tokens lands in generated, the final one also in `token`.
     func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int) -> MTLCommandBuffer {
-        precondition(ids.count <= chunk)
-        idSlot = (idSlot + 1) % Self.idSlots
-        setPrompt(Array(ids), slot: idSlot)
-        active = 0..<ids.count
-        defer { active = 0..<1 }
-        return encode(pos: pos, ids: (promptIds, idSlot * chunk * 4), heads: heads)
+        precondition((1...chunk).contains(ids.count))
+        let input = device.makeBuffer(bytes: ids.map(UInt32.init), length: ids.count * 4, options: .storageModeShared)!
+        return encodePrompt(pos: pos, input: input, count: ids.count, heads: heads)
     }
-    /// Token ids of an encoded chunk. May be changed until it is committed.
-    func setPrompt(_ ids: [Int], slot: Int) {
-        let p = promptIds.contents().bindMemory(to: UInt32.self, capacity: Self.idSlots * chunk) + slot * chunk
-        for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
+
+    struct PreparedStep {
+        fileprivate let input: MTLBuffer
+        fileprivate let command: MTLCommandBuffer
+        fileprivate let count: Int
+
+        /// Fill exactly the inputs encoded for this verification, before submission.
+        func fill(_ ids: [Int]) -> MTLCommandBuffer {
+            precondition(ids.count == count && command.status == .notEnqueued)
+            let p = input.contents().bindMemory(to: UInt32.self, capacity: count)
+            for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
+            return command
+        }
     }
+
+    /// Reserve input storage without writing placeholder IDs. Tracing commits
+    /// during encoding, so only immediate steps may use the visit callback.
+    func prepare(pos: Int, count: Int) -> PreparedStep {
+        precondition((1...chunk).contains(count) && onVisit == nil)
+        let input = device.makeBuffer(length: count * 4, options: .storageModeShared)!
+        let command = encodePrompt(pos: pos, input: input, count: count, heads: count)
+        return PreparedStep(input: input, command: command, count: count)
+    }
+
     /// Encode one token at position pos, whose id is in `token`.
     func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, 0), heads: head ? 1 : 0) }
 

@@ -184,11 +184,10 @@ if mode == "trace" {
         return n
     }
     /// Steps encoded before their token ids are known.
-    var encoded: [(pos: Int, guesses: Int, slot: Int, cb: MTLCommandBuffer)] = []
+    var encoded: [(pos: Int, guesses: Int, step: Engine.PreparedStep)] = []
     func encodeAhead(_ pos: Int, _ guesses: Int) {
         let t = now()
-        let cb = engine.step(pos: pos, prompt: [Int](repeating: 0, count: guesses + 1)[...], heads: guesses + 1)
-        encoded.append((pos, guesses, engine.idSlot, cb))
+        encoded.append((pos, guesses, engine.prepare(pos: pos, count: guesses + 1)))
         pace.encode += 0.1 * (now() - t - pace.encode)
     }
     var clock = now()
@@ -214,12 +213,11 @@ if mode == "trace" {
             let k = pace.choose(d.confidence, limit: limit, ready: Set(here.map(\.guesses))), guesses = Array(d.ids[..<k])
             if let hit = here.first(where: { $0.guesses == k }) { neural.prepared += 1; encoded = [hit] }
             else { encoded = []; encodeAhead(pos, k) }
-            let step = encoded.removeLast()
-            engine.setPrompt([anchor] + guesses, slot: step.slot)
-            let n = check(step.cb, guesses) {
+            let cb = encoded.removeLast().step.fill([anchor] + guesses)
+            let n = check(cb, guesses) {
                 // While the GPU checks, the CPU encodes the likeliest steps after this one.
                 for next in pace.ahead(d.confidence[..<k]).prefix(8) where pos + next.kept + 8 < total {
-                    if step.cb.status == .completed { break }
+                    if cb.status == .completed { break }
                     encodeAhead(pos + next.kept + 1, next.guesses)
                 }
             }

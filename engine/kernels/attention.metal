@@ -82,22 +82,46 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     threadgroup float tops[8], zs[8];
     threadgroup float4 accs[8][32];
     float top = -INFINITY;
-    for (uint j = a.first + sg; j <= a.pos; j += 8) {
-        float s = simd_sum(dot(qv, widen(K[((a.dynamic ? j : j % RING) * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
-        uint dist = a.pos - j;
-        if (dist < 1024) s += bias[head * 1024 + dist];
-        if (lane == 0) mine[j - a.first] = s;
-        top = max(top, s);
+    if (!a.dynamic) {
+        uint row = (a.first + sg) % RING;
+        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+            float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
+            uint dist = a.pos - j;
+            if (dist < 1024) s += bias[head * 1024 + dist];
+            if (lane == 0) mine[j - a.first] = s;
+            top = max(top, s);
+            row += 8;
+            if (row >= RING) row -= RING;
+        }
+    } else {
+        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+            float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
+            uint dist = a.pos - j;
+            if (dist < 1024) s += bias[head * 1024 + dist];
+            if (lane == 0) mine[j - a.first] = s;
+            top = max(top, s);
+        }
     }
     if (lane == 0) tops[sg] = top;
     threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
     for (uint i = 0; i < 8; i++) top = max(top, tops[i]);
     float z = 0;
     float4 acc = 0;
-    for (uint j = a.first + sg; j <= a.pos; j += 8) {
-        float e = exp(mine[j - a.first] - top);
-        z += e;
-        acc += e * widen(V[((a.dynamic ? j : j % RING) * 8 + kv) * 32 + lane]);
+    if (!a.dynamic) {
+        uint row = (a.first + sg) % RING;
+        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+            float e = exp(mine[j - a.first] - top);
+            z += e;
+            acc += e * widen(V[(row * 8 + kv) * 32 + lane]);
+            row += 8;
+            if (row >= RING) row -= RING;
+        }
+    } else {
+        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+            float e = exp(mine[j - a.first] - top);
+            z += e;
+            acc += e * widen(V[(j * 8 + kv) * 32 + lane]);
+        }
     }
     if (lane == 0) zs[sg] = z;
     accs[sg][lane] = acc;

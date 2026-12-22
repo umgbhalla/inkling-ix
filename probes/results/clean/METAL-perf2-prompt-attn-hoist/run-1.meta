@@ -1,0 +1,7 @@
+probe=METAL-perf2-prompt-attn-hoist run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn13 && for args in '384 0' '900 0' '1100 1'; do echo ==== args $args; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_prompt_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/pattn/base.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/pattn/hoist.metallib $args; done
+wall_s=0.312
+pre_load=2.51 pre_gpu=0 post_load=2.51 post_gpu=0 max_other_cpu=4.9
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259001516 after=258999400
+leases=gpu

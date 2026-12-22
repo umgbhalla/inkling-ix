@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-promptattn-hoist-state run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids1208.txt; B=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_553/ix; N=/Users/umang/hub/umgbhalla/inkling-ix-attn13/engine/build/ix; timeout 55 $B state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_base.bin > /dev/null 2>&1; timeout 55 $N state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_new.bin > /dev/null 2>&1; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_base.bin /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_new.bin; echo LONG_STATE_IDENTICAL=$?; IDS2=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids; $B trace $M $IDS2 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_bt.trace; $N trace $M $IDS2 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_nt.trace; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_bt.trace /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hs_nt.trace; echo TRACE_IDENTICAL=$?
+wall_s=13.691
+pre_load=2.07 pre_gpu=0 post_load=1.77 post_gpu=0 max_other_cpu=51.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258969248 after=258355824
+leases=gpu

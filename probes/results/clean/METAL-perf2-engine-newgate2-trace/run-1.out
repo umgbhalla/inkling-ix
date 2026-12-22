@@ -1,0 +1,4 @@
+TRACE_IDENTICAL_VS_3B7=0
+prompt 26 tokens in 0.30 s | decode 127 tokens: 66.4 tok/s, 15.07 ms wall, 15.05 ms GPU per token
+prompt 26 tokens in 0.31 s | decode 127 tokens: 66.6 tok/s, 15.00 ms wall, 14.99 ms GPU per token
+LONG_STATE_IDENTICAL=0

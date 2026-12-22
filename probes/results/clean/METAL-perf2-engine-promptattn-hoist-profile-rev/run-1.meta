@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-promptattn-hoist-profile-rev run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids1208.txt; cd /Users/umang/hub/umgbhalla/inkling-ix-attn13; engine/build/ix profile $M $IDS 1 > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hp_new.out 2>&1; /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_553/ix profile $M $IDS 1 > /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/hp_base.out 2>&1
+wall_s=10.265
+pre_load=1.88 pre_gpu=0 post_load=1.89 post_gpu=0 max_other_cpu=64.4
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258355832 after=258352884
+leases=gpu

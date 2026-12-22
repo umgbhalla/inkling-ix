@@ -1,0 +1,7 @@
+probe=METAL-perf2-engine-promptattn-longstate run=1 clean=1 reasons=none
+cmd=bash -c M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors; IDS=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ids1208.txt; B=/private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_553/ix; N=/Users/umang/hub/umgbhalla/inkling-ix-attn13/engine/build/ix; timeout 55 $B state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_base.bin > /dev/null 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_b.err; timeout 55 $N state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_new.bin > /dev/null 2> /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_n.err; cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_base.bin /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_new.bin; echo LONG_STATE_IDENTICAL=$?; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_b.err; tail -1 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/ls_n.err
+wall_s=8.635
+pre_load=1.98 pre_gpu=0 post_load=1.67 post_gpu=0 max_other_cpu=71.9
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259962728 after=259489616
+leases=gpu

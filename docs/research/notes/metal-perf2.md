@@ -117,3 +117,8 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   occupancy loss), row-only (superseded), attention_all hoist (decode neutral/slower).
 - Prompt attention hoist rebased cleanly onto `3b7eaed` (drafting): trace identical, 128 IDs
   match, long-chunk state identical, check.py 0.7282, loss 1.1171 vs 1.1144.
+- `ENGINE-PROMPT-ATTN.md` sec 3: local prompt attention layers always have dist<=1023
+  (Engine first=pos+1-window), so the always-true `if (dist<1024)` bias guard is removed from
+  the local branch; output-hash-equal isolated 1.19-1.21x local (global 1.01x), long 1208-token
+  state and decode IDs identical. Rejected attn_res shuffle broadcast (0.91-0.98x) and
+  attention_all hoist+no-guard (isolated 1.02-1.09x but engine A/B neutral).

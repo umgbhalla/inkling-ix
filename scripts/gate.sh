@@ -1,0 +1,33 @@
+#!/bin/bash
+# The full check of an engine build. About 4 minutes, all GPU work through ixprobe.
+#   scripts/gate.sh MODEL.safetensors [BUILD_DIR]      BUILD_DIR holds ix and ix.metallib, default engine/build
+# It does not build. Run engine/build.sh first, or pass a private copy so that other agents' runs are not disturbed.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+[ $# -ge 1 ] || { echo "usage: scripts/gate.sh MODEL.safetensors [BUILD_DIR]"; exit 2; }
+MODEL="$1"; BUILD="$(cd "${2:-engine/build}" && pwd)" || exit 2; DATA="$PWD/engine/tests/data"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; bad=0
+
+run() {  # run ENV=VALUE... -- command: one leased run, its output on stdout
+  local id="gate-$$" ; local -a env=()
+  while [ "$1" != "--" ]; do env+=("$1"); shift; done; shift
+  env "${env[@]:-X=1}" probes/harness/ixprobe "$id" --lease gpu --repeat 1 --timeout 90 --max-wait 1800 -- "$@" >"$TMP/log" 2>&1 || cat "$TMP/log" >&2
+  cat "probes/results/clean/$id"/run-*.out; rm -rf "probes/results/clean/$id"
+}
+ids() { rg '^\d+( \d+){50}' | head -1; }
+say() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; bad=1; fi; }
+
+run X=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/short"
+[ "$(ids <"$TMP/short")" = "$(cat "$DATA/short.expected")" ]; say $? "128 tokens as recorded, $(rg -o '[\d.]+ tok/s' "$TMP/short" | head -1)"
+
+for c in 1 2 5 8 9 29 256; do
+  run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$DATA/wrap.ids" "$TMP/state.$c" >/dev/null
+  [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,359 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
+done
+
+for d in 1 0; do run IX_DRAFT=$d -- "$BUILD/ix" generate "$MODEL" "$DATA/prompt.ids" 300 >"$TMP/draft.$d"; done
+[ -n "$(ids <"$TMP/draft.0")" ] && [ "$(ids <"$TMP/draft.0")" = "$(ids <"$TMP/draft.1")" ]; say $? "300 tokens with and without copy drafting"
+
+(cd probes/chunk-mm && taskpolicy -b nice -n 19 swiftc -O -j 2 verify.swift -o "$TMP/verify" 2>"$TMP/swift.log") || cat "$TMP/swift.log"
+run X=1 -- "$TMP/verify" "$BUILD/ix.metallib" >"$TMP/v"; rg -q '\b0 mismatches' "$TMP/v"; say $? "kernels against scalar sums: $(tail -1 "$TMP/v")"
+exit $bad

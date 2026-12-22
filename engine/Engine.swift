@@ -8,6 +8,7 @@ let HEAD_CAP = 16384
 let GLOBAL: Set<Int> = [5, 11, 17, 23]
 
 private struct HeadScreenArgs { var rows: UInt32; var nb: UInt32 }
+private struct HeadBatchArgs { var rows: UInt32; var nb: UInt32; var stride: UInt32 }
 private struct HeadReduceArgs { var rows: UInt32 }
 private struct HeadCompactArgs { var rows: UInt32; var cap: UInt32; var ng: UInt32 }
 private struct HeadGatherArgs { var cols: UInt32 }
@@ -69,6 +70,7 @@ final class Engine {
     let headCodes, headScales, headErr: MTLBuffer
     let headLow, headHigh, headPartial, headIds, headCand, headLogits, headHnorm, headCtrl, headFargs: MTLBuffer
     let headAvailable: Bool
+    private let headBatch: Int
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
     /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
@@ -183,17 +185,24 @@ final class Engine {
             headAvailable = false
             FileHandle.standardError.write("warning: head table missing; using full head\n".data(using: .utf8)!)
         }
-        headLow = make(VOCAB * 4)
-        headHigh = make(VOCAB * 4)
+        // Only the norms, intervals and control words need separate slots.
+        // The shortlist, fallback and final pick run in token order.
+        let batchKernels = [2, 3, 4, 8].allSatisfy { lib.functionNames.contains("head_screen_x\($0)") }
+        headBatch = headAvailable && batchKernels ? Self.screenWidth(chunk) : 1
+        headLow = make(VOCAB * 4 * headBatch)
+        headHigh = make(VOCAB * 4 * headBatch)
         headPartial = make(128 * 4)
         headIds = make(HEAD_CAP * 4)
         headCand = make(HEAD_CAP * 4)
         headLogits = make(VOCAB * 4)
-        headHnorm = make(4)
-        headCtrl = make(20)
+        headHnorm = make(4 * headBatch)
+        headCtrl = make(20 * headBatch)
         headFargs = make(12)
-        let headCtrlP = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5)
-        headCtrlP[1] = 1; headCtrlP[2] = 1
+        let headCtrlP = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5 * headBatch)
+        for i in 0..<headBatch {
+            headCtrlP[5 * i + 1] = 1
+            headCtrlP[5 * i + 2] = 1
+        }
         let headFargsP = headFargs.contents().bindMemory(to: UInt32.self, capacity: 3)
         headFargsP[1] = 1; headFargsP[2] = 1
     }
@@ -478,6 +487,24 @@ final class Engine {
                SIMD2<UInt32>(UInt32(cols), perSlot ? 1 : 0), 8 * H / 4, by: 32)
     }
 
+    private static func screenWidth(_ count: Int) -> Int { count >= 8 ? 8 : min(count, 4) }
+
+    private func screenHeads() {
+        for (i, t) in active.enumerated() {
+            group("head_hnorm", [at("y"), (headHnorm, i * 4), (headCtrl, i * 20)], none, 1, by: 256, token: t)
+        }
+        then()
+        let buffers = [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
+                       (headHnorm, 0), (headLow, 0), (headHigh, 0)]
+        if active.count == 1 {
+            groups("head_screen5f", buffers, HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
+        } else {
+            let args = HeadBatchArgs(rows: UInt32(VOCAB), nb: 72, stride: UInt32(arena.size / 4))
+            group("head_screen_x\(active.count)", buffers, args, VOCAB, by: 32, token: active.lowerBound)
+        }
+        then()
+    }
+
     /// Encode a chunk of prompt tokens starting at position pos.
     /// The greedy token after each of the last `heads` tokens lands in generated, the final one also in `token`.
     func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int) -> MTLCommandBuffer {
@@ -527,36 +554,39 @@ final class Engine {
         }
         for l in VisitPlan.coda { run(l, next: 4, bank: nil) }
 
-        // (O1, O2) certified 5-bit screen + guarded full-head fallback, one token after another
+        // (O1, O2) Screen consecutive heads together. Finish each pick
+        // before reusing the shared shortlist or updating the token again.
         let first = pos, count = active.count
+        var batch = 0..<0
         for t in count - heads..<count {
             let pos = first + t
-            active = t..<t + 1
             if t > count - heads { then() }
-            attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
-            then()
+            if !batch.contains(t) {
+                batch = t..<(t + Self.screenWidth(min(count - t, headBatch)))
+                active = batch
+                attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
+                then()
+                if headAvailable { screenHeads() }
+            }
+            active = t..<t + 1
             if headAvailable {
-                groups("head_hnorm", [at("y"), (headHnorm, 0), (headCtrl, 0)], none, 1, by: 256)
-                then()
-                groups("head_screen5f", [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
-                                         (headHnorm, 0), (headLow, 0), (headHigh, 0)],
-                       HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
-                then()
-                groups("head_reduce_max", [(headLow, 0), (headPartial, 0), (headCtrl, 0), (headFargs, 0)],
+                let i = t - batch.lowerBound
+                let low = (headLow, i * VOCAB * 4), high = (headHigh, i * VOCAB * 4)
+                let ctrl = (headCtrl, i * 20)
+                groups("head_reduce_max", [low, (headPartial, 0), ctrl, (headFargs, 0)],
                        HeadReduceArgs(rows: UInt32(VOCAB)), 128, by: 256)
                 then()
-                groups("head_compact", [(headHigh, 0), (headPartial, 0), (headIds, 0), (headCtrl, 0),
-                                        (headLow, 0), (headFargs, 0)],
+                groups("head_compact", [high, (headPartial, 0), (headIds, 0), ctrl,
+                                        low, (headFargs, 0)],
                        HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256)
                 then()
-                indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), (headCtrl, 0),
-                                         (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), (headCtrl, 0), by: 32)
+                indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), ctrl,
+                                         (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), ctrl, by: 32)
                 then()
-                indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0),
-                                                (headCtrl, 0)],
+                indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0), ctrl],
                          HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
                 then()
-                groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), (headCtrl, 0),
+                groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), ctrl,
                                      (token, 0), (generated, pos * 4)],
                        HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
             } else {

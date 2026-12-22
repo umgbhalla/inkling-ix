@@ -137,6 +137,33 @@ func headGuards() throws {
     checked += 2
 }
 
+// Compare every endpoint to an independent single-head launch. A padded
+// token pitch catches indexing by H. Infinite norm forces unbounded intervals.
+func batchedScreen() throws {
+    let rows = 11, nb = H / 32, pitch = H + 64, count = 8
+    let codes = buffer((0..<(rows * nb * 20)).map { UInt8(truncatingIfNeeded: 73 * $0 + 19) })
+    let scales = buffer((0..<(rows * nb)).map { Float16(Float($0 % 23 + 1) / 512).bitPattern })
+    let errors = buffer((1...rows).map { Float($0) / 8192 })
+    var x = [Float](repeating: .nan, count: pitch * count)
+    let norms: [Float] = [1, .infinity, 3, 5, 11, 17, 19, 23]
+    var lows = [UInt32](), highs = [UInt32]()
+    for t in 0..<count {
+        for j in 0..<H { x[t * pitch + j] = Float((j * (t + 7) + 31) % 157 - 78) / 37 }
+        let input = buffer(Array(x[(t * pitch)..<(t * pitch + H)]))
+        let lo = output(rows), hi = output(rows)
+        try run("head_screen5f", [codes, scales, errors, input, buffer([norms[t]]), lo, hi, args(rows, nb)], rows)
+        lows += UnsafeBufferPointer(start: lo.contents().assumingMemoryBound(to: UInt32.self), count: rows)
+        highs += UnsafeBufferPointer(start: hi.contents().assumingMemoryBound(to: UInt32.self), count: rows)
+    }
+    for n in [2, 3, 4, 8] {
+        let lo = output(rows * count + 1), hi = output(rows * count + 1)
+        let guardWords = [UInt32](repeating: .max, count: rows * (count - n) + 1)
+        try run("head_screen_x\(n)", [codes, scales, errors, buffer(x), buffer(norms), lo, hi, args(rows, nb, pitch)], rows)
+        check("batch \(n) lower", lo, Array(lows.prefix(n * rows)) + guardWords)
+        check("batch \(n) upper", hi, Array(highs.prefix(n * rows)) + guardWords)
+    }
+}
+
 // One reference for both the scalar and matrix kernels. Each chain keeps its
 // accumulator across blocks. The final additions are separate, in chain order.
 func dot(_ w: [Float], row: Int, _ x: [Float], offset: Int, cols: Int, block: Int, parts: Int) -> Float {
@@ -291,6 +318,7 @@ func experts(nv: Bool, cols: Int) throws {
 
 try head()
 try headGuards()
+if lib.functionNames.contains("head_screen_x2") { try batchedScreen() }
 try dense(cols: H, rows: 24)
 try dense(cols: H, rows: 32)
 try dense(cols: 3072, rows: 32)

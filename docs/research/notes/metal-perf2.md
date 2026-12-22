@@ -136,3 +136,7 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   15.605ms. Rejected query kernel unroll/explicit variants (mixed 0.94-1.06x).
 - Stream weight-cache/controller commit rebased onto `0e9ba72`: trace/IDs/check/loss identical;
   clean paired run BASE 67.0 tok/s/14.93ms vs NEW 68.1 tok/s/14.66ms (-0.27ms).
+- `ENGINE-PROMPT-ATTN.md` sec 4: prompt attention global layers split score loop at
+  j+1024<=pos (no bias) vs bias suffix, removing per-key guard; output-hash-equal isolated
+  1.19-1.26x dyn1 long context, local unchanged; decode trace/128 IDs/1208-token state/long
+  decode IDs identical, check 0.7282, loss 1.1171 vs 1.1144.

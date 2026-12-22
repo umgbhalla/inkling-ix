@@ -98,3 +98,36 @@ Also tested and rejected:
   identical, but engine A/B on 128 tokens was neutral (3 ABBA passes: BASE avg 65.8 vs NEW 65.7
   tok/s; profile attention_all 1.057 vs 1.084 ms noisy) — not adopted; kept `attention_all`
   unchanged.
+
+## 4. Split the global prompt-attention score loop at dist=1024 [M]
+
+Prompt `attention` global layers (`dyn=1`) loop over all keys `j = first+sg .. pos` and
+previously evaluated `if (dist < 1024) s += bias[head*1024+dist]` per key. Split the score
+loop into:
+```
+for (; j + 1024 <= a.pos; j += 8)   // no bias (dist >= 1024)
+for (; j <= a.pos; j += 8)          // bias[head*1024 + (a.pos - j)]
+```
+preserving increasing-j order per SIMD group, scoreOut writes, top, and the V/softmax loop.
+Local branch unchanged from section 3.
+
+Output-hash-equal isolated ABBA (`attention_prompt_ab.swift`, 2 runs,
+`METAL-perf2-prompt-attn-globalsplit`):
+```
+run1: pos384 dyn0 0.996x, pos1100 dyn0 0.991x,
+      pos900 dyn1 84.96->67.95 us (1.250x), pos1100 dyn1 116.10->94.80 us (1.225x),
+      pos1200 dyn1 66.36->54.93 us (1.208x)
+run2: pos384 dyn0 1.042x, pos1100 dyn0 0.992x,
+      pos900 dyn1 83.38->67.92 us (1.227x), pos1100 dyn1 109.52->92.18 us (1.188x),
+      pos1200 dyn1 113.41->90.22 us (1.257x)
+HASH_OUT_EQUAL true for all ten
+```
+Local layers unchanged as expected; global layers (4 of 24 layers) gain ~1.19-1.26x at long
+context, combining with the 1.19-1.21x local guard removal for prompt attention.
+
+Engine gates vs `87b756c` (`METAL-perf2-engine-promptglobalsplit-gate`):
+`TRACE_IDENTICAL=0` (decode trace), `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` for 1208-token
+chunked prompt state (242 MB, exercises global layers >1024 and local ring wrap),
+`LONG_DECODE_IDS_IDENTICAL=0` (8 tokens after 1208-token prompt). `engine/check.py` final y
+error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
+KL 0.00318.

@@ -92,10 +92,14 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
             if (row >= RING) row -= RING;
         }
     } else {
-        for (uint j = a.first + sg; j <= a.pos; j += 8) {
+        uint j = a.first + sg;
+        for (; j + 1024 <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
-            uint dist = a.pos - j;
-            if (dist < 1024) s += bias[head * 1024 + dist];
+            if (lane == 0) mine[j - a.first] = s;
+            top = max(top, s);
+        }
+        for (; j <= a.pos; j += 8) {
+            float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
         }

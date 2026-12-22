@@ -451,6 +451,15 @@ final class Engine {
         then()
     }
 
+    /// The query kernel still has one group per query head. Only the
+    /// attention kernel shares a group across the heads that read one KV row.
+    func attentionGrid(_ tokens: Int) -> (kernel: String, groups: Int) {
+        if tokens >= 128 && pipes["attention_chunk_compact"] != nil {
+            return ("attention_chunk_compact", 8 * tokens)
+        }
+        return ("attention_chunk", 24 * tokens)
+    }
+
     /// (L7-L19) for a chunk: all keys and values first, then every token attends to the cache.
     private func attentionChunk(_ l: Int, _ v: Int, pos: Int, hist: (Int) -> Ref) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), global = UInt32(isGlobal ? 1 : 0)
@@ -475,7 +484,8 @@ final class Engine {
         let attnRefs = [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")]
         if pipes["attention_chunk"] != nil {
             let window = UInt32(isGlobal ? 0 : KVLayout.window)
-            group("attention_chunk", attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), 24 * n, by: 256, token: 0)
+            let grid = attentionGrid(n)
+            group(grid.kernel, attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), grid.groups, by: 256, token: 0)
         } else {
             for t in active {
                 let first = isGlobal ? 0 : max(0, pos + t + 1 - KVLayout.window)

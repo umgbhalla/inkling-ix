@@ -81,4 +81,4 @@
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
 | P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |
 | E-DENSE | T-MODEL | built | - | ix-astra |
-| E-LONG-GRID | T-MODEL | claimed | E-ATTN-GRID | ix-astra |
+| E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |

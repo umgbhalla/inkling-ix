@@ -9,9 +9,9 @@ It also stops on a data race, a read of unset memory, a missing barrier, or a fa
 ```sh
 bash engine/build.sh
 python3 checker/dense.py engine/build/dense.air                                # 3 minutes, --quick: 1 minute
-python3 checker/attention.py engine/build/attention.air engine/build/stream.air # 7 minutes, --quick: 40 seconds
+python3 checker/attention.py engine/build/attention.air engine/build/stream.air # 13 minutes on a slow core, --quick: 95 seconds. Add part of a case name to run only that
 python3 checker/blocks.py engine/build                                         # 7 minutes. Add -experts to skip those: 1 minute
-python3 checker/sabotage.py engine/build                                       # nine broken kernels must be rejected
+python3 checker/sabotage.py engine/build                                       # nine broken kernels and eleven uses of unset memory must be rejected
 ```
 
 ## Results, 2026-12-22 [M]
@@ -34,9 +34,9 @@ These are checks at the listed sizes and positions, not proofs for all of them.
 
 ## What is trusted
 
-- **Apple's last compiler stage**, from this IR to machine code. In particular, `llvm.fmuladd` lets it round `a * b + c` once or twice.
-  The compiler emits that wherever the source says `s += a * b`: in attention, norms, convs, controllers and the output head, not in the dense and expert products.
-  The checker assumes the same choice everywhere. Writing `fma()` in the source would remove the assumption.
+- **Apple's last compiler stage**, from this IR to machine code. A plain `a * b + c` would let it round once or twice (`llvm.fmuladd`).
+  So the kernels checked here write `fma()`, and none of that is left in them. The output head and the drafter still have some:
+  the head's error bound covers both choices, and the drafter cannot change the text.
 - **The 8x8 matrix instruction**: a left-to-right fused chain, with the element layout measured in [probes/chunk-mm](../probes/chunk-mm/README.md).
 - `exp`, `sqrt`, `dot`, `simd_sum` and the like give the same result for the same inputs. Nothing else is assumed about them.
 - a + b = b + a and a · b = b · a, bit for bit. True unless both are NaN.

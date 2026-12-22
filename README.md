@@ -366,9 +366,8 @@ The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to 
 ### Next checkpoints
 
 1. Cover the tile planner and the output head with the checker.
-2. Pin every rounding with `fma()`, so that no compiler choice is left.
-3. Prove that attention, norms and controllers give the same bits for many tokens as for one.
-4. Compute the 4-bit experts as exact integers, so the order of additions stops mattering.
+2. Prove that attention, norms and controllers give the same bits for many tokens as for one.
+3. Compute the 4-bit experts as exact integers, so the order of additions stops mattering.
 
 Every result, good or bad, is one line in [climb.jsonl](probes/results/climb.jsonl). Rejected GPU micro-changes are in [ENGINE-MICRO-REJECTS.md](probes/results/ENGINE-MICRO-REJECTS.md).
 
@@ -397,7 +396,7 @@ cmp a.bin b.bin && echo same
 Here `prompt.ids` is a text file of token numbers. Use one longer than 1,280 tokens as well, so the ring wraps.
 GPU tests go through [probes/harness/ixprobe](probes/harness/ixprobe), which waits for a quiet machine and flags disturbed runs.
 
-**Last full check:** passed on commit `df804da`: same tokens, same bits for chunk sizes 1, 2, 5, 8, 9, 29 and 256, 0 mismatches in 105,992 results.
+**Last full check:** passed on commit `6c5ce91`: same tokens, same bits for chunk sizes 1, 2, 5, 8, 9, 29 and 256, 0 mismatches in 105,992 results.
 
 ## Repository map
 

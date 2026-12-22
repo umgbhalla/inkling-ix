@@ -18,7 +18,7 @@ inline void rms_norm_row(device const float *x, device const ushort *w, device f
         float v = x[c];
         xv[k] = v;
         wv[k] = widen(w[c]);
-        s += v * v;
+        s = fma(v, v, s);
     }
     s = simd_sum(s);
     if (simd_is_first()) part[sg] = s;
@@ -118,7 +118,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (many) {
         float3 o0 = 0, o1 = 0, o2 = 0;
-#define ACC3(N, XN) if ((N) < a.nsrc) { float3 p = pS[N].xyz; o0 += p.x * XN; o1 += p.y * XN; o2 += p.z * XN; }
+#define ACC3(N, XN) if ((N) < a.nsrc) { float3 p = pS[N].xyz; o0 = fma(float3(p.x), XN, o0); o1 = fma(float3(p.y), XN, o1); o2 = fma(float3(p.z), XN, o2); }
         ACC3(0, x0) ACC3(1, x1) ACC3(2, x2) ACC3(3, x3) ACC3(4, x4)
 #undef ACC3
         for (uint i = 0; i < 3; i++) {
@@ -128,7 +128,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         }
     } else if (two) {
         float3 o0 = 0, o1 = 0;
-#define ACC2(N, XN) if ((N) < a.nsrc) { float2 p = pS[N].xy; o0 += p.x * XN; o1 += p.y * XN; }
+#define ACC2(N, XN) if ((N) < a.nsrc) { float2 p = pS[N].xy; o0 = fma(float3(p.x), XN, o0); o1 = fma(float3(p.y), XN, o1); }
         ACC2(0, x0) ACC2(1, x1) ACC2(2, x2) ACC2(3, x3) ACC2(4, x4)
 #undef ACC2
         for (uint i = 0; i < 3; i++) {
@@ -137,7 +137,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         }
     } else {
         float3 o0 = 0;
-#define ACC1(N, XN) if ((N) < a.nsrc) o0 += pS[N].x * XN;
+#define ACC1(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
         ACC1(0, x0) ACC1(1, x1) ACC1(2, x2) ACC1(3, x3) ACC1(4, x4)
 #undef ACC1
         for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
@@ -198,12 +198,12 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
     #pragma clang loop unroll_count(8)
     for (uint j = 0; j < 16; j++) {
         float4 gv = widen(gp[j]), fv = widen(fp[j]), hv = hp[j];
-        g += gv.x * hv.x; f += fv.x * hv.x;
-        g += gv.y * hv.y; f += fv.y * hv.y;
-        g += gv.z * hv.z; f += fv.z * hv.z;
-        g += gv.w * hv.w; f += fv.w * hv.w;
+        g = fma(gv.x, hv.x, g); f = fma(fv.x, hv.x, f);
+        g = fma(gv.y, hv.y, g); f = fma(fv.y, hv.y, f);
+        g = fma(gv.z, hv.z, g); f = fma(fv.z, hv.z, f);
+        g = fma(gv.w, hv.w, g); f = fma(fv.w, hv.w, f);
     }
-    out[c] = (1.0f - tanh(f)) * d[c] + tanh(g) * m[c];
+    out[c] = fma(1.0f - tanh(f), d[c], tanh(g) * m[c]);
 }
 
 // (L7) Static short conv over a chunk of tokens, `stride` floats apart. Thread i is channel i % H of token i / H.
@@ -214,7 +214,7 @@ inline float conv_chunk(device const float *x, device const float *hist, float4 
     for (uint lag = 1; lag < 4; lag++)
         past[lag] = lag <= t ? x[(t - lag) * stride + c] : hist[((pos + t - lag) % PAST) * H + c];
     float now = x[t * stride + c];
-    float acc = w.x * past[3] + w.y * past[2] + w.z * past[1] + w.w * now;
+    float acc = conv4(w, past[3], past[2], past[1], now);
     return bf((acc + now) / sqrt(5.0f));
 }
 kernel void conv_static(device const float *x [[buffer(0)]], device const float *hist [[buffer(1)]],
@@ -271,8 +271,8 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist 
     moe[c] = now;
     float4 t = widen(w[c]);
     hist[(a.pos % PAST) * H + c] = now;
-    float acc = t.x * hist[((a.pos - 3) % PAST) * H + c] + t.y * hist[((a.pos - 2) % PAST) * H + c]
-              + t.z * hist[((a.pos - 1) % PAST) * H + c] + t.w * now;
+    float acc = conv4(t, hist[((a.pos - 3) % PAST) * H + c], hist[((a.pos - 2) % PAST) * H + c],
+                      hist[((a.pos - 1) % PAST) * H + c], now);
     float f = bf((acc + now) / sqrt(5.0f));
     F[c] = f;
     next[c] = a.boundary ? bf(A[c] + f) : bf(P[c] + A[c] + f);
@@ -329,7 +329,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float3 o0 = 0;
-#define ACCN(N, XN) if ((N) < a.nsrc) o0 += pS[N].x * XN;
+#define ACCN(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
     ACCN(0, x0) ACCN(1, x1) ACCN(2, x2) ACCN(3, x3) ACCN(4, x4)
 #undef ACCN
     threadgroup float uS[H];
@@ -347,7 +347,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
             float v = uS[cc];
             uv[k] = v;
             wv[k] = widen(w[cc]);
-            s += v * v;
+            s = fma(v, v, s);
         }
         s = simd_sum(s);
         if (simd_is_first()) partN[sg] = s;

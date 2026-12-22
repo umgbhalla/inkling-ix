@@ -75,10 +75,11 @@ CASES = [  # what, first position, tokens, global visit
     ("keys beyond the distance table", 1022, 5, True),
 ]
 
-def main(attn_path, stream_path, quick):
+def main(attn_path, stream_path, quick, only=""):
     attn, stream, bad = Module(disassemble(attn_path)), Module(disassemble(stream_path)), 0
     compact = "attention_chunk_compact" in attn.text
     for what, pos, n, dynamic in CASES[:2] if quick else CASES:
+        if only not in what: continue
         for c in (False, True) if compact and pos < 10 else (False,):
             forget(); t0 = time.time(); kvs = (0, 7) if pos < 10 else (7,)
             cells, why = compare(chunk(attn, stream, pos, n, dynamic, kvs, c), singles(attn, pos, n, dynamic, kvs)); bad += why is not None
@@ -88,4 +89,4 @@ def main(attn_path, stream_path, quick):
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
-    sys.exit(1 if main(a[0], a[1], "--quick" in sys.argv) else 0)
+    sys.exit(1 if main(a[0], a[1], "--quick" in sys.argv, *a[2:]) else 0)

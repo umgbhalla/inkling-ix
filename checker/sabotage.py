@@ -3,7 +3,7 @@
     python3 checker/sabotage.py engine/build
 """
 import re, sys
-from air import Module, Fault, disassemble, forget
+from air import *
 from dense import check
 import blocks
 
@@ -38,6 +38,22 @@ def attempt(what, run):
     print(f"{'rejected' if why else 'MISSED'}: {what}" + (f"\n    {why.splitlines()[0][:150]}" if why else ""), flush=True)
     return not why
 
-missed = sum(attempt(what, lambda: check(Module(body(M["dense"].text, name, old, new)), name, 512, 1, (0, 0), {})) for what, name, old, new in CASES)
+def unset(use):
+    """Reads one cell nobody wrote, uses it, and stores the result in a buffer."""
+    def run():
+        local, out = Memory("@x local "), Memory("out")
+        out.store(0, 4, use(local.load(0, 4, 0)), 0)
+    return run
+
+UNSETS = [
+    ("stored as it is", lambda v: v), ("masked", lambda v: int_op("and", 32)(v, 255)), ("shifted", lambda v: int_op("lshr", 32)(v, 4)),
+    ("cut to 16 bits", trunc(16)), ("read as a float", to_float), ("masked, then a float", lambda v: to_float(int_op("shl", 32)(v, 16))),
+    ("added to", lambda v: int_op("add", 32)(v, 1)), ("picked by a condition", lambda v: select(mk("in", "c", 0, 1), v, 7)),
+    ("used as a condition", lambda v: select(icmp("eq", 32)(v, 0), 5, 7)), ("used in a branch", lambda v: decide(icmp("eq", 32)(v, 0))),
+    ("passed through threadgroup memory", lambda v: (lambda m: (m.store(0, 4, v, 0), m.load(0, 4, 0))[1])(Memory("@y local "))),
+]
+missed = sum(attempt("unset memory " + what, unset(use)) for what, use in UNSETS)
+forget(); unset(lambda v: int_op("and", 32)(v, 0))()          # all bits dropped: allowed
+missed += sum(attempt(what, lambda: check(Module(body(M["dense"].text, name, old, new)), name, 512, 1, (0, 0), {})) for what, name, old, new in CASES)
 missed += sum(attempt(what, lambda: run({**M, f: Module(body(M[f].text, name, old, new, n))})[1]) for what, f, name, old, new, n, run in MORE)
 sys.exit(missed)

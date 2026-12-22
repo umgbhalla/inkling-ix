@@ -23,7 +23,7 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
             uint lag = 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
             float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
             float2 w = float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
-            acc += w * x;
+            acc = fma(w, x, acc);
         }
     } else {
         #pragma clang loop unroll(full)
@@ -32,7 +32,7 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
             float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
             float2 w = float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag],
                               widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag]);
-            acc += w * x;
+            acc = fma(w, x, acc);
         }
     }
     float2 y = (acc + now) / (a.dynamic ? 3.0f : sqrt(5.0f));
@@ -65,13 +65,13 @@ inline void query_head(device const float *qraw, device const float *rel,
 
     float r[16];
     s = 0;
-    for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); s += r[d] * r[d]; }
+    for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); s = fma(r[d], r[d], s); }
     float gain = clip_gain(s, REL_LIMIT);
     for (uint d = 0; d < 16; d++) { r[d] = bf(r[d] * gain); r[d] = tau > 0 ? bf(r[d] * tau) : r[d]; }
     #pragma clang loop unroll_count(2)
     for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 128) {
         float b = 0;
-        for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
+        for (uint d = 0; d < 16; d++) b = fma(r[d], widen(proj[d * 1024 + dist]), b);
         bias[head * 1024 + dist] = bf(b);
     }
 }
@@ -147,7 +147,7 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
-            acc += e * widen(V[(row * 8 + kv) * 32 + lane]);
+            acc = fma(float4(e), widen(V[(row * 8 + kv) * 32 + lane]), acc);
             row += 8;
             if (row >= RING) row -= RING;
         }
@@ -156,7 +156,7 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
-            acc += e * widen(V[(j * 8 + kv) * 32 + lane]);
+            acc = fma(float4(e), widen(V[(j * 8 + kv) * 32 + lane]), acc);
         }
     }
     if (lane == 0) zs[sg] = z;
@@ -279,7 +279,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
             float e2 = exp(sp[h2 * a.cap + (j - first)] - top2);
             z0 += e0; z1 += e1; z2 += e2;
-            acc0 += e0 * vf; acc1 += e1 * vf; acc2 += e2 * vf;
+            acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
             row += 8;
             if (row >= RING) row -= RING;
         }
@@ -291,7 +291,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             float e1 = exp(sp[h1 * a.cap + (j - first)] - top1);
             float e2 = exp(sp[h2 * a.cap + (j - first)] - top2);
             z0 += e0; z1 += e1; z2 += e2;
-            acc0 += e0 * vf; acc1 += e1 * vf; acc2 += e2 * vf;
+            acc0 = fma(float4(e0), vf, acc0); acc1 = fma(float4(e1), vf, acc1); acc2 = fma(float4(e2), vf, acc2);
         }
     }
     if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
@@ -339,8 +339,8 @@ kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *
         float now = bf(s);
         hist[(a.pos % PAST) * H + c] = now;
         float4 t = widen(w[c]);
-        float dot = t.x * hist[((a.pos - 3) % PAST) * H + c] + t.y * hist[((a.pos - 2) % PAST) * H + c]
-                  + t.z * hist[((a.pos - 1) % PAST) * H + c] + t.w * now;
+        float dot = conv4(t, hist[((a.pos - 3) % PAST) * H + c], hist[((a.pos - 2) % PAST) * H + c],
+                          hist[((a.pos - 1) % PAST) * H + c], now);
         y[c] = bf((dot + now) / sqrt(5.0f));
     }
 }
@@ -391,7 +391,7 @@ kernel void attention_all(
                 ? float2(widen(kw[lag * 1024 + c]) + ktap[kv * 4 + lag],
                          widen(vw[lag * 1024 + c]) + vtap[kv * 4 + lag])
                 : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
-            acc += w * x;
+            acc = fma(w, x, acc);
         }
         float2 y = (acc + now) / (dyn ? 3.0f : sqrt(5.0f));
         yk = bf(y.x); yv = bf(y.y);
@@ -424,7 +424,7 @@ kernel void attention_all(
         float r[16];
         float rs = 0;
         #pragma clang loop unroll(full)
-        for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs += r[d] * r[d]; }
+        for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); rs = fma(r[d], r[d], rs); }
         float rgain = clip_gain(rs, REL_LIMIT);
         #pragma clang loop unroll(full)
         for (uint d = 0; d < 16; d++) {
@@ -435,7 +435,7 @@ kernel void attention_all(
         for (uint dist = tid; dist <= activeDist; dist += 256) {
             float b = 0;
             #pragma clang loop unroll(full)
-            for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
+            for (uint d = 0; d < 16; d++) b = fma(r[d], widen(proj[d * 1024 + dist]), b);
             biasS[dist] = bf(b);
         }
     }
@@ -490,7 +490,7 @@ kernel void attention_all(
             float e = exp(scoresS[j - a.first] - top);
             z += e;
             float4 vf = widen(*(device const ushort4 *)(V + row * 1024 + kvbase + lane * 4));
-            acc += e * vf;
+            acc = fma(float4(e), vf, acc);
             row += 8;
             if (row >= RING) row -= RING;
         }
@@ -500,14 +500,14 @@ kernel void attention_all(
             float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
             z += e;
             float4 vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
-            acc += e * vf;
+            acc = fma(float4(e), vf, acc);
         }
     }
     if (a.pos >= a.first && sg == own) {
         float e = exp((dyn ? scoreOut[head * a.cap + (a.pos - a.first)] : scoresS[a.pos - a.first]) - top);
         z += e;
         float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        acc += e * vf;
+        acc = fma(float4(e), vf, acc);
     }
     if (lane == 0) zs[sg] = z;
     accs[sg][lane] = acc;

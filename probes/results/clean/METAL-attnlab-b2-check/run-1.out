@@ -1,0 +1,14 @@
+N=256 pos=0 win=1024 max_rel=0.0078125 mean_rel=3.03161e-07 max_abs=0.00195312 bad=0
+N=256 pos=7 win=1024 max_rel=0.00775194 mean_rel=4.52679e-07 max_abs=0.00390625 bad=0
+N=256 pos=255 win=1024 max_rel=0.00740741 mean_rel=4.3609e-07 max_abs=0.00195312 bad=0
+N=256 pos=1023 win=1024 max_rel=0.00775194 mean_rel=3.40115e-07 max_abs=0.00390625 bad=0
+N=256 pos=1024 win=1024 max_rel=0.00775194 mean_rel=4.95995e-07 max_abs=0.015625 bad=0
+N=256 pos=1280 win=1024 max_rel=0.0075188 mean_rel=4.21299e-07 max_abs=0.015625 bad=0 base_us=1570.90 b2_us=380.74 speedup=4.126x
+N=1 pos=0 win=1024 max_rel=0 mean_rel=0 max_abs=0 bad=0
+N=1 pos=7 win=1024 max_rel=0.00408163 mean_rel=1.32866e-06 max_abs=7.62939e-06 bad=0
+N=1 pos=255 win=1024 max_rel=0 mean_rel=0 max_abs=0 bad=0
+N=1 pos=1023 win=1024 max_rel=0 mean_rel=0 max_abs=0 bad=0
+N=1 pos=1024 win=1024 max_rel=0 mean_rel=0 max_abs=0 bad=0
+N=1 pos=1280 win=1024 max_rel=0 mean_rel=0 max_abs=0 bad=0 base_us=54.73 b2_us=39.03 speedup=1.402x
+N=256 pos=255 win=0 max_rel=0.00740741 mean_rel=4.3609e-07 max_abs=0.00195312 bad=0
+N=256 pos=1280 win=0 max_rel=4511.73 mean_rel=0.415907 max_abs=5.34375 bad=0

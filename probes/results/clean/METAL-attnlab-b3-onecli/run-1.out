@@ -1,0 +1,8 @@
+====WRITE old
+prompt 26 tokens in 0.26 s | decode 127 tokens: 69.0 tok/s, 14.49 ms wall, 14.47 ms GPU per token
+====WRITE new
+prompt 26 tokens in 0.29 s | decode 127 tokens: 65.3 tok/s, 15.32 ms wall, 15.31 ms GPU per token
+====WRITE new
+prompt 26 tokens in 0.27 s | decode 127 tokens: 65.5 tok/s, 15.26 ms wall, 15.24 ms GPU per token
+====WRITE old
+prompt 26 tokens in 0.27 s | decode 127 tokens: 68.9 tok/s, 14.51 ms wall, 14.50 ms GPU per token

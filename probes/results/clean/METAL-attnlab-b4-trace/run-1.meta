@@ -1,0 +1,7 @@
+probe=METAL-attnlab-b4-trace run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attnlab2 && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && IDS=engine/tests/data/short.ids && taskpolicy -b nice -n 19 probes/attention-lab/b3-engine-chunkpath/build/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/refb2.trace && taskpolicy -b nice -n 19 probes/attention-lab/b4-engine/build/ix trace $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b4.trace && cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/refb2.trace /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b4.trace; echo TRACE_IDENTICAL=$?; IX_CHUNK=1 taskpolicy -b nice -n 19 probes/attention-lab/b3-engine-chunkpath/build/ix state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/refb2.state >/dev/null 2>&1 && IX_CHUNK=1 taskpolicy -b nice -n 19 probes/attention-lab/b4-engine/build/ix state $M $IDS /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b4.state >/dev/null 2>&1 && cmp -s /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/refb2.state /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/b4.state; echo STATE_IDENTICAL=$?
+wall_s=8.183
+pre_load=3.14 pre_gpu=0 post_load=3.04 post_gpu=0 max_other_cpu=97.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=253804300 after=253629380
+leases=gpu

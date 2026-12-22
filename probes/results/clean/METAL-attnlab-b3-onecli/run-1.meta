@@ -1,0 +1,7 @@
+probe=METAL-attnlab-b3-onecli run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attnlab2 && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && OLD=probes/attention-lab/b3-baseline/build/ix && NEW=probes/attention-lab/b3-engine/build/ix && IDS=/private/tmp/claude-501/s/418748911588/scratchpad/papers/t1.ids && for tag in old new new old; do [ $tag = old ] && X=$OLD || X=$NEW; echo ====WRITE $tag; IX_DRAFT=0 timeout 60 $X generate $M $IDS 128 2>&1 >/dev/null | tail -1; done
+wall_s=9.112
+pre_load=1.96 pre_gpu=0 post_load=1.95 post_gpu=0 max_other_cpu=21.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=253887408 after=253886272
+leases=gpu

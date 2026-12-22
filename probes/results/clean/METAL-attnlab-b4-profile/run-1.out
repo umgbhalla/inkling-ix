@@ -1,0 +1,8 @@
+OLD
+prompt 26 tokens in 0.58 s | decode 31 tokens: 69.1 tok/s, 14.46 ms wall, 14.25 ms GPU per token
+  0.795 ms  48 x    16.6 us  attention_all
+ 15.136 ms in stages, 19.778 ms first start to last end
+NEW
+prompt 26 tokens in 0.51 s | decode 31 tokens: 61.6 tok/s, 16.24 ms wall, 15.74 ms GPU per token
+  2.744 ms  48 x    57.2 us  attention_all_v2
+ 17.336 ms in stages, 22.058 ms first start to last end

@@ -1,0 +1,8 @@
+OLD
+positions     0-1024  engine 2.0235  reference 2.0364  difference -0.0130 +- 0.0080  same top token 0.924  KL 0.02340
+positions  1024-1599  engine 1.0473  reference 1.0326  difference +0.0147 +- 0.0107  same top token 0.976  KL 0.01206
+positions     0-1599  engine 1.6724  reference 1.6754  difference -0.0030 +- 0.0064  same top token 0.942  KL 0.01932
+NEW
+positions     0-1024  engine nan  reference 2.0364  difference +nan +- nan  same top token 0.008  KL nan
+positions  1024-1599  engine nan  reference 1.0326  difference +nan +- nan  same top token 0.000  KL nan
+positions     0-1599  engine nan  reference 1.6754  difference +nan +- nan  same top token 0.005  KL nan

@@ -220,3 +220,23 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
   (0.991-1.060x) + cap limit; rejected.
 - `ENGINE-MICRO-REJECTS.md`: edba421 reprofile 69.6 tok/s/14.31ms (long 2.66s attention_all
   3.677ms), gates pass; rejected attention/attention_all ring-wrap loop split (mixed/neutral).
+- `ENGINE-ATTN-NORM-CACHE.md` §10: attn_res/attn_res_norm explicit scalar x0..x4 registers
+  instead of dynamic x[5] -> hash-equal isolated 1.16-1.28x res2, 1.21-1.24x res3, 1.16-1.19x
+  norm; engine attn_res .582->.498ms, norm .480->.429ms; gates pass.
+- `ENGINE-MICRO-REJECTS.md`: attention_all score-loop-only unroll8 neutral/mixed
+  (0.963-1.027x); kept 4.
+- `ENGINE-ATTN-NORM-CACHE.md` §11: attn_res/norm explicit scalar softmax e0..e4 registers in
+  tid0 -> hash-equal isolated ~1.02-1.03x res2/norm, res3 mixed 0.965-1.192x; gates pass.
+- `ENGINE-MICRO-REJECTS.md`: 9d2976b fresh reprofile 68.5 tok/s/14.53ms (long 2.44s
+  attention_all 3.662ms), gates pass; rejected conv_chunk explicit past scalars (neutral);
+  added conv_ab.swift harness.
+- `ENGINE-MICRO-REJECTS.md`: attention_all explicit shared K/V bf16 CSE neutral (0.999-1.014x);
+  attn_res/norm single-barrier tid0-serial reduction slower (res2 .826-.888x, res3 .808-.850x,
+  norm .911-.918x); both rejected.
+- `ENGINE-PROMPT-ATTN.md` §12: attention_chunk fuses 3 query heads per KV head (reuse K/V load+widen),
+  hash-out/score-equal 1.02-1.05x isolated; engine attention_chunk 37.463->31.156ms (-16.8%),
+  long prompt 2.45->2.39s; long state/IDs byte-identical, gates pass. Rejected prompt attend_head
+  u6/u10/u12 (0.91-0.997x).
+- `ENGINE-PROMPT-ATTN.md` §13: fused attention_chunk unroll_count(6) (from 8): hash-equal
+  1.009-1.013x all 6 isolated samples; engine attention_chunk 31.156->30.873ms, prompt stages
+  442.825->442.004ms; gates pass (long state/IDs identical).

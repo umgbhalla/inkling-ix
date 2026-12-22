@@ -204,3 +204,47 @@ Gates vs `8df0eff` (`METAL-perf2-engine-ctrlu8-gate`): `TRACE_IDENTICAL=0`, `IDS
 `LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
 `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
 0.840, same top token 1.000, KL 0.00318.
+
+## 10. attn_res / attn_res_norm: explicit scalar x0..x4 registers instead of dynamic `x[5]` [M]
+
+Replaced the runtime-indexed `float3 x[5]` arrays in `attn_res` and `attn_res_norm` with explicit
+`float3 x0..x4` registers and five compile-time-guarded source loads/accumulations (`N < a.nsrc`),
+preserving exact per-source order, arithmetic, and shared `part[24][...]`/`pS`/`rS`/`eS` layout.
+Removes dynamic local-array indexing/spill around the nsrc loops. Hash-equal isolated ABBA
+(`probes/metal-undoc/attn_res_ab.swift`, baseline `9455f5a`):
+```
+run1: res2 11.51->9.88us 1.166x, res3 15.88->12.87us 1.233x, norm 10.22->8.62us 1.186x
+run2: res2 12.71->9.95us 1.278x, res3 16.96->13.96us 1.215x, norm 10.42->8.98us 1.160x
+run3: res2 1.047x, res3 1.242x, norm 1.174x
+HASH res2/res3/norm true all runs
+```
+Engine profile (clean `METAL-perf2-engine-rsx-profile-gate`, same window baseline `edba421`):
+`attn_res` 0.582->0.498 ms (52x11.2->9.6 us), `attn_res_norm` 0.480->0.429 ms
+(44x10.9->9.8 us), stages 15.387->15.258 ms. Long-prompt profile run was concurrent-load
+throttled (3.85 s vs 2.66 s baseline; `attn_res` 0.787 vs 0.561 ms), so isolated ABBA is authoritative.
+Gates (`METAL-perf2-engine-rsx-profile-gate`): `IX_CHUNK=1` vs default 300-token `ix state`
+byte-identical; 1208-token state 242,230,276 B; `engine/check.py` final y error 0.7282;
+`engine/loss.py` engine 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
+KL 0.00318; 128-ID output 801 bytes; 8-token long decode 49 B generated.
+
+## 11. attn_res / attn_res_norm: explicit scalar softmax registers in tid0 [M]
+
+Replaced the runtime-indexed `e[5]` arrays and `n < a.nsrc` softmax loops in the tid0 block of
+`attn_res` (many/two/one) and `attn_res_norm` with explicit `e0..e4` registers and five
+compile-time-guarded max/exp/pS writes, preserving ascending-source order, max order, z sum
+order, `p *= rS[N]` and pS layout. Hash-equal isolated ABBA vs `c3ac508` (`attn_res_ab.swift`):
+```
+run1: res2 10.30->9.95us 1.035x, res3 14.17->13.26us 1.068x, norm 9.39->9.01us 1.042x
+run2: res2 1.022x, res3 1.192x, norm 1.020x
+run3: res2 1.033x, res3 0.965x, norm 1.029x
+HASH res2/res3/norm true all runs
+```
+Fresh baseline profile (`METAL-perf2-engine-reprofile-c3`, c3ac508 after 7182412):
+decode 31 tokens 69.9 tok/s/14.25 ms GPU, stages 15.358 ms (attention_all 0.855,
+attn_res 0.545, attn_res_norm 0.447, controller_up 0.293, epilogue 0.251, pair_norm 0.233);
+long prompt 1196 tokens 2.44 s, final attention_all 3.700 ms, stages 18.174 ms.
+New profile/profile-gate (`METAL-perf2-engine-smx-profile-gate`): decode 68.9 tok/s/14.45 ms,
+attn_res 0.515 ms, attn_res_norm 0.442 ms; long prompt 2.46 s attention_all 3.693 ms.
+Gates: `IX_CHUNK=1` vs default 300-token `ix state` byte-identical; 1208-token state
+242,230,276 B; `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref 1.1144 nats, top-1
+0.840, same top token 1.000, KL 0.00318; 128-ID output 801 bytes; 8-token long decode 49 B.

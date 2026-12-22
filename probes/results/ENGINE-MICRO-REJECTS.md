@@ -216,3 +216,36 @@ Rejected hash-out equal ring-wrap branch split in prompt `attention` and `attent
 loops (split at RING wrap into two loops): prompt mixed/neutral (`METAL-perf2-attn-wrapsplit`,
 `METAL-perf2-attn-pw-repeat`: 0.985-1.040x, mostly ~1.00x), decode mixed/neutral with one noisy
 0.449x long sample; kept original single loops.
+
+## 9455f5a micro: attention_all score-loop-only unroll8 rejected [M]
+
+Raised only the phase-2 score loops of `attention_all` to `unroll_count(8)` while keeping V
+loops at 4: hash-out equal but neutral/mixed across 3 runs — pos57 1.006-1.027x, pos256
+0.997-1.004x, pos512 1.001-1.004x, pos1200 local 0.963-1.008x, pos1200 global 0.996-1.000x
+(`METAL-perf2-attn-score-u8`); kept score loops at 4.
+
+## 9d2976b fresh reprofile + gate + conv_chunk explicit past scalars rejected [M]
+
+Fresh worktree `9d2976b`: decode 31 tokens **68.5 tok/s / 14.53 ms GPU**, stages 15.448 ms
+(attention_all 0.813 ms, attn_res 0.517 ms, attn_res_norm 0.453 ms, controller_up 0.298 ms,
+pair_norm 0.239 ms, epilogue 0.217 ms); long prompt 1196 tokens **2.44 s**, final
+attention_all **3.662 ms**, stages 18.235 ms.
+Gates (`METAL-perf2-engine-reprofile-9d`): `IX_CHUNK=1` vs default 300-token state
+byte-identical; 1208-token state 242,230,276 B; 128-ID output 801 bytes (69.3 tok/s gate
+decode); 8-token long decode 49 B; `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref
+1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+Added `probes/metal-undoc/conv_ab.swift` (conv_static + residual harness). Rejected hash-equal
+replacing `float past[4]` + loop in `conv_chunk` with explicit p1/p2/p3 scalars: conv_static
+0.993-1.004x, residual 1.003-1.010x neutral across 3 runs (`METAL-perf2-conv-explicit`); kept
+original loop.
+
+## e33d319 micro: attention_all KV bit CSE + attn_res single-barrier tid0 softmax rejected [M]
+
+- `attention_all` phase1 explicit shared `ushort kb/vb` reused for `kcur/vcur` and ring `K/V`
+  stores (guaranteeing one clip_gain/sqrt per channel): hash-out equal across pos57/256/512/1200
+  local/global, but neutral (~0.999-1.014x, 3 runs; `METAL-perf2-attn-kvcse`); compiler already
+  CSEs it. Kept original code.
+- `attn_res`/`attn_res_norm` single-barrier variant where tid0 computes all 24-part sums,
+  rsqrt and softmax serially (removing `rS/eS` and one barrier): hash-equal but clearly slower —
+  res2 0.826-0.888x, res3 0.808-0.850x, norm 0.911-0.918x (`METAL-perf2-attnres-1bar`); kept
+  parallel per-source reduction + barrier.

@@ -1,0 +1,7 @@
+probe=METAL-perf2-attn-chunk3-u4-u6 run=2 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn51 && for u in 4 6; do echo ==== u$u; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_chunk_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_chu$u.metallib 900 1024 8; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_chunk_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_chu$u.metallib 1200 0 8; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attention_chunk_ab engine/build/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_chu$u.metallib 300 1024 8; done
+wall_s=0.388
+pre_load=2.31 pre_gpu=0 post_load=2.31 post_gpu=0 max_other_cpu=1.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258898784 after=258898760
+leases=gpu

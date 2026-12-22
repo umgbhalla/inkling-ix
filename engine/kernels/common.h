@@ -18,6 +18,12 @@ inline ushort bf_bits(float x) {  // nearest-even to bf16
 }
 inline float bf(float x) { return widen(bf_bits(x)); }
 inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
+// Every a * b + c in these kernels that chunk and one-token paths share is written fma(a, b, c). A plain a * b + c lets
+// the last compiler stage round once or twice as it likes, and nothing would make it choose alike in two kernels.
+// Four-tap short conv, oldest input first. The first product is fused, as the compiler did before this was pinned.
+inline float conv4(float4 w, float x3, float x2, float x1, float now) {
+    return fma(w.w, now, fma(w.z, x1, fma(w.x, x3, w.y * x2)));
+}
 #define UNROLL _Pragma("clang loop unroll(full)")
 
 // Sum order of every weight matrix product (measured and explained in probes/chunk-mm):

@@ -22,11 +22,16 @@ TERMS, COUNT = {}, itertools.count()
 def forget():
     """Free all terms but the constants, which translated kernels hold on to. Terms from before must not be used again."""
     keep = {k: t for k, t in TERMS.items() if k[0].startswith("const")}
-    TERMS.clear(); TERMS.update(keep); DECIDED.clear()
+    TERMS.clear(); TERMS.update(keep); DECIDED.clear(); UNSET.clear()
 
 SWAP = {"fadd", "fmul", "fma", "fmuladd"}        # a + b = b + a and a * b = b * a, bit for bit, unless both are NaN
 
+UNSET = []              # reads of unset memory in this run. What is computed from them is unset too.
+
 def mk(*key):
+    if UNSET and key[0] != "unset":
+        for a in key:
+            if type(a) is Term and a.key[0] == "unset": return a
     if key[0] in SWAP and key[1].n > key[2].n: key = (key[0], key[2], key[1]) + key[3:]
     t = TERMS.get(key)
     if t is None: t = TERMS[key] = Term(key)
@@ -199,6 +204,7 @@ PATH = [None]           # a seed: which way branches on data go
 def decide(c):
     """A branch on data has no known direction. With a seed set, each condition gets one, the same in every kernel."""
     if type(c) is int: return c
+    if c.key[0] == "unset": raise Fault(f"{c.key[1]}: read before any write, and used in a branch")
     if PATH[0] is None: raise Fault("branch on data: " + show(c))
     if c not in DECIDED: DECIDED[c] = random.Random(f"{PATH[0]} {len(DECIDED)}").random() < 0.5
     return DECIDED[c]
@@ -269,7 +275,7 @@ class Fault(Exception): pass
 class Memory:
     """One buffer. Cells are keyed by byte offset. Reading an unset cell of an input makes a symbol."""
     def __init__(self, name, input=False, limit=None, bytewise=False):
-        self.bytewise = bytewise
+        self.bytewise, self.shared = bytewise, limit is not None or " local " in name       # memory that ends with the kernel
         self.name, self.input, self.limit, self.cells = name, input, limit, {}
         self.read, self.wrote = {}, {}        # offset -> thread, since the last barrier
         self.group, self.gread, self.gwrote = 0, {}, {}      # offset -> threadgroup, in this dispatch
@@ -292,11 +298,14 @@ class Memory:
         if c is None and self.bytewise and width > 1:       # packed codes: kernels read them as bytes or as words
             return from_bits([(mk("in", self.name, off + i, 1), k) for i in range(width) for k in range(8)])
         if c is None:
-            if not self.input: raise Fault(f"{self.name}+{off}: read before any write")
+            if not self.input:
+                # Compilers read ahead and drop the value later. It is a fault once it reaches a branch or a buffer.
+                UNSET.append(off); return mk("unset", f"{self.name}+{off}")
             c = (width, mk("in", self.name, off, width), width == 4)
         if c[0] != width: raise Fault(f"{self.name}+{off}: read as {width} bytes, written as {c[0]}")
         return c[1] if c[2] == f32 else to_float(c[1]) if f32 else to_bits(c[1])
     def store(self, off, width, v, who, f32=False):
+        if type(v) is Term and v.key[0] == "unset" and not self.shared: raise Fault(f"{v.key[1]}: read before any write, and used in {self.name}+{off}")
         if isinstance(off, Spot):
             if " local " not in self.name: raise Fault(f"{self.name}: write at an address that depends on data")
             parts = [x for p in sorted(off.parts, key=lambda p: p[0].n) for x in p]

@@ -40,3 +40,9 @@ import IxSpec
 #print axioms IxSpec.ExactExpert.block_isF32
 #print axioms IxSpec.Engine.memory_floor
 #print axioms IxSpec.Engine.one_token_cap
+#print axioms IxSpec.Attention.end_state
+#print axioms IxSpec.Attention.any_order
+#print axioms IxSpec.Attention.sink_is_a_key
+#print axioms IxSpec.Attention.shared_reads
+#print axioms IxSpec.Attention.same_chain
+#print axioms IxSpec.Attention.next_chain

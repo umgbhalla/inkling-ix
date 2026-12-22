@@ -2,6 +2,33 @@
 
 **Goal.** In a 256-token prompt step, attention and its cache take 15 ms at the start of a text and 91 ms once the window is full [M, ix-astra, one sample each]. Bring the 91 ms to 40 or less.
 
+## FlashAttention, taken apart for this machine
+
+| Its idea | Made for | Here |
+|---|---|---|
+| Cut keys and values into tiles that fit in fast memory | GPUs with small, fast on-chip memory | The window of one key head is 0.5 MB and fits in the chip cache already. The scarce thing is reads from that cache into registers |
+| One pass: rescale the softmax when a larger score appears | not storing all scores | We walk the keys twice and store the scores. One pass saves the second walk and a barrier, but rounds differently |
+| Many queries per tile | matrix units | **Missing here.** Each token walks alone |
+| Known mask shapes | skipping empty tiles | We only visit keys inside the window |
+
+What this model adds: three query heads share a key head, distances up to 1,023 have a learned bias, and a sink scales the result.
+
+### Formulas we may change
+
+Proved in [Attention.lean](../lean/spec/IxSpec/Attention.lean), about 11 s to check:
+
+| Theorem | Says | Allows |
+|---|---|---|
+| `shared_reads` | Tokens that walk the keys together, each taking only its own, end exactly where they end alone. For **any** step, rounding included | step A, same bits |
+| `same_chain` | Tokens whose windows start 8 apart have the same 8 chains | which tokens to group |
+| `end_state` | One pass with rescaling gives softmax attention with the sink, in real numbers | one pass instead of two |
+| `any_order` | Tiles may come in any order, in real numbers | matrix units, step B |
+| `sink_is_a_key` | The sink is one more key with value 0. A division, a logarithm and a sigmoid become one division, in real numbers | a cheaper ending |
+
+The last three change rounding. They need a loss test before use.
+
+Lean does not see the Metal code. That link is the [checker](../checker/README.md): it compares the compiled kernels, formula by formula, for the cases it runs.
+
 ## Why it is slow
 
 `attention_chunk` starts one threadgroup per token and key head. Each reads all keys and values of the window for itself. Three query heads share the read, the 256 tokens do not.
@@ -13,9 +40,11 @@
 | Keys and values that differ | about 0.27 GB [E] |
 | Time | 91 ms [M], so about 580 GB/s of requests [E] |
 
-So the kernel waits for reads. The same window is read 256 times.
+**Hypothesis:** the kernel waits for reads, because the same window is read 256 times. The ratio alone does not prove it. The timing of step A will.
 
 ## Two steps
+
+Step A is written: [shared.metal](../probes/attention-share/shared.metal), with 2 or 4 tokens per group, and its [check](../probes/attention-share/check.py). Not timed yet, not in the engine.
 
 **A. Share the read, same bits.** One threadgroup handles 2 or 4 neighbouring tokens. It loads a key once and forms the scores of all of them, each with today's `simd_sum(dot(...))`. The same for values.
 Each token keeps its own window start, its own 8 chains and its own order. Requests fall by 2 or 4.

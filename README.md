@@ -435,6 +435,7 @@ The specs were written before the engine and describe more than is built, includ
 | [17-strategy](spec/17-strategy.md), [18-moonshots](spec/18-moonshots.md) | Strategy, ideas and their results |
 | [GOAL](GOAL.md) | Targets, order of work, stop tests, budget |
 | [20-design](spec/20-design.md) | The system design: network and Mac in Lean, everything else generated |
+| [21-prompt-attention](spec/21-prompt-attention.md) | FlashAttention taken apart for this Mac, what Lean proves, and the shared-read kernel |
 | [19-compounding](spec/19-compounding.md) | The next big changes, and the proof rule each must pass |
 
 </details>

@@ -1,8 +1,8 @@
 # ENGINE-MERGE-VERIFY — independent review of int/startup-live + Local-KV on merged main [M]
 
-Date: 2026-12-22. Owner: ix-metal. Base `aa939ec`; reviewed/verified `origin/int/startup-live`
-(187415b MAP_SHARED weights, 11977f0 ixprobe exit status, d75845b lease wake, 0a087c4 bounded
-local KV) as merged into `origin/main` (`ba77d82`; ix-lean merged independently after our review).
+Date: 2026-12-22. Owner: ix-metal. Base `7f5b33b`; reviewed/verified `origin/int/startup-live`
+(fc18657 MAP_SHARED weights, fdcde37 ixprobe exit status, 974ccb2 lease wake, a5f8878 bounded
+local KV) as merged into `origin/main` (`df5c050`; ix-lean merged independently after our review).
 
 ## Review
 - `Weights.swift` `mmap(...PROT_READ, MAP_SHARED)`: checkpoint stays immutable/read-only; pages
@@ -26,11 +26,11 @@ local KV) as merged into `origin/main` (`ba77d82`; ix-lean merged independently 
 - `engine/check.py`: final y error 0.8091 (same as baseline); `engine/loss.py`: engine 1.1169
   vs reference 1.1144 nats, same top token 1.000, GPU pick=argmax 1.000.
 - Clean paired decode A/B (`METAL-perf2-engine-merge-ab`, BASE/NEW/NEW/BASE):
-  base `aa939ec` 65.1 / 66.0 tok/s (15.35 / 15.12 ms GPU) vs merged 66.2 / 65.5 tok/s
+  base `7f5b33b` 65.1 / 66.0 tok/s (15.35 / 15.12 ms GPU) vs merged 66.2 / 65.5 tok/s
   (15.10 / 15.27 ms) — decode neutral (local rings save memory, no decode speed claim);
   warm prompt startup ~0.60–0.65 s vs first cold 1.80 s (shared-page effect; controlled startup
   measurements in E-LOAD).
-- Profile of `ba77d82` (`METAL-perf2-engine-ba77-profile`, clean=1): prompt 26 tokens in 0.61 s;
+- Profile of `df5c050` (`METAL-perf2-engine-ba77-profile`, clean=1): prompt 26 tokens in 0.61 s;
   profile 63.9 tok/s / 15.59 ms GPU. Top stages: expert_nvfp4 3.953 ms, dense q/k/v/gate 3.366 ms,
   wo_conv 1.556 ms, attention_all 1.097 ms, attn_res 0.670 ms, head_screen5f 0.657 ms,
   attn_res_norm 0.641 ms, expert_mxfp8 0.579 ms, gate gemv+quant 0.466 ms, rms_norm ~0.39 ms.

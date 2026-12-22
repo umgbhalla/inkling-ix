@@ -28,7 +28,7 @@ those queries still need.
 
 ## Memory and correctness
 
-Against d0b3bd6 with E-LOAD [S], an instrumented run with capacity
+Against caa8535 with E-LOAD [S], an instrumented run with capacity
 8,192 [S] recorded combined Metal key and value buffer lengths of
 1,610,612,736 bytes before and 436,207,616 bytes after [M], down
 72.9% [M]. Only the KV buffers are included. The host layout test checked all 48 visits [M] for capacities from 1 to

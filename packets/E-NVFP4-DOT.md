@@ -37,9 +37,9 @@ the nibble table and binds the remaining scale table once per dispatch.
 Build both revisions with engine/build.sh. Use the official weights and
 the prompt from probes/results/clean/engine-decode. The same generated
 head table served both. The clock covers 127 [M] steps in a 128-ID [M]
-greedy continuation. Each run matched all saved IDs for 6502d1f [S].
+greedy continuation. Each run matched all saved IDs for 1decc5c [S].
 
-| Clean run order on 6502d1f [S] | Old tokens/s [M] | New tokens/s [M] | Old ms/token [M] | New ms/token [M] |
+| Clean run order on 1decc5c [S] | Old tokens/s [M] | New tokens/s [M] | Old ms/token [M] | New ms/token [M] |
 |---|---:|---:|---:|---:|
 | Old first | 62.2 | 64.5 | 16.08 | 15.51 |
 | New first | 62.5 | 64.5 | 16.00 | 15.50 |
@@ -48,14 +48,14 @@ For the token after the timed decode, expert_nvfp4 fell from 4.439 to
 3.949 ms [M] across 88 [M] dispatches. The harness flagged another
 reverse-order pair for concurrent CPU use. It is excluded from timing.
 
-With the head verification and fused attention from 3ec0578 [S], a
+With the head verification and fused attention from 16cfb44 [S], a
 clean paired run improved from 62.3 to 64.6 [M] tokens/s. The same
 128 [M] greedy IDs and the full prompt trace matched. Reverse-order
 attempts on that build overlapped other compilation and are excluded.
 
 ## Integration
 
-The clean paired rebuild on 17dd6e0 [S] included fused attention and norms.
+The clean paired rebuild on f6172ce [S] included fused attention and norms.
 Decode improved from 63.5 to 65.6 [M] tokens/s, or 15.74 to 15.25 [M]
 ms per token. Both generated the saved 128 [M] IDs. A separate trace
 run matched the full prompt byte for byte. Its CPU contamination excludes

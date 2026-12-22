@@ -109,7 +109,7 @@ no kernel panic). All GPU runtime via `probes/harness/ixprobe --lease gpu`.
   (table buffers, ctrl/fargs layout, 7 dispatch calls). **Wired into `engine/Engine.swift` in
   branch `pk/E-HEADSCREEN`** with `engine/build_head.py` table builder: clean ixprobe decode
   128 tokens gives **33.5–33.6 tok/s (29.77–29.78 ms GPU)** vs raw baseline **32.3 tok/s
-  (30.88 ms GPU)** = **+3.8–4.0%**, with **128/128 greedy IDs identical** to `72e32f1`, and
+  (30.88 ms GPU)** = **+3.8–4.0%**, with **128/128 greedy IDs identical** to `a2f0361`, and
   `engine/check.py`/`loss.py` clean (loss 1.1181 vs ref 1.1144). See `ENGINE-HEADSCREEN.md`.
 
 ## NaN/Inf-to-full-head fallback + softcap/temperature/Gumbel validation [M]

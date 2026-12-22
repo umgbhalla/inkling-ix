@@ -1,7 +1,7 @@
 # METAL-PERF2 — deeper undocumented Metal performance research (M4 Max)
 
 Date: 2026-12-22. Machine: Mac16,6 Apple M4 Max 64 GB, macOS 26.5.2 (25F84), Xcode 26.6, Metal 4.
-Owner: ix-metal. Goal: `probes/metal-undoc/GOAL-PERF2.md`. Predecessor: `METAL-UNDOC.md` (73bc133).
+Owner: ix-metal. Goal: `probes/metal-undoc/GOAL-PERF2.md`. Predecessor: `METAL-UNDOC.md` (2054818).
 Subagent research: `METAL-PERF2-STATIC.md` (compile-only API probes), `METAL-PERF2-WEB.md` (web/primary sources).
 All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic; short walls.
 

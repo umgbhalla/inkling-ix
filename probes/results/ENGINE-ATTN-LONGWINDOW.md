@@ -1,7 +1,7 @@
 # ENGINE-ATTN-LONGWINDOW — local shared scores + split global score loop in attention_all [M]
 
 Date: 2026-12-22. Owner: ix-metal. File: `engine/kernels/attention.metal` (`attention_all`
-only; prompt attention/`wo_conv` untouched). Base: `origin/main` `e1c7709`.
+only; prompt attention/`wo_conv` untouched). Base: `origin/main` `4bada6a`.
 
 ## Motivation
 ix-lean measured long-context decode falling from ~66 tok/s to ~40 at 1200 tokens, with
@@ -38,7 +38,7 @@ pos1200 1.089x. Shared local scores add 4 KB/threadgroup; attention_all launches
 groups on a 40-core GPU so occupancy is unaffected here (unlike the rejected 6144-group prompt
 chunk shared-score variant).
 
-## Engine gates on `e1c7709` (`METAL-perf2-engine-attn-longsplit-gate`)
+## Engine gates on `4bada6a` (`METAL-perf2-engine-attn-longsplit-gate`)
 - Decode full 26-token trace byte-identical: `TRACE_IDENTICAL=0`
 - 128/128 decode IDs match: `IDS_MATCH=0`
 - 1208-token chunked prompt `ix state` (242 MB) byte-identical: `LONG_STATE_IDENTICAL=0`
@@ -60,8 +60,8 @@ Short-context A/B is noisy under contention; the long-context isolated hash-equa
 (1.10-1.14x) and identical long-chunk state/IDs are the primary evidence. Expected long-context
 saving on ix-lean's profile: ~10-13% of 6.4 ms attention_all = ~0.6-0.8 ms of 21.6 ms.
 
-## Rebase onto `498ee5a` (thin expert merge) [M]
-Rebased cleanly; re-verified against baseline `498ee5a` (`METAL-perf2-engine-newgate3-longsplit`):
+## Rebase onto `76b9dce` (thin expert merge) [M]
+Rebased cleanly; re-verified against baseline `76b9dce` (`METAL-perf2-engine-newgate3-longsplit`):
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
 `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282, `engine/loss.py`
 engine 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
@@ -72,7 +72,7 @@ After the local-shared/global-split change, added `#pragma clang loop unroll_cou
 five attention_all phase-2 loops (local score, global score prefix/suffix, local V, global V).
 Arithmetic/order unchanged; output hash-equal.
 
-Output-hash-equal isolated ABBA (`attention_long_ab.swift`, base `08448e4`, 2 runs,
+Output-hash-equal isolated ABBA (`attention_long_ab.swift`, base `fd2d408`, 2 runs,
 `METAL-perf2-attn-all-unroll2`):
 ```
 run1: pos57 dyn0 40.46->39.58 us (1.022x), pos512 dyn0 54.32->48.26 (1.126x),
@@ -84,7 +84,7 @@ HASH_OUT_EQUAL true for all eight
 Reloading `rel`/`rscale` via explicit float4/ushort4 in attention_all rel/bias was hash-equal
 but only 1.002-1.016x local / 0.973-0.993x global (`METAL-perf2-attn-relvec`); rejected.
 
-Engine gates vs `08448e4` (`METAL-perf2-engine-attn-unroll2-gate`):
+Engine gates vs `fd2d408` (`METAL-perf2-engine-attn-unroll2-gate`):
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
 `LONG_DECODE_IDS_IDENTICAL=0` (8 tokens after 1208-token prompt); `engine/check.py` final y
 error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
@@ -102,7 +102,7 @@ Profiles:
 
 Changed the five phase-2 `unroll_count(2)` pragmas to `unroll_count(4)` in both
 `attention_all` and prompt `attention`. Outputs hash-equal in all isolated runs
-(`METAL-perf2-attn-unroll4-all`, base `57f0c51`, 2 runs):
+(`METAL-perf2-attn-unroll4-all`, base `fe2a937`, 2 runs):
 ```
 decode attention_all:
   pos57 dyn0  0.999-1.003x (neutral)
@@ -119,7 +119,7 @@ HASH_OUT_EQUAL true for all sixteen
 Tried `unroll_count(8)` on top (`METAL-perf2-attn-unroll8-vs4`): decode pos57 regressed
 0.960-0.969x and pos1200 only mixed 1.018-1.069x; prompt +1.032-1.046x; not adopted.
 
-Engine gates vs `57f0c51` (`METAL-perf2-engine-attn-u4-gate`):
+Engine gates vs `fe2a937` (`METAL-perf2-engine-attn-u4-gate`):
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB),
 `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

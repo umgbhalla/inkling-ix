@@ -41,7 +41,7 @@ Raw measurements are in `probes/results/clean/ixperf-hp-pack-abba`.
 
 | Builder | Elapsed ms [M] | Peak process MB [M] |
 |---|---:|---:|
-| Original at 49605b5 [S] | 799.436 | 268.239 |
+| Original at da9f90d [S] | 799.436 | 268.239 |
 | Grouped packing | 676.627 | 266.887 |
 
 This measures table preparation. The GPU reads the same table.

@@ -51,7 +51,7 @@ input. There are no new buffers or changes to the table layout.
 
 ## Timing
 
-Compare to d298e0e [S]. Alternate the order of the two engines on
+Compare to 773dbbf [S]. Alternate the order of the two engines on
 each complete chunk, dropping the first 2 pairs [S]. Use the first
 64 tokens [S] per input for short steps and the full input for larger
 ones. The paired saving is the median difference in GPU time. All

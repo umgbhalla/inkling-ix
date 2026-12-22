@@ -33,7 +33,7 @@ encoding time. The one-token path still uses `attention_all`. Since then, global
 ## CPU measurements
 
 Run `probes/chunk-mm/encode.swift` with the same host and head table, the
-library from da8e442 [S] and this library. The fallback in the comparison
+library from b12f770 [S] and this library. The fallback in the comparison
 host also hoists buffer lookups out of the per-token loops. The input
 repeats chat to 1,208 tokens [M]. Each column is the median paired CPU
 saving for 10 measured pairs [M] per width. The second run reversed

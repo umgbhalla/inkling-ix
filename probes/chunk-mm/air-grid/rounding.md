@@ -1,6 +1,6 @@
 # Explicit fused multiply-add, paired hardware check
 
-At `6c5ce91` [S] some attention and residual expressions changed from
+At `a2fc44a` [S] some attention and residual expressions changed from
 allowing contraction to explicitly requesting FMA. The
 [compiled grid comparison](README.md) checks scheduling within each
 version. This experiment checks behavior across versions.
@@ -8,11 +8,11 @@ version. This experiment checks behavior across versions.
 ## Setup
 
 On Hyperion (M4 Max, macOS 25F84 [M]) we used the same host from
-`96a29c7` [S] and the official Inkling Base weights and head table.
+`cd40d38` [S] and the official Inkling Base weights and head table.
 The two Swift executables were byte-identical. The old library came
-from the original grid build at `87faa94` [S], identical engine sources
-to `96a29c7` [S]. The other used `6c5ce91` [S].
-The later checker edit at `2e9ddb2` [S] changed no engine files.
+from the original grid build at `35f0b0f` [S], identical engine sources
+to `cd40d38` [S]. The other used `a2fc44a` [S].
+The later checker edit at `06827c8` [S] changed no engine files.
 
 The [paired step program](../steps.swift) used separate state per library
 and alternated their order. After each pair it checked keys, values,
@@ -20,7 +20,7 @@ scratch, convolution history, generated IDs and token state. All compared
 bytes matched. A step with every output requested checks the verifier.
 Width one here uses supplied token IDs. It measures the cost of a single submitted step.
 
-For verifier inputs, tokenize the README at `8bee834` [S] with the Base
+For verifier inputs, tokenize the README at `ce37c52` [S] with the Base
 tokenizer, without special tokens. Take the first 32 and 112 IDs [S] for
 the respective widths. The prompt case uses 781 tokens [S] with IDs
 `(97 + 593*i) % 200058` [S], including a tail of 13 [M].

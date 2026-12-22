@@ -44,7 +44,7 @@ The single-token and large prompt dispatches stay unchanged.
 
 ## Timing
 
-Compare with 0b44c9f [S] using `probes/chunk-mm/steps.swift`. Alternate
+Compare with f267ecd [S] using `probes/chunk-mm/steps.swift`. Alternate
 the dispatch order and omit the first 2 chunks [S] per library. Each
 row below contains 6 timed pairs [M]. Savings are medians of within-pair
 GPU differences. All times are milliseconds [M].

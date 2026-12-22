@@ -1,7 +1,7 @@
 # ENGINE-ATTN-SHORT — attention_all rel outer-loop unroll + query outer-loop unroll [M]
 
 Date: 2026-12-22. Owner: ix-metal. Files: `engine/kernels/attention.metal`
-(`attention_all` rel/bias distance loop; prompt `query` distance loop). Base: `6427e3f`.
+(`attention_all` rel/bias distance loop; prompt `query` distance loop). Base: `bd4bf11`.
 
 ## change
 - **attention_all rel/bias**: the `for (dist = tid; dist <= activeDist; dist += 256)` loop that
@@ -12,7 +12,7 @@ Date: 2026-12-22. Owner: ix-metal. Files: `engine/kernels/attention.metal`
   `#pragma clang loop unroll_count(2)` (u4 was tested and slower 0.83-0.99x). Order unchanged.
 
 ## Isolated output-hash-equal ABBA
-`attention_long_ab.swift` (base `6427e3f`, 2 runs each, `METAL-perf2-attn-rel-outer-u2`,
+`attention_long_ab.swift` (base `bd4bf11`, 2 runs each, `METAL-perf2-attn-rel-outer-u2`,
 `...-u2b`):
 ```
 pos 57  dyn0 35.96-36.45 -> 29.21-29.51 us  1.228-1.235x  (also 1.228/1.229x in first run)
@@ -25,13 +25,13 @@ HASH_OUT_EQUAL true in all
 One pos512 sample in the first `u2` run showed a transient 0.517x/1.061x pair (system
 jitter; the second pair's old/new were 113.88/107.36 us, 1.061x).
 
-`query_ab.swift` (`METAL-perf2-query-outer-unroll`, base `6427e3f`, output hash):
+`query_ab.swift` (`METAL-perf2-query-outer-unroll`, base `bd4bf11`, output hash):
 ```
 u2: pos384 tau0 1.029x, pos900 tau1 1.057x, pos1100 tau1 0.998x  (HASH_ALL_EQUAL true)
 u4: pos384 0.828x, pos900 0.896x, pos1100 0.995x (rejected; slower)
 ```
 
-## Engine gates vs `6427e3f` (`METAL-perf2-engine-relu2-qu2-gate`)
+## Engine gates vs `bd4bf11` (`METAL-perf2-engine-relu2-qu2-gate`)
 `TRACE_IDENTICAL=0` (decode trace), `IDS_MATCH=0` (128 IDs),
 `LONG_STATE_IDENTICAL=0` (1208-token chunked state 242 MB),
 `LONG_DECODE_IDS_IDENTICAL=0` (8 tokens after 1208-token prompt);
@@ -40,7 +40,7 @@ u4: pos384 0.828x, pos900 0.896x, pos1100 0.995x (rejected; slower)
 
 ## Engine performance (clean window)
 Profile (`METAL-perf2-engine-relu2-qu2-profile`): decode 31 tokens **69.8 tok/s / 14.28 ms
-GPU**, attention_all **0.809 ms** (48x16.9us), stages **15.172 ms** (baseline `6427e3f`
+GPU**, attention_all **0.809 ms** (48x16.9us), stages **15.172 ms** (baseline `bd4bf11`
 profile: 68.1 tok/s/14.63ms, attention_all 1.128ms, stages ~?).
 Paired A/B (`METAL-perf2-engine-relu2-qu2-ab`, BASE/NEW/NEW/BASE x2):
 ```
@@ -54,7 +54,7 @@ avg: BASE 67.58 tok/s / 14.785 ms -> NEW 68.75 tok/s / 14.54 ms
 
 Changed the rel/bias distance-loop pragma from `unroll_count(2)` to `unroll_count(4)`;
 `activeDist <= 1023` means at most 4 iterations per thread, so this fully covers the loop.
-Hash-out-equal isolated ABBA vs `5bee9be` (`METAL-perf2-attn-rel-outer-u4`, 2 runs):
+Hash-out-equal isolated ABBA vs `79e1fd6` (`METAL-perf2-attn-rel-outer-u4`, 2 runs):
 ```
 pos57  dyn0 29.34-29.78 -> 28.36-28.64 us  1.035-1.040x
 pos153 dyn0 42.65-42.71 -> 41.72-41.78 us  1.021-1.024x
@@ -67,7 +67,7 @@ HASH_OUT_EQUAL true in all
 `unroll_count(8)` vs 4 was neutral (pos57/256/512/global 0.998-1.006x; one noisy
 pos1200 sample 0.624x) (`METAL-perf2-attn-rel-outer-u8-vs4`); kept 4.
 
-Engine gates vs `5bee9be` (`METAL-perf2-engine-relu4-gate`): `TRACE_IDENTICAL=0`,
+Engine gates vs `79e1fd6` (`METAL-perf2-engine-relu4-gate`): `TRACE_IDENTICAL=0`,
 `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB),
 `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

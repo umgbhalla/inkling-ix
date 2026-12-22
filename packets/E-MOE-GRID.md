@@ -28,7 +28,7 @@ planning, which were already batched.
 ## Paired measurements
 
 Compare the libraries with the same host and the head table. The baseline
-is da8e442 [S]. Values are median changes at matching positions, candidate
+is b12f770 [S]. Values are median changes at matching positions, candidate
 minus baseline. Negative is faster. The second run reverses the library
 order. See `probes/results/clean/ixperf-pcheck-mg-*`.
 

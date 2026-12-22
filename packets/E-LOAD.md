@@ -21,7 +21,7 @@ the weight format, math, command sequence or head table.
 
 ## Reproduction and results
 
-Build edb400b [S] with `engine/build.sh`, then build again with only
+Build 3bb3624 [S] with `engine/build.sh`, then build again with only
 the mapping flag changed. Use the same verified head table, official
 19,526,019,168-byte checkpoint [M] and t1 prompt of 26 tokens [M].
 Run `ix generate MODEL t1.ids COUNT` through ixprobe, alternating which

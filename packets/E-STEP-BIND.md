@@ -23,8 +23,8 @@ range still does no work.
 
 ## Checks
 
-Compared with 7ed320c [S] using both host classes in one program, with
-separate engine instances. Both used the same library built at 0e9ba72
+Compared with 0640673 [S] using both host classes in one program, with
+separate engine instances. Both used the same library built at 9fa0eae
 [S] and the same table. Checked scratch, both caches, history, the
 generated ids and the last token after each complete step. All widths
 from 1 through 8 [S] and widths 16 and 29 [S] matched.

@@ -2,8 +2,8 @@
 
 Date: 2026-12-22. Owner: ix-metal. Files: `engine/kernels/attention.metal`
 (`attention_all` only; `wo_conv` untouched), `engine/kernels/stream.metal`
-(`rms_norm`, `pair_norm`; `attn_res`/`attn_res_norm` keep 690f233). Base: `origin/main`
-`6b89e56`.
+(`rms_norm`, `pair_norm`; `attn_res`/`attn_res_norm` keep 943dbd0). Base: `origin/main`
+`7a0d6a3`.
 
 ## 1. attention_all: split the current key out of both loops, wrap rows incrementally, unroll rel [M]
 
@@ -34,7 +34,7 @@ Rejected hash-equal variants (all in `METAL-perf2-attn-*` clean runs):
 - phase probes (no output, timing only): KV+Q phase layout ~10us, rel/bias ~10us, phase2 ~20us
   at isolated clock; removing rel/bias (output changes, timing only) dropped kernel 40.9->31.1us.
 
-Engine gate on `6b89e56`: full 26-token trace byte-identical (`TRACE_IDENTICAL=0`), 128/128
+Engine gate on `7a0d6a3`: full 26-token trace byte-identical (`TRACE_IDENTICAL=0`), 128/128
 greedy IDs match. Profile stage `attention_all`: baseline 1.084ms/48x22.6us (`reprofile-latest`)
 vs 1.032ms/48x21.5us with combined attention candidate (`attnrow-profile`), -0.052ms.
 
@@ -53,7 +53,7 @@ run2: rms_norm 5.99 -> 4.47 us (1.340x), pair_norm 6.32 -> 3.79 us (1.666x)
 ```
 (`METAL-perf2-normcache-kernel`).
 
-Engine profile on `6b89e56`:
+Engine profile on `7a0d6a3`:
 - baseline `METAL-perf2-engine-reprofile-latest`: rms_norm 0.402ms (54x7.5us),
   pair_norm 0.284ms (48x5.9us), attention_all 1.084ms (48x22.6us), stages 16.114ms.
 - new clean profile `METAL-perf2-engine-norm-attn-profile`: rms_norm 0.300ms (54x5.5us, -25%),
@@ -63,7 +63,7 @@ Engine profile on `6b89e56`:
   step rms_norm 0.469->0.366ms, pair_norm 0.364->0.267ms; 128-token chunk prompt rms_norm
   2.504->2.389ms, pair_norm 2.469->2.325ms.
 
-Engine gates: full 26-token trace byte-identical to `6b89e56` (`METAL-perf2-engine-norm-attn-trace`),
+Engine gates: full 26-token trace byte-identical to `7a0d6a3` (`METAL-perf2-engine-norm-attn-trace`),
 128/128 greedy IDs match (`...-norm-attn-ab`). Paired A/B runs (`...-norm-attn-ab`, `ab2`)
 were noisy because other agents were compiling/running engine checks during the window; median of
 interleaved AB2 runs NEW 63.0 tok/s / 15.75ms GPU vs BASE 62.4 tok/s / 16.01ms GPU (-0.26ms),
@@ -80,7 +80,7 @@ hash-equal kernel ABBA are the authoritative stage-level evidence.
 
 ## 4. attn_res / attn_res_norm: parallel per-source reductions + cached norm values [M]
 
-Added after 68d95bc/891bc0f, on same base 891bc0f:
+Added after 7b09d9b/d113e19, on same base d113e19:
 - Thread 0 previously summed `part[i][n]` over `i=0..23` sequentially for each source
   `n=0..nsrc-1`. Now threads `tid < nsrc` each own one source (`for i=0..23 sum += part[i][tid]`,
   same per-source sum order), store `rS[tid]` and `eS[tid]` in shared memory; after a barrier
@@ -98,7 +98,7 @@ HASH res2/res3/norm true in both runs
 (`METAL-perf2-attnres-laneuv-kernel`; uv-only vs base norm 1.048/1.167x in
 `METAL-perf2-attnres-normcache-kernel`; res2/res3 neutral within noise.)
 
-Engine gates on `891bc0f`: full 26-token trace byte-identical (`TRACE_IDENTICAL=0`), 128/128
+Engine gates on `d113e19`: full 26-token trace byte-identical (`TRACE_IDENTICAL=0`), 128/128
 greedy IDs match. Clean paired A/B (`METAL-perf2-engine-laneuv-ab`, BASE/NEW/NEW/BASE x2):
 ```
 pass1 BASE 66.6 / 66.5 tok/s (15.00 / 15.04 ms GPU)  NEW 66.9 / 66.9 (14.94 / 14.96)
@@ -113,24 +113,24 @@ Tried and discarded: changing Engine `threads()` threadgroup width 256 -> 64 (is
 showed controller_up 17.4->14.7us, epilogue 8.6->8.1us hash-equal, but engine profile
 controller_up 0.310->0.323ms, near-neutral and Engine.swift is ix-lean-owned; reverted).
 
-## 5. Rebase + new sum-order/head gate verification on `f88f664` [M]
+## 5. Rebase + new sum-order/head gate verification on `bd8732a` [M]
 
-Rebased onto `origin/main` `f88f664` (merged int/sum-order + chain-live head fix; our earlier
-68d95bc/891bc0f are ancestors). New gate is different from the old trace/ID gate as expected:
-- Full 26-token trace **byte-identical** to baseline `f88f664` (`TRACE_IDENTICAL_VS_F88=0`,
+Rebased onto `origin/main` `bd8732a` (merged int/sum-order + chain-live head fix; our earlier
+7b09d9b/d113e19 are ancestors). New gate is different from the old trace/ID gate as expected:
+- Full 26-token trace **byte-identical** to baseline `bd8732a` (`TRACE_IDENTICAL_VS_F88=0`,
   `METAL-perf2-engine-newgate-trace`); 128/128 greedy IDs match baseline (`IDS_MATCH_F88`).
 - `engine/check.py`: final y error 0.7282 vs `vectors/t1_trace.npz`.
 - `engine/loss.py` on the new trace: engine loss **1.1171** vs reference **1.1144** nats,
   top-1 0.840 both, same top token 1.000, mean KL 0.00318, GPU pick=argmax 1.000.
 - Isolated hash-equal attn_res/norm lane+uv ABBA remains 1.07-1.14x
-  (`METAL-perf2-attnres-laneuv-kernel`); profile baseline `f88f664` already includes 68d95bc:
+  (`METAL-perf2-attnres-laneuv-kernel`); profile baseline `bd8732a` already includes 7b09d9b:
   attn_res 0.548 -> 0.536 ms, attn_res_norm 0.619 -> 0.574 ms, stages 16.246 -> 15.954 ms
   (`METAL-perf2-engine-newgate-laneuv-profile/{base.out,new.out}`).
 - Paired A/B on new gate (`METAL-perf2-engine-newgate-laneuv-ab`, BASE/NEW/NEW/BASE x2):
   pass1 BASE 66.4/66.3, NEW 66.0/66.5 tok/s; pass2 BASE 65.8/65.1, NEW 66.1/66.2
   (overall avg NEW 66.2 vs BASE 65.9, GPU 15.09 vs 15.17 ms; noise/drift present).
 
-## 6. Stream kernel weight caching + controller_up vector loads (c2aa3ec) [M]
+## 6. Stream kernel weight caching + controller_up vector loads (d2468d5) [M]
 
 - **`rms_norm`**: caches both the 9 inputs `xv[9]` and the 9 f32-widened weights `wv[9]`
   during the sum pass, so the write pass issues no weight loads. Hash-equal isolated ABBA:
@@ -154,7 +154,7 @@ Rebased onto `origin/main` `f88f664` (merged int/sum-order + chain-live head fix
   0.987x pos900, 1.059x pos1100; explicit scalar r0..r15 (`queryE`): 1.010x, 0.971x, 0.994x
   (`METAL-perf2-query-variants`, all hash-equal inputs/outputs); not adopted.
 
-Engine gates vs `c2aa3ec` (`METAL-perf2-engine-streamcombo-gate`): full decode trace
+Engine gates vs `d2468d5` (`METAL-perf2-engine-streamcombo-gate`): full decode trace
 `TRACE_IDENTICAL=0`, 128 IDs `IDS_MATCH=0`, `engine/check.py` final y error 0.7282,
 `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
 Clean profile (`METAL-perf2-engine-streamcombo-profile`): rms_norm 0.182 ms, attn_res_norm
@@ -164,8 +164,8 @@ was noisy/drifting: overall avg NEW 63.63 vs BASE 63.35 tok/s, GPU 15.71 vs 15.7
 profile stage reductions (-0.216 ms on rms+attn_res_norm) and hash-equal isolated ABBA are
 the primary evidence.
 
-## 7. Rebase onto `0e9ba72` (parallel dense chains) [M]
-Rebased cleanly; verified against baseline `0e9ba72` (`METAL-perf2-engine-newgate4-streamcombo`):
+## 7. Rebase onto `9fa0eae` (parallel dense chains) [M]
+Rebased cleanly; verified against baseline `9fa0eae` (`METAL-perf2-engine-newgate4-streamcombo`):
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
 In the same clean run: BASE 67.0 tok/s / 14.93 ms GPU vs NEW **68.1 tok/s / 14.66 ms**
@@ -175,16 +175,16 @@ In the same clean run: BASE 67.0 tok/s / 14.93 ms GPU vs NEW **68.1 tok/s / 14.6
 
 Changed the six `unroll_count(2)` pragmas in `attn_res`/`attn_res_norm` (nsrc source loops in
 each kernel + output accumulation loops in attn_res) to `unroll_count(4)`. Hash-equal isolated
-ABBA vs `079666c` (`METAL-perf2-attnres-u4`, 2 runs):
+ABBA vs `b0b4466` (`METAL-perf2-attnres-u4`, 2 runs):
 ```
 res2 1.024x / 1.020x, res3 1.011x / 1.012x, norm 1.023x / 1.022x
 HASH res2/res3/norm true in both runs
 ```
-Engine gates vs `079666c` (`METAL-perf2-engine-attnres-u4-gate`): `TRACE_IDENTICAL=0`,
+Engine gates vs `b0b4466` (`METAL-perf2-engine-attnres-u4-gate`): `TRACE_IDENTICAL=0`,
 `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB),
 `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
-Latest clean profile at `079666c` (`METAL-perf2-engine-reprofile-079`): 68.5 tok/s /
+Latest clean profile at `b0b4466` (`METAL-perf2-engine-reprofile-079`): 68.5 tok/s /
 14.53 ms GPU, attention_all 1.022 ms, attn_res 0.587 ms, attn_res_norm 0.470 ms,
 controller_up 0.364 ms, epilogue 0.235 ms.
 
@@ -192,7 +192,7 @@ controller_up 0.364 ms, epilogue 0.235 ms.
 
 With the ushort4/float4 load loop, full unrolling 16 iterations caused extra register
 pressure; `#pragma clang loop unroll_count(8)` is faster. Hash-equal isolated ABBA vs
-`8df0eff` (`METAL-perf2-controller-loader-unroll`):
+`7f93e7c` (`METAL-perf2-controller-loader-unroll`):
 ```
 unroll_count(4): 1.082x
 unroll_count(8): 1.128x (old 5.41 -> new 4.80 us)
@@ -200,7 +200,7 @@ HASH_EQUAL true for both
 ```
 Engine profile (`METAL-perf2-engine-ctrlu8-profile`): `controller_up` **0.350 -> 0.295 ms**
 (48x7.3 -> 48x6.1us, -16%), decode 68.7 tok/s / 14.50 ms, stages 15.327 ms.
-Gates vs `8df0eff` (`METAL-perf2-engine-ctrlu8-gate`): `TRACE_IDENTICAL=0`, `IDS_MATCH=0`,
+Gates vs `7f93e7c` (`METAL-perf2-engine-ctrlu8-gate`): `TRACE_IDENTICAL=0`, `IDS_MATCH=0`,
 `LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
 `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
 0.840, same top token 1.000, KL 0.00318.
@@ -211,14 +211,14 @@ Replaced the runtime-indexed `float3 x[5]` arrays in `attn_res` and `attn_res_no
 `float3 x0..x4` registers and five compile-time-guarded source loads/accumulations (`N < a.nsrc`),
 preserving exact per-source order, arithmetic, and shared `part[24][...]`/`pS`/`rS`/`eS` layout.
 Removes dynamic local-array indexing/spill around the nsrc loops. Hash-equal isolated ABBA
-(`probes/metal-undoc/attn_res_ab.swift`, baseline `9455f5a`):
+(`probes/metal-undoc/attn_res_ab.swift`, baseline `4fb53ea`):
 ```
 run1: res2 11.51->9.88us 1.166x, res3 15.88->12.87us 1.233x, norm 10.22->8.62us 1.186x
 run2: res2 12.71->9.95us 1.278x, res3 16.96->13.96us 1.215x, norm 10.42->8.98us 1.160x
 run3: res2 1.047x, res3 1.242x, norm 1.174x
 HASH res2/res3/norm true all runs
 ```
-Engine profile (clean `METAL-perf2-engine-rsx-profile-gate`, same window baseline `edba421`):
+Engine profile (clean `METAL-perf2-engine-rsx-profile-gate`, same window baseline `ad13492`):
 `attn_res` 0.582->0.498 ms (52x11.2->9.6 us), `attn_res_norm` 0.480->0.429 ms
 (44x10.9->9.8 us), stages 15.387->15.258 ms. Long-prompt profile run was concurrent-load
 throttled (3.85 s vs 2.66 s baseline; `attn_res` 0.787 vs 0.561 ms), so isolated ABBA is authoritative.
@@ -232,14 +232,14 @@ KL 0.00318; 128-ID output 801 bytes; 8-token long decode 49 B generated.
 Replaced the runtime-indexed `e[5]` arrays and `n < a.nsrc` softmax loops in the tid0 block of
 `attn_res` (many/two/one) and `attn_res_norm` with explicit `e0..e4` registers and five
 compile-time-guarded max/exp/pS writes, preserving ascending-source order, max order, z sum
-order, `p *= rS[N]` and pS layout. Hash-equal isolated ABBA vs `c3ac508` (`attn_res_ab.swift`):
+order, `p *= rS[N]` and pS layout. Hash-equal isolated ABBA vs `8d0eb1d` (`attn_res_ab.swift`):
 ```
 run1: res2 10.30->9.95us 1.035x, res3 14.17->13.26us 1.068x, norm 9.39->9.01us 1.042x
 run2: res2 1.022x, res3 1.192x, norm 1.020x
 run3: res2 1.033x, res3 0.965x, norm 1.029x
 HASH res2/res3/norm true all runs
 ```
-Fresh baseline profile (`METAL-perf2-engine-reprofile-c3`, c3ac508 after 7182412):
+Fresh baseline profile (`METAL-perf2-engine-reprofile-c3`, 8d0eb1d after d9b36ad):
 decode 31 tokens 69.9 tok/s/14.25 ms GPU, stages 15.358 ms (attention_all 0.855,
 attn_res 0.545, attn_res_norm 0.447, controller_up 0.293, epilogue 0.251, pair_norm 0.233);
 long prompt 1196 tokens 2.44 s, final attention_all 3.700 ms, stages 18.174 ms.

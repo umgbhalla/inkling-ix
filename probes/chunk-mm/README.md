@@ -77,7 +77,7 @@ all 17 comparisons [M]. See `probes/results/clean/ixperf-full-old` and
 | NVFP4, 512 items, 2304 columns | 1.386, 1.387 | 1.577, 1.103 |
 | NVFP4, 512 items, 1152 columns | 0.735, 0.735 | 0.445, 0.445 |
 
-The earlier exploration at 29c5a1f [S] reported peak dense throughput of
+The earlier exploration at ce7cc79 [S] reported peak dense throughput of
 9.6 TFLOPS [S] for the experimental tile. The archived `chunk-chains`
 run gives 5.67 TFLOPS [M] for that tile. The corrected production run
 above gave 3.81 TFLOPS [M]. These runs use different inputs and output

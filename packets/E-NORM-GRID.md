@@ -22,7 +22,7 @@ calls and the drafter.
 
 ## Measurements
 
-The baseline is 71f3000 [S]. Use the same host and two libraries with
+The baseline is 76eeb0d [S]. Use the same host and two libraries with
 the same head setting. The CPU probe encodes without submitting. The
 table reports median paired CPU savings over 10 samples [M] per width
 in each library order. The second run reverses the widths as well.
@@ -59,4 +59,4 @@ the local ring wrap, including 1,510 prompt positions [M]. Separate
 binaries matched 244,589,572 saved state bytes [M]. Neural drafting on
 chat and the short prompt and copy drafting on code matched all 384
 reference IDs [M]. The CPU probe used the same implementation as
-4037ca1 [S] before the final sample-count label change.
+3a4448a [S] before the final sample-count label change.

@@ -7,7 +7,7 @@ group of guesses can use the same storage idea.
 
 ## Controls
 
-At revision `96a29c7` [S], [fullHeads](../../../engine/Engine.swift)
+At revision `cd40d38` [S], [fullHeads](../../../engine/Engine.swift)
 sends the first 200,048 vocabulary rows [S] to the
 [step matrix kernel](../../../engine/kernels/dense.metal) and the last
 10 [S] to per-token GEMV. Each input width is within one sequence.
@@ -100,7 +100,7 @@ cost. The result leaves open whether packing helps live generation.
 ## Reproduce
 
 Run from the root on the target Mac. Set `MODEL` to the official
-Base safetensors file, `IX` to the CLI built at `96a29c7` [S], and
+Base safetensors file, `IX` to the CLI built at `cd40d38` [S], and
 `IX_HEAD_TABLE` to the corresponding head table directory.
 The scratch root must be empty. It will contain copies of weights.
 Keep the order arms separate and inspect each metadata file for

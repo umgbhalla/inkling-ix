@@ -25,9 +25,9 @@ sums, lost carries, a tree reduction and ties at the BF16 rounding point.
 | Experts | NVFP4 blocks of 8 and MXFP8 blocks of 16. Both input widths, tiles of 7, 15 and 16 users. |
 | Head | Full, reversed survivors, odd count, ties, overflow, forced fallback, tiny and nonfinite inputs. |
 
-The library at a2e7b11 [S] failed on 13 results or guard words [M],
+The library at 5f8c285 [S] failed on 13 results or guard words [M],
 including the close decision in both screened paths. The repaired engine
 passed 9139 result words and 3857417 guard words [M] in a clean run.
-A pre-change library from 01f3e82 [S] exited before dispatch [M].
+A pre-change library from 59eed52 [S] exited before dispatch [M].
 These are finite test cases on this device. They do not establish an
 instruction order on other devices.

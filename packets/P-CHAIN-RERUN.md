@@ -26,11 +26,11 @@ exercise all 23 fraction bits [S] in the f32 activations.
 
 | Library source [S] | Comparison results [M] |
 |---|---:|
-| 01f3e82, original tiles | 17 of 17 matched |
-| ce25102, wide and narrow | 17 of 17 matched |
-| 8ec39d9, small kernels and wide records last | 17 of 17 matched |
+| 59eed52, original tiles | 17 of 17 matched |
+| a8a95cf, wide and narrow | 17 of 17 matched |
+| 76f6242, small kernels and wide records last | 17 of 17 matched |
 
-The tested dense and expert code from 8ec39d9 [S] was compiled from the
-unchanged dense file at c52aa7c [S] and the revised planner. See the
+The tested dense and expert code from 76f6242 [S] was compiled from the
+unchanged dense file at 4a261ad [S] and the revised planner. See the
 README for the paired timings. The full-fraction mixed test and both
 lane layouts passed. Original logs remain separate.

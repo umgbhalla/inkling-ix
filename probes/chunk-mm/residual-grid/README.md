@@ -5,7 +5,7 @@ encoding work. The paired wall time for full chunks was higher in both
 orders. The GPU result changed sign. The measurements do not establish a fixed slowdown.
 
 This [candidate](candidate.diff) runs only in a temporary copy of
-`87faa94` [S]. It changes the host dispatch for `attn_res` and
+`35f0b0f` [S]. It changes the host dispatch for `attn_res` and
 `attn_res_norm` from 128 [S] active positions up when the pipeline allows
 768 threads [S]. It uses the first active position as the base, advances
 residual input and output by the scratch stride and keeps weights and gain
@@ -62,7 +62,7 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 export IX_HEAD_TABLE="$PWD/engine/build/head_table"
 "$d/build.sh" "$t"
-git show 8bee834:README.md > "$t/prompt"
+git show ce37c52:README.md > "$t/prompt"
 TOKENIZERS_PARALLELISM=false python3 - "$MODEL" "$t/prompt" > "$t/ids" <<'PY'
 from pathlib import Path
 from tokenizers import Tokenizer

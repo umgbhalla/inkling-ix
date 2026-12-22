@@ -1,6 +1,6 @@
 # ENGINE-HEADSCREEN — certified 5-bit head wired into engine/ [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-HEADSCREEN` (from `67137aa`).
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-HEADSCREEN` (from `8a8a0c4`).
 Wires `engine/kernels/head_screen.metal` into `engine/Engine.swift` head block; table built by
 new `engine/build_head.py` into `engine/build/head_table/` (316.9 MB: codes/scales/rowerr, built
 once from official unembed with `ref/ixref/head_screen.py`'s `build_table`). `engine/*.swift`
@@ -14,11 +14,11 @@ python3.12 engine/build_head.py MODEL/model-00001-of-00001.safetensors   # one-t
 bash engine/build.sh                                                    # engine/build/ix + ix.metallib
 ixprobe <id> --lease gpu -- engine/build/ix generate MODEL t1.ids 128
 ```
-Baseline is raw `gemv("unembed.weight") + argmax_part + argmax_final` at `67137aa`.
+Baseline is raw `gemv("unembed.weight") + argmax_part + argmax_final` at `8a8a0c4`.
 
 ## Gate: token equivalence [M]
 - 128 greedy IDs from `t1.ids` (`COUNT=128`) are **identical** to the original raw-head
-  `72e32f1` clean run (`probes/results/clean/engine-decode/run-1.out`) and to our rebuilt raw
+  `a2f0361` clean run (`probes/results/clean/engine-decode/run-1.out`) and to our rebuilt raw
   baseline: `orig_count 128 head_count 128 equal True`.
 - `engine/check.py` on a full 26-token trace against `vectors/t1_trace.npz` completes cleanly
   (`final y error 0.8799`, same trace as raw since head only affects logits/token; next tokens
@@ -30,8 +30,8 @@ Baseline is raw `gemv("unembed.weight") + argmax_part + argmax_final` at `67137a
 ## Decode benchmark (clean ixprobe, same prompt `t1.ids`, 128 tokens) [M]
 | build | tok/s | ms wall | ms GPU/token | clean |
 |---|---:|---:|---:|---:|
-| raw head baseline (`67137aa` rebuilt, clean run) | 32.3 | 30.93 | 30.88 | 1 |
-| raw head reference (`72e32f1` committed) | 32.4 | 30.82 | 30.77 | 1 |
+| raw head baseline (`8a8a0c4` rebuilt, clean run) | 32.3 | 30.93 | 30.88 | 1 |
+| raw head reference (`a2f0361` committed) | 32.4 | 30.82 | 30.77 | 1 |
 | **certified 5-bit head (wired)** run 1 | **33.6** | 29.80 | 29.78 | 1 |
 | wired run 2 | **33.6** | 29.80 | 29.77 | 1 |
 | wired run 3 | **33.5** | 29.82 | 29.78 | 1 |

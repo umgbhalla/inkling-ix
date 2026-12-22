@@ -20,7 +20,7 @@ input ids, width and one library to measure a single engine. A second
 library enables the existing paired checks and timing. Both modes
 run a greedy output head for every input.
 
-The table is one clean sweep of revision 0e9ba72 [S] on the first
+The table is one clean sweep of revision 9fa0eae [S] on the first
 64 chat tokens [S]. The measured order was 7, 4, 6, 3, 5, 2, 8, 1 [M].
 Skip the first 2 complete steps [S] at each width and any final
 incomplete step. GPU time comes from the command buffer. Wall time

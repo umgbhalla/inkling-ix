@@ -23,7 +23,7 @@ the previous path for old libraries and limits below 512 threads [S].
 ## Measurements
 
 Paired engine runs used the same host and head table with libraries from
-ab48435 [S] and this change. The host selects the old path for the first
+1152843 [S] and this change. The host selects the old path for the first
 library. Times below are medians from clean `ixprobe` runs. The last
 columns give the median of the paired changes. Negative means faster.
 
@@ -39,7 +39,7 @@ columns give the median of the paired changes. Negative means faster.
 | Prompt | 128 | 7 | 352.940 | 344.626 | -5.172 | +462.902 |
 | Prompt | 256 | 3 | 611.233 | 600.458 | -10.443 | +286.307 |
 
-Use the step probe in 6960adf [S]. Verification uses chat at widths 1,
+Use the step probe in dfc7ff6 [S]. Verification uses chat at widths 1,
 9 and 29 [S] and code at widths 8 and 16 [S]. The prompts repeat code
 or chat to reach 480, 1208 or 1510 tokens [M]. Prompt timings exclude
 the final head. In `probes/results/clean/ixperf-pcheck-dm-*`, `ba`

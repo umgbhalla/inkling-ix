@@ -527,7 +527,7 @@ cmp a.bin b.bin && echo same
 Here `prompt.ids` is a text file of token numbers. Use one longer than 1,280 tokens as well, so the ring wraps.
 GPU tests go through [probes/harness/ixprobe](probes/harness/ixprobe), which waits for a quiet machine and flags disturbed runs.
 
-**Full check:** [scripts/gate.sh](scripts/gate.sh) compares recorded tokens, the saved state for steps of 1 to 256 tokens, 4,865 tokens in two step sizes, drafting on and off, three texts together, and the kernels against plain sums. Last pass: commit `ea3d436`, 11 of 11 checks with Base and 12 of 12 with Instruct and its drafter, 0 mismatches in 105,992 results.
+**Full check:** [scripts/gate.sh](scripts/gate.sh) compares recorded tokens, the saved state for steps of 1 to 256 tokens, 4,865 tokens in two step sizes, drafting on and off, three texts together, and the kernels against plain sums. Last pass: commit `8c2b478`, 11 of 11 checks with Base and 12 of 12 with Instruct and its drafter, 0 mismatches in 105,992 results.
 
 ## Repository map
 

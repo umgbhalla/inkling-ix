@@ -1,6 +1,6 @@
 # ENGINE-BANKRES — fused bank attn_res pair + wo_conv unroll test [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-BANKRES` on `d0b3bd6`.
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-BANKRES` on `caa8535`.
 Both variants reverted; no engine source change in this commit (negative results documented).
 
 ## 1. Fused bank attn_res pair (main + kv queries): rejected [M]
@@ -12,7 +12,7 @@ Both variants reverted; no engine source change in this commit (negative results
 - Gate: full 26-token trace **byte-identical** (`TRACE_IDENTICAL=0`, clean run
   `METAL-perf2-engine-bank-trace`), 128/128 IDs match.
 - **Slower** in clean paired A/B (`METAL-perf2-engine-bank-ab`, BASE/NEW/NEW/BASE):
-  base `d0b3bd6` 65.5 / 65.8 tok/s (15.24 / 15.19 ms GPU) vs fused 64.8 / 65.1 tok/s
+  base `caa8535` 65.5 / 65.8 tok/s (15.24 / 15.19 ms GPU) vs fused 64.8 / 65.1 tok/s
   (15.40 / 15.34 ms) = **-0.7 tok/s, +0.13 ms/token**.
 - Profile (`METAL-perf2-engine-bank-profile`): remaining `attn_res` 0.393 ms (28 stages) +
   `attn_res attn_res_bank` 0.343 ms (24 stages) = 0.736 ms vs base `attn_res` 0.648 ms (52 stages).
@@ -27,4 +27,4 @@ Both variants reverted; no engine source change in this commit (negative results
 ## Conclusion
 - Remaining attn_res/norm/bank stages are small and mostly latency/barrier bound; fusing across
   queries or collapsing threadgroups consistently loses core parallelism or adds register/shared
-  pressure. Current verified best remains `d0b3bd6` (~65.8 tok/s, trace-identical changes only).
+  pressure. Current verified best remains `caa8535` (~65.8 tok/s, trace-identical changes only).

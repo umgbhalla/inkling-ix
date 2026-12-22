@@ -4,7 +4,7 @@ track:      T-MODEL
 module:     engine/kernels/moe.metal
 status:     built
 owner:      ix-astra
-depends:    engine at 72e32f1 [S]
+depends:    engine at a2f0361 [S]
 produces:   Parallel router and matching dispatch for the full engine
 ladder:     L4 [S] measured engine. No claim of C-mode parity.
 acceptance: Match saved greedy IDs, compare visit traces, measure paired decode.
@@ -19,7 +19,7 @@ the same probabilities and addition order as the serial loop.
 
 ## Verification
 
-The paired builds use engine/build.sh at 72e32f1 [S] with only the router
+The paired builds use engine/build.sh at a2f0361 [S] with only the router
 and its dispatch changed. The prompt is the 26-token [S] input recorded
 in probes/results/clean/engine-decode/run-1.meta at that commit.
 

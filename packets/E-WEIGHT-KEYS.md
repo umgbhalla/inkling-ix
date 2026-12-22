@@ -20,7 +20,7 @@ the empty prefix. The mapping and its ownership do not change.
 
 The base file has 1244 tensor records [M]. The index needs 822 [M].
 Compared offsets and shapes of all 822 base and 81 drafter tensors [M]
-against d298e0e [S]. The synthetic lifetime test covers the default,
+against 773dbbf [S]. The synthetic lifetime test covers the default,
 nested, absent and empty prefixes. All 12 mappings [M] were released.
 
 ## Load and lookup costs

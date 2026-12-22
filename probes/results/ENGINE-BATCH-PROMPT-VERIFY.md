@@ -1,15 +1,15 @@
 # ENGINE-BATCH-PROMPT-VERIFY — merged batched prompt reprofile + rejected variants [M]
 
-Date: 2026-12-22. Owner: ix-metal. Base `40d3d99` (`origin/main`, ix-lean batched prompt chunk 32).
+Date: 2026-12-22. Owner: ix-metal. Base `b53cc2e` (`origin/main`, ix-lean batched prompt chunk 32).
 
 ## Merged batched-prompt verification [M]
 - Clean run `METAL-perf2-engine-batch-verify`:
-  - Full 26-token trace **byte-identical** to pre-batch `d896ebd` baseline (`TRACE_IDENTICAL=0`).
+  - Full 26-token trace **byte-identical** to pre-batch `edc519b` baseline (`TRACE_IDENTICAL=0`).
   - 128/128 greedy IDs match; `engine/check.py` final y error 0.8091; `engine/loss.py` engine
     1.1169 vs ref 1.1144 nats, top token 1.000, GPU pick=argmax 1.000.
   - Prompt 26 tokens: **0.28 s** (was ~0.61 s before chunked prompt; ix-lean measured 1208 tokens
     25 s -> 6 s); decode 65.6 tok/s / 15.24 ms GPU/token.
-- Profile of `40d3d99` (`METAL-perf2-engine-40d3-profile`, clean=1): 65.5 tok/s decode,
+- Profile of `b53cc2e` (`METAL-perf2-engine-40d3-profile`, clean=1): 65.5 tok/s decode,
   15.19 ms GPU; prompt 26 tokens in 0.28 s. Top stages: expert_nvfp4 3.931, dense q/k/v/gate
   3.215, wo_conv 1.599, attention_all 1.124, attn_res 0.695, attn_res_norm 0.675,
   head_screen5f 0.658, expert_mxfp8 0.571, gate gemv+quant 0.492, rms_norm 0.393 ms.

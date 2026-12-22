@@ -1,6 +1,6 @@
 # ENGINE-ATTENTION-BARRIER — engine head fingerprint/fallback, attention + barrier fusions [M]
 
-Date: 2026-12-22. Owner: ix-metal. Worktree branch `pk/E-ATTN` on `6502d1f`.
+Date: 2026-12-22. Owner: ix-metal. Worktree branch `pk/E-ATTN` on `1decc5c`.
 Files changed: `engine/Engine.swift` (head table fingerprint/fallback, fused attention/wo dispatch),
 `engine/Weights.swift` (shape accessor), `engine/kernels/attention.metal` (fused `attention_all`,
 `wo_conv`), `ref/ixref/head_screen.py` (fingerprint in meta). No other engine files touched.
@@ -27,11 +27,11 @@ Files changed: `engine/Engine.swift` (head table fingerprint/fallback, fused att
   identity). Saves **2 kernel launches + 1 buffer barrier per visit** (48 visits/token).
 - `wo_conv`: fuses `wo_ud.weight` gemv (same `ushort2`/`float2` 32-lane order) + `conv_static`;
   saves **1 kernel launch + 1 barrier per visit**.
-- **Bit-identical model outputs**: full 26-token trace of fused vs base `6502d1f` is byte-identical
+- **Bit-identical model outputs**: full 26-token trace of fused vs base `1decc5c` is byte-identical
   (`TRACE_IDENTICAL=0`, including q/attn/moe/F/y/k/v/ids), and all 128 greedy IDs match.
   Clean run `METAL-perf2-engine-fused-trace`.
 - Clean A/B decode (`METAL-perf2-engine-ab2`, 128 tokens, same input):
-  - base `6502d1f`: 61.8 / 61.7 tok/s, 16.15 / 16.21 ms GPU/token
+  - base `1decc5c`: 61.8 / 61.7 tok/s, 16.15 / 16.21 ms GPU/token
   - fused: **62.0 / 62.0 tok/s, 16.14 / 16.13 ms GPU/token** (~+0.3% tok/s, -0.05 ms/token)
   - final fused clean: 61.8 / 61.8 tok/s, 16.16 / 16.17 ms.
 - Profile (`METAL-perf2-engine-fused-profile2`): `attention_all` 1.094 ms (48 x 22.8 us) vs base

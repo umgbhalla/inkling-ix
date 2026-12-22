@@ -6,7 +6,7 @@ status:     built
 owner:      ix-astra
 depends:    none
 produces:   Measure thin prompt kernels at model shapes and compare against identical CPU-checked order
-ladder:     L4 [S] hardware performance under a bitwise equality check against the draft host at 3b7eaed [S].
+ladder:     L4 [S] hardware performance under a bitwise equality check against the draft host at 5ef6174 [S].
 acceptance: Use fixed instructions and ids, compare every output to the stock kernel, record isolated timing and a repeated whole-engine step.
 branch:     pk/P-THIN-STEPS
 ~~~
@@ -31,6 +31,6 @@ Keep an identical table beside each library or omit it from both.
 Use distinct input files for chat, code and prose. Build the libraries
 from the same checkout with just the kernel change under test.
 
-The first experiment was E-THIN-EXPERTS on 3b7eaed [S], with 58 complete
+The first experiment was E-THIN-EXPERTS on 5ef6174 [S], with 58 complete
 chunks [M] over those prompts in each direction. No state differed.
 The packet records the isolated kernel and shorter paired measurements.

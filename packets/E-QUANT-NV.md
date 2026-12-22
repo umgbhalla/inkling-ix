@@ -28,14 +28,14 @@ nonnegative scale, both signs and 2 [S] floats on either side of each tie.
 - All 8,890 [M] midpoint cases agreed with nearest-even and the old GPU kernel.
 - Old and new full-row kernels agreed on 746,496 [M] words including peaks
   in every block position, zero rows, signed zeros and mixed exponents.
-- Against 6cc0143 [S], decode went from 39.0 and 38.9 [M] tokens/s to
+- Against f49656c [S], decode went from 39.0 and 38.9 [M] tokens/s to
   41.7 and 41.7 [M]. The full 26-token [M] trace and the original 128 [M]
   greedy IDs matched byte for byte.
-- On combined main at fd01831 [S], the trace also matched byte for byte.
+- On combined main at d19f256 [S], the trace also matched byte for byte.
   Both builds agreed with the CPU next-token choice at 26 of 26 [M]
   prompt positions. CPU activations can still differ.
 
-## Paired decode on fd01831 [S]
+## Paired decode on d19f256 [S]
 
 Each run used the official checkpoint and the same generated head table.
 The ixprobe GPU lease was shared across worktrees. Clean runs in both

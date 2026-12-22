@@ -19,7 +19,7 @@ dispatch path. No production kernel or arithmetic change is included.
 
 ## Method
 
-Use E-NVFP4-DOT on top of 3ec0578 [S] with the verified head table.
+Use E-NVFP4-DOT on top of 16cfb44 [S] with the verified head table.
 Keep all 64 [S] independent accumulator chains and sum them in column order.
 Replay the same token positions, restoring the convolution ring before each
 candidate and rotating pipeline order. Check final hidden values and IDs.

@@ -1,6 +1,6 @@
 # ENGINE-ATTN-NORM — fused attn_res + rms_norm for no-bank visits [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-ATTN-NORM` from `3ec0578` (origin/main).
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-ATTN-NORM` from `16cfb44` (origin/main).
 Files changed: `engine/kernels/stream.metal` (new `attn_res_norm`), `engine/Engine.swift`
 (use it for the no-bank single-query paths only). No controller/query/attention changes.
 
@@ -15,16 +15,16 @@ Files changed: `engine/kernels/stream.metal` (new `attn_res_norm`), `engine/Engi
   (24 visits), final head RMSN (1 visit). Bank/global/3-stream visits keep the existing kernels.
 
 ## Gate: exact equivalence [M]
-- 128/128 greedy IDs identical to base `3ec0578` (clean run `METAL-perf2-engine-norm-new`
+- 128/128 greedy IDs identical to base `16cfb44` (clean run `METAL-perf2-engine-norm-new`
   vs baseline ids; `IDS_MATCH_BASE`).
-- Full 26-token trace byte-identical to base `3ec0578` (`TRACE_IDENTICAL=0`, clean run
+- Full 26-token trace byte-identical to base `16cfb44` (`TRACE_IDENTICAL=0`, clean run
   `METAL-perf2-engine-norm-trace`): q/attn/moe/F/y/k/v/ids all match; `engine/check.py` and
   `engine/loss.py` therefore unchanged from base (final y err 0.8091, loss 1.1169 vs ref 1.1144).
 
 ## Clean A/B decode (128 tokens, t1.ids, `METAL-perf2-engine-norm-ab-clean`, clean=1) [M]
 | build | tok/s | ms wall | ms GPU/token |
 |---|---:|---:|---:|
-| base `3ec0578` | 62.6 / 62.5 | 15.97 / 16.01 | 15.96 / 15.99 |
+| base `16cfb44` | 62.6 / 62.5 | 15.97 / 16.01 | 15.96 / 15.99 |
 | **fused attn_res_norm** | **63.5 / 63.5** | 15.75 / 15.76 | **15.73 / 15.72** |
 
 - **+1.0 tok/s (+1.6%)**, **-0.25 ms/token GPU**; consistent across interleaved BASE/NEW/NEW/BASE.
@@ -33,7 +33,7 @@ Files changed: `engine/kernels/stream.metal` (new `attn_res_norm`), `engine/Engi
   Remaining 54 norm stages are bank/control + multi-stream paths (controller_up+norm candidate).
 
 ## Notes / remaining
-- Earlier `3ec0578` also added head-table fingerprint/fallback and the bit-identical
+- Earlier `16cfb44` also added head-table fingerprint/fallback and the bit-identical
   `attention_all`/`wo_conv` fusions (`ENGINE-ATTENTION-BARRIER.md`).
 - Next documented candidates: `controller_up+norm` (bank visits / 3-stream norms), and
   `swiglu+quant_nvfp4(act)` / `expert w13+swiglu` (moe ownership).

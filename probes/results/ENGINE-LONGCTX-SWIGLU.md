@@ -1,6 +1,6 @@
 # ENGINE-LONGCTX-SWIGLU — attention_all long-context fix + swiglu/quant fusion test [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-LONGATTN` on `17dd6e0`.
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-LONGATTN` on `f6172ce`.
 Files kept: `engine/kernels/attention.metal` + `engine/Engine.swift` (device score buffer).
 Swiglu fusion was tested, found slower, and reverted (no moe.metal change in this commit).
 
@@ -15,10 +15,10 @@ Swiglu fusion was tested, found slower, and reverted (no moe.metal change in thi
   already only fills/uses `dist <= min(pos,1023)` and skips bias at `dist >= 1024` like the
   original query/attention split.
 - Validation:
-  - Short context: full 26-token trace is **byte-identical** to old base `6502d1f`
+  - Short context: full 26-token trace is **byte-identical** to old base `1decc5c`
     (`SHORT_TRACE_IDENTICAL=0`, clean run `METAL-perf2-engine-longfix-trace`); 128/128 IDs match.
   - Long context prompt **1028 tokens** (`t1.ids` repeated): fixed engine output matches old
-    `6502d1f` kernel path (`long_fixed.out == long_base.out`, `LONG_IDS_MATCH`), clean runs
+    `1decc5c` kernel path (`long_fixed.out == long_base.out`, `LONG_IDS_MATCH`), clean runs
     `METAL-perf2-engine-longctx-fixed` (1028 prompt tokens in 21.64 s, 44.9 tok/s decode step) and
     `-longctx-base` (22.81 s, 38.0 tok/s).
   - Short-context A/B (`METAL-perf2-engine-longfix-ab`, clean=1): base 63.2/63.1 tok/s

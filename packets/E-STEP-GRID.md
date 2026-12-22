@@ -30,7 +30,7 @@ all tokens using the same distinct expert set across the cutoffs at
 the maximum of 184 wide records [M]. No dimensions, payloads or
 guard words differed.
 
-Compiled the host from 0e9ba72 [S] and the changed host into one
+Compiled the host from 9fa0eae [S] and the changed host into one
 comparison binary, with separate engine instances and the same Metal
 library and head table. Ran the paired step check with all heads active.
 After every complete chunk, scratch, both caches, history, the output

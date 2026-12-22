@@ -1,6 +1,6 @@
 # R-ATTENTION-LAB results [M]
 
-Branch `pk/R-ATTENTION-LAB`, base `0563a10`. No engine files or main edits. All timings through
+Branch `pk/R-ATTENTION-LAB`, base `1a582a2`. No engine files or main edits. All timings through
 `probes/harness/ixprobe` after `scripts/budget.sh`, on `METAL-attnlab-*` clean runs.
 
 ## Lane A — local `attention_chunk` cost split
@@ -225,7 +225,7 @@ bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-b2-full --repeat 
   max_rel still <=0.0078. **Bug/fix note**: an intermediate uncommitted edit had `sacc[4*128]`
   (512 floats) while indexing up to 4095; this caused the NaN in the first
   `METAL-attnlab-b3-loss` run (first bad hidden cell token=32, dim=0; tokens32-63 all NaN).
-  Rebuilds: buggy tree hidden64 73,728 bad cells; serial @5f7e531 hidden64 0 bad; fixed tree
+  Rebuilds: buggy tree hidden64 73,728 bad cells; serial @811abf4 hidden64 0 bad; fixed tree
   0 bad. Root cause was the undersized threadgroup array, not q/K/V/scores; join z/acc corrupted.
 - Step 1 byte compare: N=1 vs N=256 every token 0 differing cells local pos 0,7,255,1023,1024,
   1280,1270 (ring wrap) and global pos 0,7,255,1023,1024,1280,1270 (`METAL-attnlab-b3-n1` and

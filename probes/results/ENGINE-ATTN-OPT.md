@@ -1,8 +1,8 @@
 # ENGINE-ATTN-OPT — profile of merged main + attention_all micro-optimisation / wo_conv2 test [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-ATTN-OPT` on `edb400b` (origin/main).
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-ATTN-OPT` on `3bb3624` (origin/main).
 
-## 1. Profile of merged main `edb400b` (clean run `METAL-perf2-engine-edb-profile`) [M]
+## 1. Profile of merged main `3bb3624` (clean run `METAL-perf2-engine-edb-profile`) [M]
 One profiled token, GPU stage totals (ms):
 ```
 expert_nvfp4  3.960 (88 x 45.0 us)   dense q/k/v/gate gemvs 3.456 (40 x 86.4 us)
@@ -22,7 +22,7 @@ are the largest non-bandwidth-ceiling stages.
   (Q parts reindexed sg-4 -> 0..3), so arithmetic is unchanged.
 - rel/bias computation guarded by `tid <= min(pos,1023)`; previously all 256 threads computed
   `r[16]` even at short contexts (only threads owning a distance write `biasS`). Same bf/order.
-- Gate: full 26-token trace **byte-identical** to `edb400b` (`TRACE_IDENTICAL=0`,
+- Gate: full 26-token trace **byte-identical** to `3bb3624` (`TRACE_IDENTICAL=0`,
   `METAL-perf2-engine-attnopt-trace`), 128/128 IDs.
 - Profile: `attention_all` **1.103 -> 1.060 ms** (-3.9%, 22.1 us/visit); end-to-end paired A/B
   (`METAL-perf2-engine-attnopt-ab2`): base 65.7 / 66.1 tok/s (15.22 / 15.11 ms GPU) vs new

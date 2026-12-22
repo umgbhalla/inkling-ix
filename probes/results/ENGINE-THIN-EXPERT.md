@@ -1,6 +1,6 @@
 # Thin expert kernel (1-4 users per expert) — R2 rows/thread + USERS-specific unroll [M]
 
-Base: main `3fdf169`; local branch `pk/E-THIN`. Files changed: `engine/kernels/moe.metal`
+Base: main `723dbfd`; local branch `pk/E-THIN`. Files changed: `engine/kernels/moe.metal`
 (`thin_rows`, `expert_thin`, `plan_experts` thin-class grid width). No Engine.swift changes.
 
 ## Change

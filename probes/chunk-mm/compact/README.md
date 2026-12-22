@@ -59,7 +59,7 @@ IX_DRAFT=0 IX_CHUNK=256 "$d/cli.sh" "cli-$$" "$t/base" "$t/compact" "$MODEL" "$I
 The build uses the same Swift host for both libraries. The baseline library
 uses the original grid with the same arithmetic as the selected version.
 The host takes its fallback path when that library is loaded. The
-recorded CLI comparison also rebuilt the **old host** from `8bee834` [S].
+recorded CLI comparison also rebuilt the **old host** from `ce37c52` [S].
 The real text came from that revision's README, tokenized without special
 tokens and truncated to 1,549 [S] IDs. Inspect the `.meta` and `.out`
 files under `probes/results/clean` for each fresh label. The directory name

@@ -26,8 +26,8 @@ test through ixprobe. The same test files passed against both builds.
 
 | Host revision [S] | Chunk [S] | Ring rows [M] | KV bytes at capacity 8,192 [M] |
 |---|---:|---:|---:|
-| 91f5795 | 32 | 1,056 | 441,450,496 |
-| 3e634e9 | 128 | 1,152 | 457,179,136 |
+| 1bfd972 | 32 | 1,056 | 441,450,496 |
+| 5a88fe0 | 128 | 1,152 | 457,179,136 |
 
 Swapping the host and shader builds in either direction correctly failed
 at position 1,056 [M]. The current host also rejected the old serial

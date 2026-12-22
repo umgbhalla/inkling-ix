@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. Owner: ix-metal. File: `engine/kernels/attention.metal`, kernel
 `attention` only (single-token decode uses `attention_all`, unchanged). Base: `origin/main`
-`5533955` (new sum-order/head gate + attn_res lane+uv).
+`abd92f3` (new sum-order/head gate + attn_res lane+uv).
 
 ## Change
 For prompt chunks (`Engine.attentionChunk`, active.count > 1), each token's `attention`
@@ -28,7 +28,7 @@ results (1.030/1.048/1.072x) but the decode `attention_all` hoist was neutral/sl
 (0.987x pos57, 0.984x pos153, 1.008x pos512 hash-equal), so only the prompt `attention` hoist
 was kept.
 
-## Engine gates on `5533955`
+## Engine gates on `abd92f3`
 - Long 1208-token chunked prompt `ix state` output **byte-identical** to baseline for short
   (300 tokens) and long (1208 tokens, crosses ring wrap and global >1024 positions):
   `STATE_IDENTICAL_DEFAULT_CHUNK=0` (`METAL-perf2-engine-promptattn-state`),
@@ -52,8 +52,8 @@ was kept.
   (`METAL-perf2-prompt-row-ab`, 2.49 vs 2.59 s average).
 - **`attention_all` hoist**: hash-equal but 0.984-1.008x decode, reverted (see above).
 
-## Rebase onto `3b7eaed` (drafting + kv-live/chain-live merges) [M]
-Rebased cleanly; verified against baseline `3b7eaed`:
+## Rebase onto `5ef6174` (drafting + kv-live/chain-live merges) [M]
+Rebased cleanly; verified against baseline `5ef6174`:
 - `TRACE_IDENTICAL_VS_3B7=0`, 128/128 IDs match (`IDS_MATCH_3B7`), long 1208-token chunk
   `ix state` byte-identical (`LONG_STATE_IDENTICAL=0`, `METAL-perf2-engine-newgate2-trace`).
 - `engine/check.py` final y error 0.7282; `engine/loss.py` engine 1.1171 vs ref 1.1144 nats,
@@ -61,7 +61,7 @@ Rebased cleanly; verified against baseline `3b7eaed`:
 - Decode unchanged as expected (kernel only runs for active.count > 1): 66.4 vs 66.6 tok/s
   baseline/new in the same clean run.
 
-## 3. Drop the redundant distance guard in local layers (`f30c321` follow-up) [M]
+## 3. Drop the redundant distance guard in local layers (`e5231f6` follow-up) [M]
 
 For local layers (`a.dynamic == 0`), `Engine` always sets `first = max(0, pos + 1 - KVLayout.window)`,
 so every key in the loop has `dist = pos - j <= pos - first <= 1023`; `bias[head*1024 + dist]`
@@ -81,7 +81,7 @@ HASH_OUT_EQUAL true in all eight.
 Since ~40 of 48 layer visits are local, this is ~16% on prompt attention for local layers
 (remaining global layers only +1%).
 
-Engine gates on `f30c321` (`METAL-perf2-engine-promptattn-nodist-gate`):
+Engine gates on `e5231f6` (`METAL-perf2-engine-promptattn-nodist-gate`):
 - `TRACE_IDENTICAL=0` (decode trace, chunk1 `attention_all` unchanged)
 - `LONG_STATE_IDENTICAL=0` for 1208-token chunked prompt state (242 MB; includes ring wrap and
   positions >1024)
@@ -125,7 +125,7 @@ HASH_OUT_EQUAL true for all ten
 Local layers unchanged as expected; global layers (4 of 24 layers) gain ~1.19-1.26x at long
 context, combining with the 1.19-1.21x local guard removal for prompt attention.
 
-Engine gates vs `87b756c` (`METAL-perf2-engine-promptglobalsplit-gate`):
+Engine gates vs `ae02cba` (`METAL-perf2-engine-promptglobalsplit-gate`):
 `TRACE_IDENTICAL=0` (decode trace), `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` for 1208-token
 chunked prompt state (242 MB, exercises global layers >1024 and local ring wrap),
 `LONG_DECODE_IDS_IDENTICAL=0` (8 tokens after 1208-token prompt). `engine/check.py` final y
@@ -138,7 +138,7 @@ Added `#pragma clang loop unroll_count(2)` to all five phase-2 loops of the prom
 kernel (local score, global score prefix/suffix, local V, global V), matching the decode
 `attention_all` unroll change. Order/arithmetic unchanged; output hash-equal.
 
-Output-hash-equal isolated ABBA (`attention_prompt_ab.swift`, base `7f01054`, 2 runs,
+Output-hash-equal isolated ABBA (`attention_prompt_ab.swift`, base `07e20ec`, 2 runs,
 `METAL-perf2-prompt-attn-unroll2`):
 ```
 run1: pos384 dyn0 34.29->29.73 us (1.154x), pos1100 dyn0 72.37->55.99 us (1.292x),
@@ -151,7 +151,7 @@ HASH_OUT_EQUAL true for all ten
 ```
 This stacks with the local guard removal (~1.19-1.21x) and global loop split (~1.19-1.26x).
 
-Engine gates vs `7f01054` (`METAL-perf2-engine-prompt-u2-gate`):
+Engine gates vs `07e20ec` (`METAL-perf2-engine-prompt-u2-gate`):
 `TRACE_IDENTICAL=0` (decode trace unchanged), `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0`
 (1208-token chunked state 242 MB), `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y
 error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000,
@@ -163,7 +163,7 @@ ABBA and byte-identical long state are the evidence.
 
 Raised only the prompt `attention` phase-2 loops to `#pragma clang loop unroll_count(8)`
 while keeping decode `attention_all` at unroll 4 (full-attention unroll8 had regressed short
-decode 0.960-0.969x). Output-hash-equal isolated ABBA vs `77131cc`
+decode 0.960-0.969x). Output-hash-equal isolated ABBA vs `02ee825`
 (`METAL-perf2-prompt-attn-u8-mix`, 2 runs):
 ```
 pos384 dyn0 1.027x / 1.045x, pos1100 dyn0 1.022x / 1.034x,
@@ -177,23 +177,23 @@ HASH_OUT_EQUAL true in all eight
 
 Added `#pragma clang loop unroll_count(2)` to the `nsrc` source loops and output accumulation
 loops in `attn_res` and `attn_res_norm` (the 24-part sum already unroll-full). Hash-equal
-isolated ABBA vs `77131cc` (`METAL-perf2-attnres-loops-u2`, 2 runs):
+isolated ABBA vs `02ee825` (`METAL-perf2-attnres-loops-u2`, 2 runs):
 ```
 res2 1.021x / 1.117x, res3 1.005x / 1.027x, norm 1.022x / 1.039x
 HASH res2/res3/norm true in both runs
 ```
 
-Combined engine gates vs `77131cc` (`METAL-perf2-engine-promptu8-attnresu2-gate`):
+Combined engine gates vs `02ee825` (`METAL-perf2-engine-promptu8-attnresu2-gate`):
 `TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
 `LONG_DECODE_IDS_IDENTICAL=0`, `engine/check.py` final y error 0.7282, `engine/loss.py`
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
-Clean profile at `77131cc` (`METAL-perf2-engine-reprofile-771`): 67.9 tok/s / 14.65 ms GPU,
+Clean profile at `02ee825` (`METAL-perf2-engine-reprofile-771`): 67.9 tok/s / 14.65 ms GPU,
 attention_all 1.006 ms (48x21.0us), attn_res 0.508 ms, attn_res_norm 0.410 ms. Paired A/B
 runs after that hit heavy system throttling (~38-45 tok/s, and `METAL-perf2-engine-u4-short-ab`
 did too); isolated hash-equal ABBA + full gates are the evidence.
 
-## 8. Rebase onto `76c31ea` (DFlash2 drafter merge) [M]
-Rebased cleanly; re-verified against baseline `76c31ea`
+## 8. Rebase onto `90fa5e2` (DFlash2 drafter merge) [M]
+Rebased cleanly; re-verified against baseline `90fa5e2`
 (`METAL-perf2-engine-newgate5-promptu8`): `TRACE_IDENTICAL=0`, `IDS_MATCH=0`,
 `LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
 `engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
@@ -208,18 +208,18 @@ invalidated by a sudden ~2x system throttling during the NEW run; gates are the 
 or history ring by `((pos-lag)%PAST)*H+c`), weights, division, bf rounding and simd
 reduction are unchanged.
 
-Output-hash-equal isolated ABBA (`kv_store_ab.swift`, K/V hash, base `715ba11`, 2 runs,
+Output-hash-equal isolated ABBA (`kv_store_ab.swift`, K/V hash, base `5b780e1`, 2 runs,
 `METAL-perf2-kvstore-hoist`):
 ```
 run1: dyn0 19.15->18.12 us (1.057x), dyn1 23.33->21.13 us (1.104x)
 run2: dyn0 21.33->20.51 us (1.040x), dyn1 26.15->24.20 us (1.081x)
 HASH_KV_EQUAL true for all four
 ```
-Engine gates vs `715ba11` (`METAL-perf2-engine-kvhoist-gate`): `TRACE_IDENTICAL=0`,
+Engine gates vs `5b780e1` (`METAL-perf2-engine-kvhoist-gate`): `TRACE_IDENTICAL=0`,
 `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB, exercises local and global
 chunk kv_store across ring wrap / >1024), `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py`
 final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token
-1.000, KL 0.00318. Latest profile at `715ba11` (`METAL-perf2-engine-reprofile-715`):
+1.000, KL 0.00318. Latest profile at `5b780e1` (`METAL-perf2-engine-reprofile-715`):
 67.5 tok/s / 14.74 ms GPU, attention_all 1.004 ms.
 
 ## 12. `attention_chunk`: fuse 3 query heads sharing one KV head per threadgroup [M]
@@ -240,7 +240,7 @@ Engine prompt chunk profile (`METAL-perf2-engine-chunk3-profile-gate`, baseline 
 `METAL-perf2-engine-reprofile-a428`): `attention_chunk` **37.463 -> 31.156 ms** (48x780.5 ->
 649.1 us, -16.8%), prompt chunk stages 448.775 -> 442.825 ms; long prompt 1196 tokens
 **2.45 -> 2.39 s**. Decode 68.7 tok/s/14.50 ms short; final attention_all 3.687 ms.
-Gates vs baseline binary (`a428059`): `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
+Gates vs baseline binary (`488479c`): `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
 (1208-token state 242,230,276 B), `LONG_IDS_IDENTICAL=0` (8-token long decode 49 B),
 128-ID output 801 bytes; `check.py` final y error 0.7282; `loss.py` 1.1171 vs ref 1.1144
 nats, top-1 0.840, same top token 1.000, KL 0.00318.
@@ -259,6 +259,6 @@ u4: mixed 0.968-1.022x (rejected)
 Engine profile (`METAL-perf2-engine-chunk3-u6-profile-gate`): `attention_chunk`
 31.156 -> **30.873 ms** (48x643.2 us), prompt stages 442.825 -> **442.004 ms**; decode
 **70.1 tok/s / 14.22 ms GPU** (short; 69.0 tok/s gate run); final attention_all 3.739 ms.
-Gates vs baseline `613c574` binary: `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
+Gates vs baseline `a9d2f14` binary: `STATE_CHUNK_IDENTICAL=0`, `LONG_STATE_IDENTICAL=0`
 (1208-token state 242,230,276 B), `LONG_IDS_IDENTICAL=0` (49 B), 128-ID 801 B; `check.py`
 0.7282; `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

@@ -1,7 +1,7 @@
 # ENGINE-ATTRES-BCAST — broadcast attn_res reduction and softmax weights [M]
 
 Date: 2026-12-22. Owner: ix-metal. Files: `engine/kernels/stream.metal`
-(`attn_res`, `attn_res_norm`). Base: `origin/main` `3e634e9` (chunk-128 prompt + parallel planner).
+(`attn_res`, `attn_res_norm`). Base: `origin/main` `5a88fe0` (chunk-128 prompt + parallel planner).
 
 ## Change
 In both kernels every one of the 768 threads recomputed the identical per-query reductions
@@ -31,18 +31,18 @@ Rejected kernel-only attn_res specialization (without broadcast): `res2 1.004x`,
 `res3 1.046x`, `norm 0.984x` (reverted, `METAL-perf2-attnres-kernel-ab`).
 
 ## Engine gates on latest origin [M]
-- Full 26-token trace **byte-identical** to `origin/main` `3e634e9` baseline
+- Full 26-token trace **byte-identical** to `origin/main` `5a88fe0` baseline
   (`METAL-perf2-engine-attnres-final-trace`, `TRACE_IDENTICAL=0`); 128 greedy IDs match
   (`METAL-perf2-engine-attnres-final-ab`, `IDS_MATCH_BASE`). Earlier full trace on
-  `da252fe` also byte-identical (`METAL-perf2-engine-attnres-bcast2-trace`).
-- Profile on `3e634e9` with/without the patch (`METAL-perf2-engine-attnres-final-profile`,
+  `03c3c6a` also byte-identical (`METAL-perf2-engine-attnres-bcast2-trace`).
+- Profile on `5a88fe0` with/without the patch (`METAL-perf2-engine-attnres-final-profile`,
   clean=1), stages:
   ```
   base: attn_res 0.675 ms 52 x 13.0 us, attn_res_norm 0.631 ms 44 x 14.3 us, stages 16.175 ms
   new:  attn_res 0.582 ms 52 x 11.2 us, attn_res_norm 0.619 ms 44 x 14.1 us, stages 16.060 ms
   ```
   Stage saving ~0.115 ms (attn_res -13.8%, attn_res_norm -1.9%).
-- Clean paired engine A/B on `40d3d99` (decode path identical; stream.metal unchanged,
+- Clean paired engine A/B on `b53cc2e` (decode path identical; stream.metal unchanged,
   `METAL-perf2-engine-attnres-bcast-ab`, clean=1, BASE/NEW/NEW/BASE):
   ```
   BASE 65.5 tok/s 15.27 ms wall 15.26 ms GPU
@@ -51,7 +51,7 @@ Rejected kernel-only attn_res specialization (without broadcast): `res2 1.004x`,
   BASE 65.5 tok/s 15.26 ms wall 15.25 ms GPU
   ```
   => +0.45 tok/s (+0.7%), -0.11 ms GPU/token.
-- Later paired runs on `3e634e9` (`...-final-ab`, `...-final-ab2`) overlapped a transient
+- Later paired runs on `5a88fe0` (`...-final-ab`, `...-final-ab2`) overlapped a transient
   system-wide slowdown (all runs 50-57 tok/s, old-40d control still 65.2 when uncontended,
   `METAL-perf2-engine-sanity-bins`); those runs are not used for decode claims but confirm
   ID equality. The stage profile above was taken at normal speed (64.9/64.4 tok/s).

@@ -31,7 +31,7 @@ the chain order, decoding, rounding, threadgroup size and output ids.
   dispatches fell from 24.36 to 15.94 ms [M]. Both tested widths and
   both expert formats matched the original outputs. The MXFP8 timing
   overlapped other CPU work and is excluded.
-- With the engine at 3b7eaed [S], `steps.swift` matched all complete
+- With the engine at 5ef6174 [S], `steps.swift` matched all complete
   8-token chunks [S] from chat, code and prose in both orders. That is
   18, 20 and 20 chunks [M] respectively. Every token's output head ran.
   The comparison includes all scratch bytes, key and value caches, conv

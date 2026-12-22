@@ -19,9 +19,9 @@ the shared header and both compiled entry points.
 
 | Pair | Reference [S] | Candidate [S] |
 |---|---|---|
-| Historical | Original pitch at `8bee834` | Both specializations at `87faa94` |
-| Current, original header | Original pitch at `8bee834` | Working tree |
-| Current, explicit FMA header | `6c5ce91` with only the `8bee834..87faa94` pitch patch reversed | Working tree |
+| Historical | Original pitch at `ce37c52` | Both specializations at `35f0b0f` |
+| Current, original header | Original pitch at `ce37c52` | Working tree |
+| Current, explicit FMA header | `a2fc44a` with only the `ce37c52..35f0b0f` pitch patch reversed | Working tree |
 
 [reference.sh](../compact/reference.sh) accepts only reviewed headers.
 For the explicit fused multiply-add (FMA) reference it requires an exact

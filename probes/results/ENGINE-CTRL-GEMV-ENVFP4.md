@@ -1,7 +1,7 @@
 # ENGINE-CTRL-GEMV-ENVFP4 — controller_up+norm / gemv4 / expert_nvfp4-dot tests [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-CTRLNORM` on `0d7bc7b` (`origin/main`).
-Gate: 128 greedy IDs and full 26-token trace byte-identity vs base `0d7bc7b`; clean ixprobe A/B.
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-CTRLNORM` on `49972fe` (`origin/main`).
+Gate: 128 greedy IDs and full 26-token trace byte-identity vs base `49972fe`; clean ixprobe A/B.
 
 ## 1. controller_up + rms_norm fusion: rejected [M]
 - Added `controller_up_norm` (stream.metal): one threadgroup of 1024 threads computes the exact
@@ -27,11 +27,11 @@ Gate: 128 greedy IDs and full 26-token trace byte-identity vs base `0d7bc7b`; cl
 - Reverted; not adopted.
 
 ## 3. expert_nvfp4 E-NVFP4-DOT: independently verified + landed [M]
-- Cherry-picked ix-astra's `2dd7b4d` onto `0d7bc7b` as `204372d` (direct register E2M1 decode,
+- Cherry-picked ix-astra's `7f9f20c` onto `49972fe` as `3c18da8` (direct register E2M1 decode,
   removes nibble table; same products/serial reduction order). Readability review: clear
   `e2m1_pair` comment/bit layout, no reassociation; same `part[64]` reduction.
 - Clean A/B (`METAL-perf2-engine-envfp4dot-ab`, BASE/DOT/DOT/BASE):
-  - base `0d7bc7b`: 63.3 / 63.5 tok/s, 15.79 / 15.73 ms GPU
+  - base `49972fe`: 63.3 / 63.5 tok/s, 15.79 / 15.73 ms GPU
   - **E-NVFP4-DOT**: **65.8 / 65.8 tok/s, 15.19 / 15.19 ms GPU = +2.4 tok/s (+3.8%), -0.55 ms**
   - Full 26-token trace **byte-identical** (`TRACE_IDENTICAL=0`), 128/128 IDs.
 - Unroll tuning on top: `unroll_count(12)` gave 64.5/63.8 tok/s and `unroll_count(3)` 64.9/64.5

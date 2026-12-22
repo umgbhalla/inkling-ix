@@ -31,7 +31,7 @@ Plain decoding still reads the GPU token buffer.
 Compile `engine/tests/prompt_ids.swift` with the engine Swift sources
 except `main.swift`. Run under `ixprobe` with the model and library paths.
 The test delays submission until later inputs have been filled. This
-reproduces a delayed reader without racing the GPU. On 5b16bfa [S], a
+reproduces a delayed reader without racing the GPU. On d9680f0 [S], a
 test adapter using the old prepare and fill sequence reported different
 keys [M]. The fixed build matched keys, values, history, token and all
 generated IDs after each of the selected cached commands [M].

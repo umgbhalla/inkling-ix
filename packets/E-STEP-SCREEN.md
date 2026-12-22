@@ -50,7 +50,7 @@ set uses the scalar screen. A missing table still uses the full head.
 
 ## Verification time
 
-Compare with 0e9ba72 [S] in `probes/chunk-mm/steps.swift`. The first
+Compare with 9fa0eae [S] in `probes/chunk-mm/steps.swift`. The first
 64 tokens [S] of each input ran with every head active. Skip partial
 tails and the first 2 steps [S] on each engine. The paired savings
 are medians of same-input GPU differences. All times are in ms [M].
@@ -71,7 +71,7 @@ width 8 [S] overlapped CPU work and is used only for equality.
 
 ## Neural drafter integration
 
-The neural drafter in 7d07ea7 [S] also needs the final normalized
+The neural drafter in 619b95e [S] also needs the final normalized
 hidden state. When it is active, compute that state once for every
 token in the chunk and let both consumers read `y`. Removing `last`
 saves 9216 bytes of scratch per padded token [S]. When drafting is

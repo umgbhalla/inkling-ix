@@ -28,7 +28,7 @@ host use an old library. Both versions use the same kernel body.
 
 ## Checks on the target Mac
 
-Baseline `8bee834` [S], official Mini Base checkpoint, head table enabled,
+Baseline `ce37c52` [S], official Mini Base checkpoint, head table enabled,
 Mac16,6 [M] and macOS build 25F84 [M]. The source and proof checks run
 offline. No reference engine or proof checker runs during inference.
 

@@ -35,7 +35,7 @@
 - [x] `MTLMathFloatingPointFunctions` speed cost measured; MTL4 counters/serializer documented from sources.
 - [x] MTL4 ML encoder/tensor view pools documented as low-value/untested for custom kernels (METAL-WEB.md).
 
-## Status: COMPLETE (2026-12-22, commit 73bc133 + docs 2223e1a)
+## Status: COMPLETE (2026-12-22, commit 2054818 + docs 8d252d2)
 
 ## Final evidence
 - `probes/results/METAL-UNDOC.md` — full results, raw numbers, verdicts, pitfalls.
@@ -49,4 +49,4 @@
   (535.0 vs 543.8 GB/s). Static-only hazards documented (hidden BOUNDS_CHECK_BOTH compiler crash,
   bfloat vs bfloat16, languageVersion default, MTL4Compiler concurrency, counter sample buffer zeros).
 - Safety: all runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic/GPU reset; lease
-  free; scratch cleaned; committed/pushed 73bc133 and docs 2223e1a.
+  free; scratch cleaned; committed/pushed 2054818 and docs 8d252d2.

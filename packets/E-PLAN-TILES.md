@@ -36,7 +36,7 @@ with copy drafting matched all 384 original plain continuation IDs [M].
 
 ## Measurements
 
-Compare against 2d8aa81 [S] using the same host, head table and other
+Compare against 2f3e524 [S] using the same host, head table and other
 shaders. Each number below is the median paired GPU saving over matching
 positions in the whole engine. The second run reverses library order.
 

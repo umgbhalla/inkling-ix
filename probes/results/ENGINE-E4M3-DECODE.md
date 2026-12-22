@@ -1,6 +1,6 @@
 # ENGINE-E4M3-DECODE — bit-level E4M3 scale decode in experts: tested, rejected [M]
 
-Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-PROFILE-OPT` on `521c2e0`.
+Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-PROFILE-OPT` on `bf43279`.
 
 ## Experiment
 - Replaced the 256-entry global `fp8Table` lookup in `expert_nvfp4` (block scales) and
@@ -13,7 +13,7 @@ Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-PROFILE-OPT` on `521c2e0`.
 
 ## Result: slower, rejected
 - Clean paired A/B (`METAL-perf2-engine-e4m3-ab`, BASE/NEW/NEW/BASE):
-  - base `521c2e0`: 65.2 / 65.7 tok/s, 15.33 / 15.19 ms GPU/token
+  - base `bf43279`: 65.2 / 65.7 tok/s, 15.33 / 15.19 ms GPU/token
   - e4m3-bits: **63.7 / 63.8 tok/s, 15.70 / 15.64 ms GPU/token** (-1.4 tok/s, +0.4 ms)
 - Profile (`METAL-perf2-engine-e4m3-profile`):
   - `expert_nvfp4`: 3.96 -> **4.124 ms** (+0.16 ms)
@@ -23,5 +23,5 @@ Date: 2026-12-22. Owner: ix-metal. Branch `pk/E-PROFILE-OPT` on `521c2e0`.
   kernels. Reverted; no engine source change in this commit.
 
 ## Current best
-- `521c2e0` on origin/main (~65.8 tok/s, decode 15.19 ms GPU/token); all retained engine changes
+- `bf43279` on origin/main (~65.8 tok/s, decode 15.19 ms GPU/token); all retained engine changes
   are bit-identical to reference traces.

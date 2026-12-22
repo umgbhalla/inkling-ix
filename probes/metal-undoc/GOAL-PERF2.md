@@ -1,13 +1,13 @@
 # Goal PERF2: deeper undocumented Metal performance research (M4 Max, Inkling inference)
 
-Status: **COMPLETE (2026-12-22)** — evidence commits `d628690`, `bc7dc0b`, `77dbf75`, `0283679`,
-`d40bb18`, `00dbfc7`, `fcc9edc`, `d55441b`, `7d0ac7f`, `5f3bdb2`, `f21f079`, `2b05118`, `97e2f16`,
-`f2ebad3`, `fe96cad`; GPU lease free, scratch cleaned, no kernel panic/GPU reset. Both ix-lean-
+Status: **COMPLETE (2026-12-22)** — evidence commits `86a6b9b`, `3d5a6c4`, `4ef90b5`, `160d3f4`,
+`ddaffae`, `a521892`, `f420a16`, `886f02c`, `fbebcde`, `87c7d7b`, `bad44dd`, `29fbd55`, `2db3886`,
+`3a251d8`, `ca5d400`; GPU lease free, scratch cleaned, no kernel panic/GPU reset. Both ix-lean-
 requested kernels delivered: block-code (kill as-is) and 5-bit head screen (fast-packed 5f, 2.53x
 head-phase pipeline, 471/471 real-position exactness); formal certificate/softcap/Gumbel integration
 remains with proofs/ix-lean.
 
-Date: 2026-12-22. Owner: ix-metal. Predecessor: `probes/metal-undoc/GOAL.md` (complete, commit 73bc133).
+Date: 2026-12-22. Owner: ix-metal. Predecessor: `probes/metal-undoc/GOAL.md` (complete, commit 2054818).
 Requirements:
 1. Extend the prior Metal investigation into deeper performance-relevant, poorly documented/untested
    features: MPP cooperative_tensor fusion/chaining, MPP int4b/quantized matmul, deeper Metal 4 host

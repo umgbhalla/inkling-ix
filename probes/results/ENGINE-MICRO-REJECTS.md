@@ -1,6 +1,6 @@
-# ENGINE-MICRO-REJECTS — a27a9e2 reprofile + rejected micro-variants + harness hist-size fix [M]
+# ENGINE-MICRO-REJECTS — 2fbf534 reprofile + rejected micro-variants + harness hist-size fix [M]
 
-Date: 2026-12-22. Owner: ix-metal. Base: `origin/main` `a27a9e2`.
+Date: 2026-12-22. Owner: ix-metal. Base: `origin/main` `2fbf534`.
 
 ## Reproduce profile (`METAL-perf2-engine-reprofile-a27`, clean=1)
 - decode 31 tokens: **69.5 tok/s / 14.33 ms GPU**, stages 15.436 ms
@@ -26,7 +26,7 @@ Date: 2026-12-22. Owner: ix-metal. Base: `origin/main` `a27a9e2`.
 - **prompt attention unroll16 (from 8)**: 0.945-1.008x neutral/slower
   (`METAL-perf2-prompt-attn-u16`); kept 8.
 
-## Clean paired A/B attempt for a27a9e2 (`METAL-perf2-engine-a27-clean-ab`)
+## Clean paired A/B attempt for 2fbf534 (`METAL-perf2-engine-a27-clean-ab`)
 System dropped to ~30 tok/s (~2.3x slowdown) during the window; 3 ABBA passes were mixed:
 pass1 BASE 30.7/28.9 vs NEW 29.1/30.2; pass2 BASE 30.5/30.2 vs NEW 29.5/30.3;
 pass3 BASE 30.5/30.9 vs NEW 31.1/31.6. The clean reprofile above and the long
@@ -39,9 +39,9 @@ evidence.
 Engine trace/state/profile gates are unaffected and independently validate all landed code;
 future isolated runs use the corrected harness.
 
-## b33bdbc verification + second rejection batch [M]
+## 40edc76 verification + second rejection batch [M]
 
-Rebuilt fresh worktree from `origin/main` `b33bdbc` (includes `9cc365d` speculation/drafter merges):
+Rebuilt fresh worktree from `origin/main` `40edc76` (includes `3f91c81` speculation/drafter merges):
 - Clean reprofile (`METAL-perf2-engine-reprofile-b33`): decode **69.5 tok/s / 14.33 ms GPU**,
   stages 15.436 ms; attention_all **0.783 ms** (48x16.3us), attn_res 0.558 ms,
   attn_res_norm 0.434 ms, controller_up 0.347 ms, pair_norm 0.232 ms, epilogue 0.229 ms.
@@ -51,7 +51,7 @@ Rebuilt fresh worktree from `origin/main` `b33bdbc` (includes `9cc365d` speculat
   1.000, KL 0.00318; `IX_CHUNK=1` vs default chunk `ix state` for 300-token prompt
   byte-identical (`STATE_CHUNK_IDENTICAL=0`); 128 greedy IDs match expected gate prefix;
   1208-token state (242,230,276 B) and 8-token long decode output generated.
-- Clean paired A/B for `a27a9e2` vs `5bee9be` retried (`METAL-perf2-engine-a27-clean-ab2`):
+- Clean paired A/B for `2fbf534` vs `79e1fd6` retried (`METAL-perf2-engine-a27-clean-ab2`):
   system was severely throttled (25-37 tok/s vs normal ~69), 3 ABBA passes; BASE avg 31.7 vs
   NEW 32.2 tok/s, GPU 32.0 vs 31.5 ms; relative positive in two later passes but not a clean
   window; do not use as primary evidence.
@@ -66,9 +66,9 @@ Rebuilt fresh worktree from `origin/main` `b33bdbc` (includes `9cc365d` speculat
   0.754x), prompt 0.986-0.994x and 0.820-0.993x (`METAL-perf2-attn-vprefetch`); neutral/slower,
   not adopted.
 
-## 87da49d reprofile + shuffle source-sum rejection [M]
+## ac42ecb reprofile + shuffle source-sum rejection [M]
 
-Fresh worktree from `origin/main` `87da49d` (includes prompt 430 tok/s host merge):
+Fresh worktree from `origin/main` `ac42ecb` (includes prompt 430 tok/s host merge):
 - decode 31 tokens: **69.8 tok/s / 14.26 ms GPU**, stages 15.176 ms;
   attention_all 0.779 ms (48x16.2us), attn_res 0.555 ms, attn_res_norm 0.453 ms,
   controller_up 0.344 ms, pair_norm 0.224 ms, epilogue 0.216 ms
@@ -79,9 +79,9 @@ Fresh worktree from `origin/main` `87da49d` (includes prompt 430 tok/s host merg
   from attn_res/attn_res_norm): hash-equal but res2 0.913-0.992x, res3 0.943-0.955x,
   norm 1.032-1.035x (`METAL-perf2-attnres-shums`); net negative, kept shared rS/eS.
 
-## 5f4eb6e fresh reprofile + gate + query shared-r rejection [M]
+## 55f2410 fresh reprofile + gate + query shared-r rejection [M]
 
-Fresh worktree from `origin/main` `5f4eb6e` (includes prompt-430 host merge and Lean/doc merges):
+Fresh worktree from `origin/main` `55f2410` (includes prompt-430 host merge and Lean/doc merges):
 - decode 31 tokens: **68.7 tok/s / 14.49 ms GPU**, stages 15.218 ms; attention_all 0.764 ms
   (48x15.9us), attn_res 0.546 ms, attn_res_norm 0.423 ms, controller_up 0.347 ms,
   pair_norm 0.224 ms, epilogue 0.195 ms (`METAL-perf2-engine-reprofile-cur`).
@@ -96,9 +96,9 @@ Fresh worktree from `origin/main` `5f4eb6e` (includes prompt-430 host merge and 
   at short), pos900 0.993-0.997x, pos1100 0.997-1.008x (`METAL-perf2-query-sharedr`);
   not adopted.
 
-## 78bb5e9 reprofile + query tau-split rejection [M]
+## 93596bc reprofile + query tau-split rejection [M]
 
-Fresh worktree from `origin/main` `78bb5e9` (newer Lean/docs only):
+Fresh worktree from `origin/main` `93596bc` (newer Lean/docs only):
 - decode 31 tokens: **68.7 tok/s / 14.51 ms GPU**, stages 15.385 ms; attention_all
   0.782 ms, attn_res 0.542 ms, attn_res_norm 0.440 ms, controller_up 0.350 ms,
   pair_norm 0.230 ms, epilogue 0.198 ms (`METAL-perf2-engine-reprofile-tau`).
@@ -106,9 +106,9 @@ Fresh worktree from `origin/main` `78bb5e9` (newer Lean/docs only):
   pos384 1.060x / 0.893x, pos900 0.998x / 1.004x, pos1100 0.963x / 1.004x
   (`METAL-perf2-query-tausplit`); neutral/mixed, kept original loop.
 
-## 27a39a3 reprofile + prompt-attention mixed unroll rejection [M]
+## f3efea6 reprofile + prompt-attention mixed unroll rejection [M]
 
-Fresh worktree `27a39a3`:
+Fresh worktree `f3efea6`:
 - decode 31 tokens: **69.4 tok/s / 14.35 ms GPU**, stages 15.208 ms; attention_all
   0.800 ms, attn_res 0.547 ms, attn_res_norm 0.452 ms, controller_up **0.292 ms**
   (down from 0.356 in earlier baselines), pair_norm 0.228 ms, epilogue 0.221 ms
@@ -118,26 +118,26 @@ Fresh worktree `27a39a3`:
   1.004/0.994x; global 0.996/1.000x, 0.996/1.006x), score u8 / V loops u4 (B: 0.932-0.972x
   across positions) (`METAL-perf2-prompt-attn-mixed-unroll`); kept u8 all five loops.
 
-## 2e6398c reprofile + controller u6/u12 rejection [M]
+## 2206481 reprofile + controller u6/u12 rejection [M]
 
-Fresh worktree `2e6398c`: decode 31 tokens **68.7 tok/s / 14.50 ms GPU**, stages 15.431 ms;
+Fresh worktree `2206481`: decode 31 tokens **68.7 tok/s / 14.50 ms GPU**, stages 15.431 ms;
 attention_all 0.793 ms, attn_res 0.545 ms, attn_res_norm 0.443 ms, controller_up 0.298 ms,
 pair_norm 0.233 ms, epilogue 0.210 ms (`METAL-perf2-engine-reprofile-2e6`).
 Rejected controller_up load-loop unroll variants vs u8: u6 0.944-0.949x slower; u12
 1.004-1.047x mixed (`METAL-perf2-controller-u6-u12`, hash-equal); kept u8.
 
-## 724d62b reprofile + rel inner-loop partial-unroll rejection [M]
+## 709396e reprofile + rel inner-loop partial-unroll rejection [M]
 
-Fresh worktree `724d62b`: decode 31 tokens **68.5 tok/s / 14.56 ms GPU**, stages 15.198 ms;
+Fresh worktree `709396e`: decode 31 tokens **68.5 tok/s / 14.56 ms GPU**, stages 15.198 ms;
 attention_all 0.803 ms, attn_res 0.561 ms, attn_res_norm 0.438 ms, controller_up 0.295 ms,
 pair_norm 0.228 ms, epilogue 0.229 ms (`METAL-perf2-engine-reprofile-724`).
 Rejected attention_all rel 16-term inner loop partial unroll (full unroll is best):
 u8 0.816-0.879x and u4 0.639-0.878x slower across pos57/512/1200 local/global
 (`METAL-perf2-attn-reldu`, hash-out equal); kept `unroll(full)`.
 
-## 3496eeb reprofile + attn_res inner-sum unroll variants rejected [M]
+## 461df86 reprofile + attn_res inner-sum unroll variants rejected [M]
 
-Fresh worktree `3496eeb`: decode 31 tokens **69.9 tok/s / 14.25 ms GPU**, stages 15.348 ms;
+Fresh worktree `461df86`: decode 31 tokens **69.9 tok/s / 14.25 ms GPU**, stages 15.348 ms;
 attention_all 0.836 ms, attn_res 0.563 ms, attn_res_norm 0.477 ms, controller_up 0.295 ms,
 epilogue 0.254 ms, pair_norm 0.235 ms (`METAL-perf2-engine-reprofile-349`).
 Gate: clean 68.8 tok/s/14.51ms trace; `STATE_CHUNK_IDENTICAL=0` (IX_CHUNK=1 vs default,
@@ -148,9 +148,9 @@ norm sum u8 0.971-0.982x norm, u4 0.959-0.960x norm (`METAL-perf2-attnres-sum-un
 attn_res inner sum u8 0.832-1.084x mixed, full 0.984-0.997x res
 (`METAL-perf2-attnres-inner-sum`); kept current unrolls.
 
-## 9c54edb fresh reprofile + gate [M]
+## 12c3792 fresh reprofile + gate [M]
 
-Fresh worktree `9c54edb`: decode 31 tokens **68.8 tok/s / 14.48 ms GPU**, stages 15.437 ms
+Fresh worktree `12c3792`: decode 31 tokens **68.8 tok/s / 14.48 ms GPU**, stages 15.437 ms
 (attention_all 0.776 ms, attn_res 0.537 ms, attn_res_norm 0.446 ms, controller_up 0.295 ms,
 pair_norm 0.239 ms, epilogue 0.214 ms); long prompt 1196 tokens **2.82 s**, final long-token
 attention_all 3.745 ms (`METAL-perf2-engine-reprofile-9c5`).
@@ -160,22 +160,22 @@ Gate run (`METAL-perf2-engine-9c5-gate`): 69.2 tok/s / 14.45 ms;
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318; 128-ID output
 801 bytes matches gate prefix.
 
-## 9d5b9ab micro: 8-part reduction loop unroll neutral [M]
+## 10fd564 micro: 8-part reduction loop unroll neutral [M]
 
 Added `#pragma clang loop unroll(full)` to the 8-part shared reduction loops in `rms_norm`,
 `pair_norm`, `attn_res_norm`: hash-equal but neutral — rms 0.993x, pair 1.006x,
 res2/res3/norm 1.001-1.003x (`METAL-perf2-red8-loops`); kept original loops.
 
-## ab2df1d micro: prompt attention shared local scores retested [M]
+## 59a2ab1 micro: prompt attention shared local scores retested [M]
 
 Retested `threadgroup float scoresS[1024]` for local prompt attention layers with the current
 unroll8 global-split kernel: hash-out equal but neutral/slightly slower — dyn0 pos384
 0.990-0.996x, pos900 0.986-0.991x, pos1100 0.966-0.999x; dyn1 unchanged ~1.0
 (`METAL-perf2-prompt-attn-sharedscore2`). Kept device `mine` buffer.
 
-## b0eeb15 reprofile + gate + attention_all barrier split rejection [M]
+## 5c1ad9a reprofile + gate + attention_all barrier split rejection [M]
 
-Fresh worktree `b0eeb15`: decode 31 tokens **69.7 tok/s / 14.29 ms GPU**, stages 15.262 ms
+Fresh worktree `5c1ad9a`: decode 31 tokens **69.7 tok/s / 14.29 ms GPU**, stages 15.262 ms
 (attention_all 0.833 ms, attn_res 0.561 ms, attn_res_norm 0.478 ms, controller_up 0.294 ms,
 epilogue 0.236 ms, pair_norm 0.231 ms).
 Gate (`METAL-perf2-engine-b0-gate`): 69.0 tok/s / 14.48 ms; `IX_CHUNK=1` vs default `ix state`
@@ -186,15 +186,15 @@ global uses mem_threadgroup|mem_device): neutral/mixed 0.985-1.007x at short/pos
 noisy 0.701x long sample, ~0.99x in repeat (`METAL-perf2-attn-barrier-split`); kept unified
 barrier.
 
-## ebd127d fresh reprofile + gate [M]
+## ccf8ede fresh reprofile + gate [M]
 
-Fresh worktree `ebd127d`: decode 31 tokens **68.9 tok/s / 14.47 ms GPU**, stages 15.269 ms
+Fresh worktree `ccf8ede`: decode 31 tokens **68.9 tok/s / 14.47 ms GPU**, stages 15.269 ms
 (attention_all 0.801 ms, attn_res 0.547 ms, attn_res_norm 0.435 ms, controller_up 0.296 ms,
 pair_norm 0.238 ms, epilogue 0.200 ms); long prompt 1196 tokens **2.74 s**, final long-token
 attention_all 3.696 ms. Gate: `IX_CHUNK=1` vs default state identical, `check.py` final y error
 0.7282, `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
 
-## 5a48fdf micro: attention_all shared 2048-score buffer rejected [M]
+## b2700fe micro: attention_all shared 2048-score buffer rejected [M]
 
 Tested replacing global `scoreOut` local/global score traffic with `threadgroup float scoresS[2048]` in
 `attention_all` (2048 scores limits pos-first<2048; hash mismatch on dyn path due missed write, local path
@@ -202,9 +202,9 @@ hash-equal). Timing gain tiny and inconsistent: pos57 1.011-1.013x, pos512 1.002
 0.991-1.060x mixed (`METAL-perf2-attn-allshared`). Rejected: ~1% peak gain not worth 8KB/occupancy
 or cap limit; kept current kernel.
 
-## edba421 reprofile + gate + attention wrap-split rejection [M]
+## ad13492 reprofile + gate + attention wrap-split rejection [M]
 
-Fresh worktree `edba421` (includes `71f3000` multi-token dispatch/routing merge):
+Fresh worktree `ad13492` (includes `76eeb0d` multi-token dispatch/routing merge):
 decode 31 tokens **69.6 tok/s / 14.31 ms GPU**, stages 15.387 ms
 (attention_all 0.873 ms, attn_res 0.582 ms, attn_res_norm 0.480 ms, controller_up 0.298 ms,
 pair_norm 0.241 ms, epilogue 0.226 ms); long prompt 1196 tokens **2.66 s**, final
@@ -217,16 +217,16 @@ loops (split at RING wrap into two loops): prompt mixed/neutral (`METAL-perf2-at
 `METAL-perf2-attn-pw-repeat`: 0.985-1.040x, mostly ~1.00x), decode mixed/neutral with one noisy
 0.449x long sample; kept original single loops.
 
-## 9455f5a micro: attention_all score-loop-only unroll8 rejected [M]
+## 4fb53ea micro: attention_all score-loop-only unroll8 rejected [M]
 
 Raised only the phase-2 score loops of `attention_all` to `unroll_count(8)` while keeping V
 loops at 4: hash-out equal but neutral/mixed across 3 runs — pos57 1.006-1.027x, pos256
 0.997-1.004x, pos512 1.001-1.004x, pos1200 local 0.963-1.008x, pos1200 global 0.996-1.000x
 (`METAL-perf2-attn-score-u8`); kept score loops at 4.
 
-## 9d2976b fresh reprofile + gate + conv_chunk explicit past scalars rejected [M]
+## 5199c2e fresh reprofile + gate + conv_chunk explicit past scalars rejected [M]
 
-Fresh worktree `9d2976b`: decode 31 tokens **68.5 tok/s / 14.53 ms GPU**, stages 15.448 ms
+Fresh worktree `5199c2e`: decode 31 tokens **68.5 tok/s / 14.53 ms GPU**, stages 15.448 ms
 (attention_all 0.813 ms, attn_res 0.517 ms, attn_res_norm 0.453 ms, controller_up 0.298 ms,
 pair_norm 0.239 ms, epilogue 0.217 ms); long prompt 1196 tokens **2.44 s**, final
 attention_all **3.662 ms**, stages 18.235 ms.
@@ -239,7 +239,7 @@ replacing `float past[4]` + loop in `conv_chunk` with explicit p1/p2/p3 scalars:
 0.993-1.004x, residual 1.003-1.010x neutral across 3 runs (`METAL-perf2-conv-explicit`); kept
 original loop.
 
-## e33d319 micro: attention_all KV bit CSE + attn_res single-barrier tid0 softmax rejected [M]
+## 4a2bedf micro: attention_all KV bit CSE + attn_res single-barrier tid0 softmax rejected [M]
 
 - `attention_all` phase1 explicit shared `ushort kb/vb` reused for `kcur/vcur` and ring `K/V`
   stores (guaranteeing one clip_gain/sqrt per channel): hash-out equal across pos57/256/512/1200

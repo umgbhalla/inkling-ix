@@ -8,10 +8,8 @@ kernel void embed(device const ushort *table [[buffer(0)]], device const uint *t
 }
 
 // RMSN(x; w) over H values.
-kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w [[buffer(1)]],
-                     device float *y [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
-                     uint sg [[simdgroup_index_in_threadgroup]]) {
-    threadgroup float part[8];
+inline void rms_norm_row(device const float *x, device const ushort *w, device float *y,
+                         uint tid, uint sg, threadgroup float *part) {
     float xv[9], wv[9];
     float s = 0;
     #pragma clang loop unroll(full)
@@ -30,6 +28,22 @@ kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w
     float r = 1.0f / sqrt(s / H + EPS);
     #pragma clang loop unroll(full)
     for (uint k = 0; k < 9; k++) y[tid + k * 256] = bf(xv[k] * r * wv[k]);
+}
+
+kernel void rms_norm(device const float *x [[buffer(0)]], device const ushort *w [[buffer(1)]],
+                     device float *y [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float part[8];
+    rms_norm_row(x, w, y, tid, sg, part);
+}
+
+kernel void rms_norm_chunk(device const float *x [[buffer(0)]], device const ushort *w [[buffer(1)]],
+                           device float *y [[buffer(2)]], constant uint &stride [[buffer(3)]],
+                           uint2 g [[threadgroup_position_in_grid]], uint2 t [[thread_position_in_threadgroup]],
+                           uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float part[8];
+    uint off = g.y * stride;
+    rms_norm_row(x + off, w, y + off, t.x, sg, part);
 }
 
 // (A1-A6) Softmax over stored blocks, 1..3 queries at once (lanes of a float3). 768 threads, 3 values each.
@@ -137,10 +151,8 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
 }
 
 // (L4) [norm(d); norm(m)], the input of the controller's down matrix.
-kernel void pair_norm(device const float *d [[buffer(0)]], device const float *m [[buffer(1)]],
-                      device float *n [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
-                      uint sg [[simdgroup_index_in_threadgroup]]) {
-    threadgroup float2 part[8];
+inline void pair_norm_row(device const float *d, device const float *m, device float *n,
+                          uint tid, uint sg, threadgroup float2 *part) {
     float dv[9], mv[9];
     float2 s = 0;
     #pragma clang loop unroll(full)
@@ -162,6 +174,22 @@ kernel void pair_norm(device const float *d [[buffer(0)]], device const float *m
         n[c] = bf(dv[k] * r.x);
         n[H + c] = bf(mv[k] * r.y);
     }
+}
+
+kernel void pair_norm(device const float *d [[buffer(0)]], device const float *m [[buffer(1)]],
+                      device float *n [[buffer(2)]], uint tid [[thread_position_in_threadgroup]],
+                      uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float2 part[8];
+    pair_norm_row(d, m, n, tid, sg, part);
+}
+
+kernel void pair_norm_chunk(device const float *d [[buffer(0)]], device const float *m [[buffer(1)]],
+                            device float *n [[buffer(2)]], constant uint &stride [[buffer(3)]],
+                            uint2 g [[threadgroup_position_in_grid]], uint2 t [[thread_position_in_threadgroup]],
+                            uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float2 part[8];
+    uint off = g.y * stride;
+    pair_norm_row(d + off, m + off, n + off, t.x, sg, part);
 }
 
 // (L4) second half: (1 - tanh(forget h)) d + tanh(gain h) m.

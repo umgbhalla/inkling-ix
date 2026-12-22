@@ -317,7 +317,7 @@ final class Engine {
                                  threadsPerThreadgroup: MTLSize(width: parallel ? 512 : 32, height: 1, depth: 1))
     }
     private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
-        groups("rms_norm", [x, weight(gain), y], none, 1, by: 256)
+        acrossTokens("rms_norm", [x, weight(gain), y], 1, by: 256)
     }
     private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref) {
         struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
@@ -489,7 +489,7 @@ final class Engine {
     private func control(_ L: String, _ which: [(name: String, message: Int)], _ streams: [Ref]) -> [Ref] {
         let out = which.map { at("mixed", $0.message * H) }
         for (i, c) in which.enumerated() {
-            groups("pair_norm", [streams[i], at("msg", c.message * H), at("pair", c.message * 2 * H)], none, 1, by: 256)
+            acrossTokens("pair_norm", [streams[i], at("msg", c.message * H), at("pair", c.message * 2 * H)], 1, by: 256)
         }
         then()
         for c in which {

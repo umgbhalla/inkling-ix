@@ -64,4 +64,8 @@ norms, controllers) equals one-token steps is tested only. The Lean loops are co
 Copy drafting (Draft.swift): when the last 8 or more tokens already occurred earlier, generate checks up to 28 copied guesses in
 one step and keeps those that equal the engine's own greedy picks. Tokens are the same with and without it (IX_DRAFT=0 turns it off).
 
+Neural drafting (Drafter.swift, kernels/drafter.metal), off by default: IX_DRAFTER=path/to/DFlash2/model.safetensors. Build its shortlist table once with
+build_drafter.py. It guesses 7 tokens, the engine checks as many as its confidence justifies, and pauses it when it loses time. Tokens
+stay the same. On Base it is about break-even on fresh text (probes/speculation/README.md).
+
 Still open are sampling and one pinned sum order shared with the reference (cspec).

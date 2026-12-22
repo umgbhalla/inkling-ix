@@ -1,0 +1,7 @@
+probe=METAL-attnlab-b4-bytes run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attnlab2 && taskpolicy -b nice -n 19 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/bench_b4 probes/attention-lab/b4-engine/build/ix.metallib
+wall_s=0.742
+pre_load=2.52 pre_gpu=0 post_load=2.48 post_gpu=0 max_other_cpu=36.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=253633700 after=253633556
+leases=gpu

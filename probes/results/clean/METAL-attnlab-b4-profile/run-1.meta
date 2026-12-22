@@ -1,0 +1,7 @@
+probe=METAL-attnlab-b4-profile run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attnlab2 && M=/Users/umang/models/Inkling-2-Mini-Base/model-00001-of-00001.safetensors && IDS=engine/tests/data/short.ids && echo OLD && taskpolicy -b nice -n 19 probes/attention-lab/b3-baseline/build/ix profile $M $IDS 32 | rg 'decode|attention_all|ms in stages' && echo NEW && taskpolicy -b nice -n 19 probes/attention-lab/b4-engine/build/ix profile $M $IDS 32 | rg 'decode|attention_all_v2|ms in stages'
+wall_s=2.719
+pre_load=1.83 pre_gpu=0 post_load=1.76 post_gpu=0 max_other_cpu=27.1
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=253619452 after=253619120
+leases=gpu

@@ -244,3 +244,24 @@ bash scripts/budget.sh && probes/harness/ixprobe METAL-attnlab-b2-full --repeat 
   attention_all and use same order both paths), B2 cannot go in; reported negative.
 - Prompt 1208 timing attempts were noisy under concurrent system load (old 2.50-5.68 s);
   not used as evidence.
+
+## Lane B4 — attention_all_v2 (no matrix units, same addition order) [M]
+
+Kernel `attention_all_v2.metal` (kept `attention_all` unchanged; phase 1 identical, replaced
+scores/values/z/join/ending): one key per lane left-to-right fma chain (32 ushort4 loads x 4 fmas),
+four keys per lane side by side, chain blocks b%8==sg; local e in threadgroup `scoresS[1040]`
+(block-relative, masked keys 0), global e in `scoreOut`; value chain per lane 4 channels over
+blocks/keys rising; z pair sums p0..p3 then (p0+p1)+(p2+p3); tree join distances 4,2,1; b2 ending.
+Also fixed #663 in the local engine copy: KVLayout rows rounded up to a multiple of 8, zero padded
+(`b4-engine/Engine.swift`).
+
+Bytes: all 0 diffs vs `attention_b2` N=1 at local+global pos 0,7,255,1023,1024,1270,1280 for
+caps 1600, 1359, 1361, plus cap1359 pos1358 and cap1361 pos1360 global/local
+(`METAL-attnlab-b4-bytes`, `B4_BYTES_ALL_EQUAL 1`); engine trace/state byte-identical on
+short.ids (`METAL-attnlab-b4-trace`, TRACE_IDENTICAL=0, STATE_IDENTICAL=0).
+
+Timing (STOP, slower): standalone paired local pos32/255/1280: attention_all 28.80/60.43/64.38us
+vs attention_all_v2 122.50/173.44/175.98us = 0.235x/0.348x/0.366x (2.7-4.3x slower).
+Engine profile short (`METAL-attnlab-b4-profile`): attention_all 48x16.6us=0.795ms vs
+attention_all_v2 48x57.2us=2.744ms; decode 69.1 vs 61.6 tok/s. Per B4 stop rule (slower),
+report negative STOP; not for engine.

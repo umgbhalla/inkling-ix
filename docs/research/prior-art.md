@@ -1,20 +1,21 @@
-# Prior art: proving and modelling inference systems
+# Prior art for checking inference
 
-READMEs read (by a forked agent, 2026-12-21); papers not fully read unless stated.
+Use [the offline workflow](offline-headroom.md) for worked examples,
+local measurements and scope limits. See [megakernels](megakernels.md)
+for Metal implementations and synchronization tests. The distinctions
+below matter when choosing a reference.
 
-| Project | What it is | Lesson for inkling-ix |
+| Source | Question it addresses | Relevance here |
 |---|---|---|
-| FlashProve (anthropics, Lean, Apache-2.0, unmaintained) | Zero-knowledge proof that a reply is close to committed weights. The score is proved over a rounded form of the model; what the score means is measured. | Same split as our exactness ladder: prove the exact part, measure the closeness. |
-| TensorLean (Lean 4, Apache-2.0, arXiv 2612.05654) | Verifies NVIDIA PTX kernels: race freedom, termination, real-number correctness via SMT, inferred floating-point round-off bounds. 2,078 kernel instances, 1,180 proved, 72 bugs found. | Template for our kernel proofs. PTX only, so Metal needs its own semantics. |
-| Paras Chopra's Metal post (Lean-checked rewrites, 42.48 → 81.37 tok/s) | Not readable from here. | Unverified. Read before citing. |
-| Rattle (anthropics, research, unmaintained) | Verified Rust-like language with a formal x86 + Linux model in Lean. | Precedent for modelling the machine itself; x86 only, not usable for host code on this Mac. |
-| msccl-tools (Microsoft, MIT) | DSL plus synthesis of the best communication schedule per hardware topology and data size. | Same pattern as our length-aware plan table. |
-| SOLAR (NVIDIA, Apache-2.0) | Speed-of-light roofline from an Einsum graph with a per-architecture performance model; numeric agreement, counting and hardware model treated as three separate checks. | Adopt the three-check rule in spec/05. |
+| [FlashProve report](https://www.anthropic.com/document/flashprove-technical-report) and [prototype](https://github.com/anthropics/FlashProve) | Does a reply pass a scoring rule tied to a committed model? | A provider receipt solves a separate problem. Our checks run at build and experiment time. |
+| [TensorLean paper](https://arxiv.org/abs/2612.05654) and [code and bug list](https://github.com/TensorLean/TensorLean) | Does PTX satisfy a specification including memory access and numerical conditions? | The paper reports 1,180 proved instances out of 2,078 and 66 distinct bugs in the study [S]. The repository adds 6 other bugs to reach 72 [S]. Metal requires its own semantics. |
+| [Rattle](https://github.com/anthropics/rattle) and [its x86 model](https://github.com/anthropics/rattle/tree/main/x86-model) | How can a checker represent machine behavior and system interfaces? | A precedent for stating what the machine is assumed to do. Its instruction model targets a different architecture. |
+| [SCCL](https://arxiv.org/abs/2008.08708) and [MSCCL tools](https://github.com/microsoft/msccl-tools) | Can a communication schedule be optimal under given capacities and links? | Specify jobs, capacity and cost. An optimality claim expires when that model changes. |
+| [SOLAR](https://arxiv.org/abs/2606.26383) and [code](https://github.com/NVlabs/SOLAR) | What work and movement does a particular workload require on a given chip? | Check the workload, counting rules and hardware calibration independently. |
+| [Paras Chopra's Metal post](https://x.com/paraschopra/status/2133177883527176400) | A reported Lean-guided local speedup. | We could not verify the source or workload here. Exclude the reported speed from the baseline. |
 
-## Joint model × hardware modelling (summary)
-- Model side is exact: bytes, FLOPs, reduction order and barriers per op come from the 48-visit graph.
-- Hardware side is a calibrated simulation from measurements (bandwidth curve, matrix peaks, latencies, rounding behaviour, contention), not a circuit model.
-- Search: choose placement and schedule per op, simulate the critical path with shared-bandwidth contention, prune, confirm the top candidates with real runs.
-- Exact mode allows only placements bit-identical to the spec: GPU and SME2 (fp32, fp16→fp32; bf16 only with a round-to-odd cspec entry), never the NPU.
-- Limits: GPU internals undocumented; contention must be measured; results tied to macOS build and Metal compiler; realistic target is rankings within ±10%.
-- Expected outcome: decode stays a GPU memory-read problem; wins are in prefill, drafting, overlap and scheduling.
+The visit graph constrains logical work. Routes, shortlisted vocabulary
+rows, memory reuse and scheduling determine how much work runs. For
+performance decisions, measure on the target machine with the same
+compiler and prompt. For exactness, use the
+[project ladder](../../spec/00-principles.md).

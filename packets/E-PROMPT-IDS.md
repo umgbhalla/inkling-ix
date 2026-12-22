@@ -2,8 +2,8 @@
 id:         E-PROMPT-IDS
 track:      T-MODEL
 module:     engine/Engine.swift and engine/main.swift
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Keep speculative and committed input IDs alive without placeholder writes
 ladder:     L4 [S] measured. Restore the input lifetime assumption of DraftLoop without changing model arithmetic.

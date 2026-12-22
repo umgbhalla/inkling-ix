@@ -68,7 +68,7 @@
 | E-NORM-GRID | T-MODEL | built | - | ix-astra |
 | P-CHUNK-COMPACT | T-HW | built | - | ix-astra |
 | R-OFFLINE | T-SEARCH | ready | - | - |
-| R-MEGAKERNELS | T-SEARCH | ready | - | - |
+| R-MEGAKERNELS | T-SEARCH | built | - | ix-astra |
 | P-HEAD-MASK | T-WEIGHTS | built | - | ix-perf |
 | P-BF16-HIST | T-WEIGHTS | built | - | ix-astra |
 | P-EXPERT-HIST | T-WEIGHTS | ready | - | - |

@@ -1,4 +1,4 @@
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic
 
@@ -122,5 +122,29 @@ theorem full_tiles_fit (users : Fin 128 → ℕ) (h : ∑ e, users e ≤ 2048) :
 /-- And 128 places are not: the first layout reserved 128 and could overlap (found by ix-astra). -/
 theorem full_tiles_can_exceed_128 : ∃ users : Fin 128 → ℕ, ∑ e, users e = 2048 ∧ 128 < ∑ e, (users e + 7) / 16 := by
   refine ⟨fun e => if e.val < 64 then 25 else if e.val < 112 then 9 else 1, ?_, ?_⟩ <;> decide +kernel
+
+/-! ## The 32-row expert kernel (ix-astra's rowpair, split chains)
+
+Each of 8 SIMD groups walks one chain, so `expert_token_eq_tile` covers its sum order. The groups then share the final
+sums: group `p` takes matrix `i` of the rows and `j` of the users, and a lane holds two results of it. -/
+
+/-- Row and user that SIMD group `p`, lane `l`, element `n` writes, for `m` groups of 8 users. -/
+def writes (m : ℕ) (t : Fin 8 × Fin 32 × Fin 2) : ℕ × ℕ :=
+  let (p, l, n) := t
+  (p / m * 8 + (l % 8 / 2 + l / 16 * 4), p % m * 8 + (l % 2 * 2 + l / 8 % 2 * 4) + n)
+
+/-- The writer of a row and user. -/
+def writer (m : ℕ) (o : ℕ × ℕ) : Fin 8 × Fin 32 × Fin 2 :=
+  (Fin.ofNat 8 (o.1 / 8 * m + o.2 / 8),
+   Fin.ofNat 32 (o.1 % 8 / 4 * 16 + o.2 % 8 / 4 * 8 + o.1 % 4 * 2 + o.2 % 4 / 2), Fin.ofNat 2 o.2)
+
+/-- **One writer each.** 32 rows by 16 users: no result is written twice, and none is left out. -/
+theorem one_writer_16 : (∀ t, writer 2 (writes 2 t) = t) ∧ ∀ r < 32, ∀ u < 16, writes 2 (writer 2 (r, u)) = (r, u) := by
+  constructor <;> decide +kernel
+
+/-- With 8 users only 4 of the 8 groups are needed. The others stop. -/
+theorem one_writer_8 : (∀ t, writer 1 (writes 1 t) = t) ∧
+    ∀ r < 32, ∀ u < 8, (writer 1 (r, u)).1 < 4 ∧ writes 1 (writer 1 (r, u)) = (r, u) := by
+  constructor <;> decide +kernel
 
 end IxSpec.SumOrder

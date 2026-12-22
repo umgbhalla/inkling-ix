@@ -49,3 +49,5 @@ import IxSpec
 #print axioms IxSpec.RowWindow.code_lt
 #print axioms IxSpec.RowWindow.restore_code
 #print axioms IxSpec.RowWindow.block_round_trip
+#print axioms IxSpec.SumOrder.one_writer_16
+#print axioms IxSpec.SumOrder.one_writer_8

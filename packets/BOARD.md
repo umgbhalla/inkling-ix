@@ -78,6 +78,7 @@
 | P-BLOCK-GEMV | T-WEIGHTS | built | - | ix-astra |
 | P-FIXED-GEMV | T-WEIGHTS | built | - | ix-astra |
 | P-ROW-WINDOW | T-WEIGHTS | built | - | ix-astra |
+| P-HEAD-WINDOW | T-WEIGHTS | ready | P-ROW-WINDOW | - |
 | P-REF-BF16 | T-REF | ready | - | - |
 | P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
 | P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |

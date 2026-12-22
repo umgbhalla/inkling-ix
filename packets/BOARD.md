@@ -54,4 +54,4 @@
 | E-THIN-DENSE | T-MODEL | built | - | ix-astra |
 | P-STEP-COST | T-HW | built | - | ix-astra |
 | E-STEP-GRID | T-MODEL | built | - | ix-astra |
-| E-STEP-BIND | T-MODEL | ready | - | - |
+| E-STEP-BIND | T-MODEL | claimed | - | ix-astra |

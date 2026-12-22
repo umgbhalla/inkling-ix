@@ -1,0 +1,78 @@
+// Match the engine's one-token gemv. Each half SIMD group owns one row.
+#include "common.h"
+
+struct WindowArgs { uint cols, round, packed; };
+struct Row { uint target, base; };
+struct Block { ushort4 a, b, c; };
+struct Words { ushort4 value[4]; };
+
+// Each code has the sign at bit zero and the magnitude above it. Move
+// the sign back to bit 15 before adding the row's exponent offset.
+inline ushort4 restore(ushort4 code, ushort base) {
+    return rotate(code & ushort4(0xfff), ushort4(15)) + base;
+}
+
+inline Words decode(Block block, ushort base) {
+    ushort4 d = (block.a >> 12) | ((block.b >> 8) & 0xf0) | ((block.c >> 4) & 0xf00);
+    return {{restore(block.a, base), restore(block.b, base),
+             restore(block.c, base), restore(d, base)}};
+}
+
+inline uint raw_start(uint row, constant WindowArgs &args) {
+    return args.packed * (args.cols / 16) * 3 + (row - args.packed) * (args.cols / 4);
+}
+
+// Restore every input word for the offline check, including all raw rows.
+kernel void restore_rows(device const ushort4 *w [[buffer(0)]],
+                         device ushort4 *out [[buffer(1)]],
+                         constant WindowArgs &args [[buffer(2)]],
+                         device const Row *map [[buffer(3)]],
+                         uint i [[thread_position_in_grid]]) {
+    uint blocks = args.cols / 16, row = i / blocks, index = i % blocks;
+    uint start = (map[row].target * blocks + index) * 4;
+    if (row < args.packed) {
+        Words v = decode(reinterpret_cast<device const Block *>(w)[i], ushort(map[row].base));
+        UNROLL for (uint j = 0; j < 4; ++j) out[start + j] = v.value[j];
+    } else {
+        uint offset = raw_start(row, args) + index * 4;
+        UNROLL for (uint j = 0; j < 4; ++j) out[start + j] = w[offset + j];
+    }
+}
+
+// The mapped control has the same row permutation and original BF16
+// data. Its only specialization is the absence of a compressed path.
+template <bool Packed>
+kernel void row_gemv(device const ushort4 *w [[buffer(0)]],
+                     device const float4 *x [[buffer(1)]],
+                     device float *y [[buffer(2)]],
+                     constant WindowArgs &args [[buffer(3)]],
+                     device const Row *map [[buffer(4)]],
+                     uint group [[threadgroup_position_in_grid]],
+                     uint tid [[thread_index_in_simdgroup]]) {
+    uint lane = tid % 16, row = group * 2 + tid / 16;
+    float s = 0;
+    if (Packed && row < args.packed) {
+        device const Block *blocks = reinterpret_cast<device const Block *>(w) + row * (args.cols / 16);
+        ushort base = ushort(map[row].base);
+        for (uint i = lane; i < args.cols / 16; i += 16) {
+            Words v = decode(blocks[i], base);
+            UNROLL for (uint j = 0; j < 4; j++) s = chain(s, x[i * 4 + j], widen(v.value[j]));
+        }
+    } else {
+        uint offset = Packed ? raw_start(row, args) : row * (args.cols / 4);
+        s = dense_chain(w + offset + lane * 4, x + lane * 4, args.cols);
+    }
+    threadgroup float part[32];
+    part[tid] = s;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (lane == 0) {
+        float total = 0;
+        for (uint i = 0; i < 16; i++) total += part[tid + i];
+        y[map[row].target] = args.round ? bf(total) : total;
+    }
+}
+
+template [[host_name("mapped")]] kernel void row_gemv<false>(
+    device const ushort4 *, device const float4 *, device float *, constant WindowArgs &, device const Row *, uint, uint);
+template [[host_name("windowed")]] kernel void row_gemv<true>(
+    device const ushort4 *, device const float4 *, device float *, constant WindowArgs &, device const Row *, uint, uint);

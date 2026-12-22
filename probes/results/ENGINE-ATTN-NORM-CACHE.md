@@ -187,3 +187,20 @@ Engine gates vs `079666c` (`METAL-perf2-engine-attnres-u4-gate`): `TRACE_IDENTIC
 Latest clean profile at `079666c` (`METAL-perf2-engine-reprofile-079`): 68.5 tok/s /
 14.53 ms GPU, attention_all 1.022 ms, attn_res 0.587 ms, attn_res_norm 0.470 ms,
 controller_up 0.364 ms, epilogue 0.235 ms.
+
+## 9. controller_up vector load loop: unroll_count(8) instead of full unroll [M]
+
+With the ushort4/float4 load loop, full unrolling 16 iterations caused extra register
+pressure; `#pragma clang loop unroll_count(8)` is faster. Hash-equal isolated ABBA vs
+`8df0eff` (`METAL-perf2-controller-loader-unroll`):
+```
+unroll_count(4): 1.082x
+unroll_count(8): 1.128x (old 5.41 -> new 4.80 us)
+HASH_EQUAL true for both
+```
+Engine profile (`METAL-perf2-engine-ctrlu8-profile`): `controller_up` **0.350 -> 0.295 ms**
+(48x7.3 -> 48x6.1us, -16%), decode 68.7 tok/s / 14.50 ms, stages 15.327 ms.
+Gates vs `8df0eff` (`METAL-perf2-engine-ctrlu8-gate`): `TRACE_IDENTICAL=0`, `IDS_MATCH=0`,
+`LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
+`engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
+0.840, same top token 1.000, KL 0.00318.

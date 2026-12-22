@@ -173,7 +173,7 @@ kernel void controller_up(device const float *d [[buffer(0)]], device const floa
     device const ushort4 *gp = (device const ushort4 *)(gain + c * 64);
     device const ushort4 *fp = (device const ushort4 *)(forget + c * 64);
     device const float4 *hp = (device const float4 *)h;
-    #pragma clang loop unroll(full)
+    #pragma clang loop unroll_count(8)
     for (uint j = 0; j < 16; j++) {
         float4 gv = widen(gp[j]), fv = widen(fp[j]), hv = hp[j];
         g += gv.x * hv.x; f += fv.x * hv.x;

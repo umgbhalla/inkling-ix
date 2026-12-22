@@ -56,4 +56,4 @@
 | P-STEP-COST | T-HW | built | - | ix-astra |
 | E-STEP-GRID | T-MODEL | built | - | ix-astra |
 | E-STEP-BIND | T-MODEL | built | - | ix-astra |
-| E-FULL-STEP | T-MODEL | ready | - | - |
+| E-FULL-STEP | T-MODEL | claimed | - | ix-astra |

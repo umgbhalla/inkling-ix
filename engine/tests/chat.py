@@ -51,10 +51,11 @@ for name in names or chats:
         b, end_b = fresh.ask("turn", COUNT, *text, *new)
         fresh.close()
         c, end_c = pieces.ask("turn", 1, *new)
-        for size in (1, 2, 7, 30, COUNT):
-            if end_c.startswith("done count") and len(c) < COUNT:
-                more, end_c = pieces.ask("more", min(size, COUNT - len(c)))
-                c += more
+        # One token at a time, the stop token has never run when the next turn starts. Otherwise a step often ran it by chance.
+        sizes = iter([1] * COUNT if name == "short" else [1, 2, 7, 30, COUNT])
+        while end_c.startswith("done count") and len(c) < COUNT:
+            more, end_c = pieces.ask("more", min(next(sizes), COUNT - len(c)))
+            c += more
         say(a == b and bool(a), f"{name}, turn {n}: {len(text)} tokens kept, {len(new)} new, {len(a)} written, {end}")
         if a != b:
             at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))

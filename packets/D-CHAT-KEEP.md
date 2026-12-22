@@ -124,7 +124,26 @@ Writing speed does not change.
 
 **If a token differs:** first look for a wrong index: the cursor, or a slice of the new ids counted from the wrong start. Then the steps between two turns. Only then doubt "many tokens equal single steps". The branch is not merged with an open difference.
 
+## Results [M]
+
+Each turn of a chat of 3 turns, against a new process that rereads the whole text in a room that just fits:
+
+| Chat | Tokens at the end | Drafting | |
+|---|---:|---|---|
+| short | 310 | RedHatAI, copy only, plain | same tokens |
+| copy: up to 105 guesses per turn kept from copying | 924 | RedHatAI, copy only | same tokens |
+| wrap: past 1,280 | 1,513 | RedHatAI, copy only, plain | same tokens |
+| far: past 4,096 | 4,289 | RedHatAI | same tokens |
+
+- Written in pieces with `more`: the same tokens in all of them.
+- Two builds broken on purpose, one skips the stop token, one keeps tokens past it: both fail the test.
+- Reading before turn 2 of the far chat took 0.29 s. Its first turn read 4,016 tokens in 7.6 s. Single runs, on a warm Mac.
+- In a room of 16,384 tokens, prompts still run 256 at a time.
+- ix-astra tested the same engine code with an own, separate test: same result.
+
+**Open:** cache rows and draft confidence after a second turn (ix-astra), a real chat through ix.py (ix-opus), scripts/gate.sh on the final commit.
+
 ## Not known
 
 - Whether the model was trained with old thinking kept. The template allows it. We have not compared the quality of both.
-- Whether anything outside attention depends on the room. The gate always uses one size, so the test above is needed.
+- Whether the room size could matter on other texts. In the chats above, 8,192 and a room that just fits gave the same tokens.

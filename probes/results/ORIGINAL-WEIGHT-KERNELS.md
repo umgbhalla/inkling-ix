@@ -19,8 +19,10 @@ Written before two results of ours, which come first here.
 
   Fewer bytes help only where memory is the limit. The dense pool ran far below that, so the test could not show the gain. In the engine the dense stage does run near the limit.
   Next: test it inside a whole one-token step. Up to 1.1 ms of 14.5 [E].
-- **The missing time in prompt steps is growth, not a fixed cost:** eight 256-token steps in a row take 442, 466, 490, 509, 523, 527, 530 and 533 ms on the GPU [M, ix-astra, preliminary]. The CPU adds 27 ms in total.
+- **The missing prompt time has two parts.** The first prompt after starting the program costs 178 ms extra, once: 636 against 451 ms for 256 tokens [M, ix-astra, median of 6 pairs]. The cause is open: loading weights or preparing kernels.
+  The rest is growth: eight 256-token steps in a row take 442, 466, 490, 509, 523, 527, 530 and 533 ms on the GPU [M, ix-astra, preliminary]. The CPU adds 27 ms in total.
   The growth levels off after about 1,024 tokens, where the local attention window is full. So attention is the suspect: up to 91 ms per step.
+- **Realistic arithmetic ceiling:** the same mix of fp32 inputs and BF16 weights reaches 10.4 TFLOPS in a longer loop, 8.7 in a short one [M, ix-astra]. MLX is reported at about 10.5 [S].
 
 ## Self-drafting with one loop
 

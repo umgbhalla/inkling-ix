@@ -1,0 +1,38 @@
+probe=ixperf-window-full run=1 clean=0 reasons= other_cpu=102.1%
+wall_s=4.281
+pre_load=2.89 pre_gpu=0 post_load=3.06 post_gpu=0 max_other_cpu=102.1
+on_ac=1 macos=25F84 model=Mac16,6
+codec words=4260416 widths=0..8 mismatches=0
+synthetic N=17 K=2304 raw=78336 packed=64848 bitMism=0
+generated N=2304 K=2304 raw=10616832 packed=8294416 bitMism=0
+  raw reps=36 cold_gpu_us=145.21 cold_wall_us=1767.79 gpu_min=17.63 gpu_p50=17.77 wall_min=22.32 wall_p50=25.01
+  naive reps=36 cold_gpu_us=269.00 cold_wall_us=1180.96 gpu_min=57.24 gpu_p50=57.34 wall_min=61.90 wall_p50=64.62
+  window reps=36 cold_gpu_us=95.96 cold_wall_us=288.46 gpu_min=18.84 gpu_p50=18.98 wall_min=23.96 wall_p50=27.98
+generated N=2304 K=1152 raw=5308416 packed=4147208 bitMism=0
+  raw reps=60 cold_gpu_us=28.00 cold_wall_us=1020.54 gpu_min=10.28 gpu_p50=10.36 wall_min=12.96 wall_p50=13.47
+  naive reps=60 cold_gpu_us=31.21 cold_wall_us=416.12 gpu_min=28.62 gpu_p50=29.21 wall_min=31.26 wall_p50=32.23
+  window reps=60 cold_gpu_us=17.25 cold_wall_us=165.17 gpu_min=12.04 gpu_p50=12.55 wall_min=14.91 wall_p50=15.54
+generated N=1152 K=2304 raw=5308416 packed=4147208 bitMism=0
+  raw reps=60 cold_gpu_us=34.21 cold_wall_us=1111.58 gpu_min=9.17 gpu_p50=9.51 wall_min=12.30 wall_p50=12.75
+  naive reps=60 cold_gpu_us=42.75 cold_wall_us=722.21 gpu_min=29.82 gpu_p50=31.50 wall_min=32.49 wall_p50=34.90
+  window reps=60 cold_gpu_us=16.67 cold_wall_us=231.04 gpu_min=11.53 gpu_p50=11.88 wall_min=14.64 wall_p50=17.91
+layers.10.attn.wq_du.weight N=3072 K=2304 raw=14155776 packed=10630944 bitMism=0
+  raw reps=27 cold_gpu_us=54.75 cold_wall_us=1502.58 gpu_min=21.28 gpu_p50=21.69 wall_min=27.55 wall_p50=28.91
+  naive reps=27 cold_gpu_us=80.21 cold_wall_us=1096.79 gpu_min=75.98 gpu_p50=82.17 wall_min=82.66 wall_p50=89.64
+  window reps=27 cold_gpu_us=32.96 cold_wall_us=650.67 gpu_min=28.00 gpu_p50=29.43 wall_min=33.55 wall_p50=38.72
+layers.10.attn.wo_ud.weight N=2304 K=3072 raw=14155776 packed=10648384 bitMism=0
+  raw reps=27 cold_gpu_us=86.00 cold_wall_us=1476.25 gpu_min=24.46 gpu_p50=25.56 wall_min=30.50 wall_p50=32.40
+  naive reps=27 cold_gpu_us=94.04 cold_wall_us=1133.92 gpu_min=89.72 gpu_p50=99.30 wall_min=95.74 wall_p50=105.53
+  window reps=27 cold_gpu_us=33.25 cold_wall_us=204.04 gpu_min=29.13 gpu_p50=31.16 wall_min=35.28 wall_p50=37.88
+layers.10.attn.wk_dv.weight N=1024 K=2304 raw=4718592 packed=3546520 bitMism=0
+  raw reps=60 cold_gpu_us=22.79 cold_wall_us=603.54 gpu_min=10.05 gpu_p50=11.20 wall_min=12.65 wall_p50=13.85
+  naive reps=60 cold_gpu_us=46.37 cold_wall_us=311.96 gpu_min=35.93 gpu_p50=40.17 wall_min=38.64 wall_p50=43.07
+  window reps=60 cold_gpu_us=19.25 cold_wall_us=128.67 gpu_min=12.84 gpu_p50=14.37 wall_min=15.43 wall_p50=17.00
+layers.10.attn.wr_du.weight N=384 K=2304 raw=1769472 packed=1337912 bitMism=0
+  raw reps=60 cold_gpu_us=17.12 cold_wall_us=629.83 gpu_min=8.52 gpu_p50=9.68 wall_min=11.18 wall_p50=12.36
+  naive reps=60 cold_gpu_us=31.04 cold_wall_us=316.83 gpu_min=20.29 gpu_p50=23.28 wall_min=22.84 wall_p50=25.83
+  window reps=60 cold_gpu_us=15.42 cold_wall_us=172.79 gpu_min=7.92 gpu_p50=9.01 wall_min=10.54 wall_p50=11.62
+unembed.weight N=201024 K=2304 raw=926318592 packed=694483464 bitMism=0
+  raw reps=1 cold_gpu_us=3833.54 cold_wall_us=31393.08 gpu_min=1796.75 gpu_p50=1976.00 wall_min=2072.17 wall_p50=2518.04
+  naive reps=1 cold_gpu_us=19514.38 cold_wall_us=35107.62 gpu_min=4155.75 gpu_p50=4168.87 wall_min=4369.54 wall_p50=4987.88
+  window reps=1 cold_gpu_us=6559.58 cold_wall_us=9279.71 gpu_min=1461.17 gpu_p50=1654.25 wall_min=1787.38 wall_p50=2310.00

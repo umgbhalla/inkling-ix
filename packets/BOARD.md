@@ -69,3 +69,15 @@
 | P-CHUNK-COMPACT | T-HW | ready | - | - |
 | R-OFFLINE | T-SEARCH | ready | - | - |
 | R-MEGAKERNELS | T-SEARCH | ready | - | - |
+| P-HEAD-MASK | T-WEIGHTS | built | - | ix-perf |
+| P-BF16-HIST | T-WEIGHTS | built | - | ix-astra |
+| P-EXPERT-HIST | T-WEIGHTS | ready | - | - |
+| P-BF16-BLOCK | T-WEIGHTS | ready | - | - |
+| P-HEAD-SWEEP | T-WEIGHTS | ready | - | - |
+| P-BLOCKPACK | T-WEIGHTS | built | - | ix-astra |
+| P-BLOCK-GEMV | T-WEIGHTS | built | - | ix-astra |
+| P-FIXED-GEMV | T-WEIGHTS | built | - | ix-astra |
+| P-REF-BF16 | T-REF | ready | - | - |
+| P-HEAD-REDUCE | T-WEIGHTS | ready | - | - |
+| P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |
+| E-DENSE | T-MODEL | built | - | ix-astra |

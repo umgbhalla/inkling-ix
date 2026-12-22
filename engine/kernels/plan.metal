@@ -64,10 +64,10 @@ kernel void plan_rowpair(device const uint *ids [[buffer(0)]], device Tile *tile
     }
     if (e == 0) {
         UNROLL for (uint c = 0; c < 4; c++) {
-            grid[c * 3] = H / (c < 2 ? 16 : 4);  // rows per threadgroup
+            grid[c * 3] = H / (c < 2 ? 16 : THIN_ROWS);  // rows per threadgroup
             grid[c * 3 + 1] = total[c];
             grid[c * 3 + 2] = 1;
-            pairGrid[c * 3] = H / (c < 2 ? 32 : 4);
+            pairGrid[c * 3] = H / (c < 2 ? 32 : THIN_ROWS);
             pairGrid[c * 3 + 1] = total[c];
             pairGrid[c * 3 + 2] = 1;
         }

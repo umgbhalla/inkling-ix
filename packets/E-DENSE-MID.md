@@ -2,8 +2,8 @@
 id:         E-DENSE-MID
 track:      T-MODEL
 module:     engine/kernels/dense.metal and Engine.gemv
-status:     ready
-owner:      -
+status:     claimed
+owner:      ix-astra
 depends:    none
 produces:   Reduce dense projection time above the short-step boundary
 ladder:     L4 [S] measured. Keep the existing per-tile chains, input order and rounding boundaries.

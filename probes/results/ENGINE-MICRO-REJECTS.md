@@ -117,3 +117,11 @@ Fresh worktree `27a39a3`:
 - rejected prompt attention mixed unrolls: score loops u4 / V loops u8 (A: local 1.026/0.999x,
   1.004/0.994x; global 0.996/1.000x, 0.996/1.006x), score u8 / V loops u4 (B: 0.932-0.972x
   across positions) (`METAL-perf2-prompt-attn-mixed-unroll`); kept u8 all five loops.
+
+## 2e6398c reprofile + controller u6/u12 rejection [M]
+
+Fresh worktree `2e6398c`: decode 31 tokens **68.7 tok/s / 14.50 ms GPU**, stages 15.431 ms;
+attention_all 0.793 ms, attn_res 0.545 ms, attn_res_norm 0.443 ms, controller_up 0.298 ms,
+pair_norm 0.233 ms, epilogue 0.210 ms (`METAL-perf2-engine-reprofile-2e6`).
+Rejected controller_up load-loop unroll variants vs u8: u6 0.944-0.949x slower; u12
+1.004-1.047x mixed (`METAL-perf2-controller-u6-u12`, hash-equal); kept u8.

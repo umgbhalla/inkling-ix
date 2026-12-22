@@ -196,3 +196,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-MICRO-REJECTS.md`: 27a39a3 reprofile 69.4 tok/s/14.35ms (controller_up .292ms;
   long 2.77s attention_all 3.642ms); rejected prompt attention mixed unroll (score u4/V u8
   neutral, score u8/V u4 slower).
+- `ENGINE-MICRO-REJECTS.md`: 2e6398c reprofile 68.7 tok/s/14.50ms; rejected controller
+  unroll6 (0.944x) and unroll12 (mixed 1.004-1.047x); kept u8.

@@ -1,0 +1,7 @@
+probe=METAL-perf2-controller-u6-u12 run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn33 && for u in 6 12; do echo ==== u$u; timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/controller_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_2e6/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/stream_cu$u.metallib; done
+wall_s=0.666
+pre_load=2.64 pre_gpu=0 post_load=2.64 post_gpu=0 max_other_cpu=35.3
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=259412220 after=259412120
+leases=gpu

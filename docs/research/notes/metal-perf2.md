@@ -214,3 +214,5 @@ All runtime probes via `probes/harness/ixprobe` GPU lease; no kernel panic.
 - `ENGINE-MICRO-REJECTS.md`: b0eeb15 reprofile 69.7 tok/s/14.29ms, gate 69.0 tok/s/14.48ms
   check .7282/loss 1.1171 vs1.1144 chunk state identical; rejected attention_all local-only
   barrier (neutral/mixed).
+- `ENGINE-MICRO-REJECTS.md`: ebd127d fresh reprofile 68.9 tok/s/14.47ms (long 2.74s
+  attention_all 3.696ms), gates pass.

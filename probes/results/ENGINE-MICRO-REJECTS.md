@@ -185,3 +185,11 @@ Rejected hash-out equal attention_all barrier split (local branch uses mem_threa
 global uses mem_threadgroup|mem_device): neutral/mixed 0.985-1.007x at short/pos512, one
 noisy 0.701x long sample, ~0.99x in repeat (`METAL-perf2-attn-barrier-split`); kept unified
 barrier.
+
+## ebd127d fresh reprofile + gate [M]
+
+Fresh worktree `ebd127d`: decode 31 tokens **68.9 tok/s / 14.47 ms GPU**, stages 15.269 ms
+(attention_all 0.801 ms, attn_res 0.547 ms, attn_res_norm 0.435 ms, controller_up 0.296 ms,
+pair_norm 0.238 ms, epilogue 0.200 ms); long prompt 1196 tokens **2.74 s**, final long-token
+attention_all 3.696 ms. Gate: `IX_CHUNK=1` vs default state identical, `check.py` final y error
+0.7282, `loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.

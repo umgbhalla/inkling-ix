@@ -1,8 +1,8 @@
 # inkling-ix
 
 An inference engine for one model on one computer:
-[Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) on an Apple M4 Max with 64 GB.
-It runs the official weights, is written from scratch in Swift and Metal, and uses Lean 4 to prove that its main shortcuts do not change the output.
+[Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) on an Apple M4 Max with 64 GB. It also runs the Instruct version.
+It runs the official weights, is written from scratch in Swift and Metal, and uses Lean 4 to prove, on models of the code, that its main shortcuts do not change the output.
 
 **Status:** works end to end, greedy output only. Built for and tested on this one Mac.
 
@@ -13,6 +13,7 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 | Writing, short text | 32 tokens/s | **73 tokens/s** | 42.6 |
 | Writing, 65,536 tokens into a text | 22 | **45 tokens/s** (GPU time) | not measured |
 | Writing 8 texts at once, in total | not possible | **235 tokens/s** (29 per text) | not measured |
+| Writing with the **Instruct** model and its published drafter, first 128 tokens of 14 prompts | not possible | **121 tokens/s** on chat, **139** on code | not measured |
 | Writing text that repeats itself | 32 | **81 to 166 tokens/s** in the main test | not measured |
 | Reading a 1,208-token prompt | 49 | **636 tokens/s** | 360 |
 | Loss against our slow CPU reference | | **−0.0030 ± 0.0064 nats**: no visible loss | not measured |
@@ -20,6 +21,7 @@ It runs the official weights, is written from scratch in Swift and Metal, and us
 All measured here [M]. Elsewhere, [S] means from a source and [E] estimated.
 "First version" is the first one that could do the job, so 22 at 65,536 tokens is from today, not from the first day.
 llama.cpp ran an NVFP4 file with an 8-bit attention and output head, so it did not use exactly the same weights.
+All rows are for Base unless they say Instruct. Over whole Instruct answers of 1,609 to 3,000 tokens the gain is smaller and depends on how warm the Mac is: from 56 → 51 to 46 → 71 tokens/s ([details](probes/instruct/README.md)).
 The speed at 65,536 tokens was timed with empty caches: it says nothing about quality there. Accuracy has been checked on 1,600 tokens.
 
 **What made the difference**
@@ -29,6 +31,7 @@ The speed at 65,536 tokens was timed with empty caches: it says nothing about qu
 3. **Experts for many readers.** One kernel for 32 rows on prompts, another for one to four readers.
 4. **Dense weights in 12 bits, without loss.** 1.29 GB becomes 1.03 GB, and every value is checked.
 5. **Attention in blocks** for long texts: all GPU cores work, and keys are read once instead of three times.
+6. **A drafter trained for the right model.** The published DFlash2 only breaks even on Base. On Instruct, which it was trained for, it adds about 65% on chat and 90% on code over the first 128 tokens. Every token stays the same.
 
 ### What Lean did here
 
@@ -36,9 +39,9 @@ The speed at 65,536 tokens was timed with empty caches: it says nothing about qu
 
 | Use | What it gave us |
 |---|---|
-| **Allow a shortcut** | An output word skipped by the table cannot win, given its error bounds. Guessing ahead prints the plain text however bad the guesses, if a step over many tokens equals single steps. Texts written together cannot change each other, if each has its own state. 12-bit packing gives back every value. Matrix products are the same for many tokens as for one |
+| **Allow a shortcut** | An output word skipped by the table cannot win, given its error bounds. Guessing ahead prints the plain text however bad the guesses, if a step over many tokens equals single steps. Texts written together cannot change each other, if each has its own state. 12-bit packing gives back every value. Matrix products are the same for many tokens as for one, given two measured facts: how the matrix instruction adds, and that the compiler keeps the order |
 | **Allow a change of order** | Attention in blocks of 4,096 changes nothing up to 4,096 tokens, for any rounding, and counts every position exactly once beyond |
-| **Show the limit** | One token at a time cannot pass 105 tokens/s on this Mac if it reads all its weights from memory. That is why we work on several tokens per step |
+| **Show the limit** | One token at a time cannot pass 105 tokens/s on this Mac if it reads all its weights from memory, with dense weights in 16 bits. With 12 bits the same sum gives about 117 [E]. That is why we work on several tokens per step |
 | **Find bugs** | Writing down the assumptions of the drafting proof exposed a bug in the program that no test had hit |
 
 **What Lean does not do here:** it does not verify the Swift and Metal code itself. The proofs are about models of the code, written by hand. The link is made by tests:
@@ -66,12 +69,24 @@ To write several texts at once, put the path of one token id file per line in LI
 `engine/build/ix together MODEL.safetensors LIST COUNT`. Up to 8 share every step, and each comes out as if it ran alone.
 This is the Base model. It continues text and does not follow instructions.
 
+**To ask questions, use the Instruct model** with [its drafter](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2). The setup takes about 3 minutes, trains nothing, and keeps its files apart in `engine/build-instruct`:
+
+```sh
+CHAT=/path/to/Inkling-2-Mini; DRAFTER=/path/to/Inkling-2-Mini-DFlash2/model.safetensors
+
+bash engine/setup_instruct.sh $CHAT $DRAFTER
+IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat $CHAT "How does a hash map handle collisions?"
+```
+
+It thinks first, then answers. `--effort 0` asks for the least thinking.
+
 | Setting | Effect |
 |---|---|
 | `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
 | `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
-| `IX_DRAFTER=file` | Turns on the neural drafter. Off by default, about break-even on Base. Needs a table from `engine/build_drafter.py` |
+| `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Needs a table: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
+| `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
 
 Other commands (profile, trace, state and more) are listed at the top of [engine/main.swift](engine/main.swift).
 
@@ -88,7 +103,7 @@ flowchart LR
   D --> O["Tokens to text"]
   D -->|"next token"| D
   SSD[("SSD<br/>19.5 GB weights")] -->|"mapped, not copied"| W[("Unified memory<br/>weights")]
-  W -->|"about 5 GB read per token"| G["GPU<br/>48 layer visits"]
+  W -->|"about 4.5 GB read per token"| G["GPU<br/>48 layer visits"]
   K[("Attention memory<br/>40 rings, 8 growing")] <--> G
   P --> G
   D --> G
@@ -101,7 +116,7 @@ flowchart LR
   class SSD,W,K mem
 ```
 
-The engine is about 1,400 lines of Swift and 1,900 lines of Metal. [engine/README.md](engine/README.md) lists what each file holds.
+The engine is about 1,700 lines of Swift and 2,500 lines of Metal. [engine/README.md](engine/README.md) lists what each file holds.
 
 ## The model
 
@@ -170,8 +185,8 @@ Every equation, with rounding and sources: [spec/refmath.md](spec/refmath.md).
 
 ## The shortcuts
 
-Memory sets the limit for one token at a time. At 500 GB/s and 5.03 GB per token, that is 99 tokens/s [E].
-The engine reaches 69. Going further means reading fewer bytes, or letting several tokens share one read.
+Memory sets the limit for one token at a time. At 500 GB/s and about 4.5 GB per token, that is about 111 tokens/s [E].
+The engine reaches 73 [M]. Going further means reading fewer bytes, or letting several tokens share one read.
 
 ### 1. Skip output rows that cannot win
 
@@ -218,7 +233,7 @@ Details: [probes/chunk-mm/README.md](probes/chunk-mm/README.md).
 
 ### 3. Guess ahead, then check
 
-A step over 8 tokens takes about 42 ms, against 15 ms for one [M]. So it pays when a step yields about 3 tokens or more.
+A step for 8 texts takes about 34 ms, against 14 ms for one token, from the speeds above [E]. A step over 8 guesses should cost about the same; it was not timed again. So it pays when a step yields about 3 tokens or more.
 
 ```mermaid
 sequenceDiagram
@@ -237,7 +252,7 @@ sequenceDiagram
 A guess is kept only if the engine would have picked the same token. A bad guess costs time and never changes the text.
 
 - **Copying** (on by default): used when the last 8 tokens appeared before. 2.0 to 2.8 times faster on repeating text, no change on fresh text [M].
-- **Neural drafter** (off by default): the published one was trained for the Instruct model. On Base it gains about 1.5% on fresh text [E].
+- **Neural drafter** (off by default): the published one was trained for the Instruct model. There it writes the first 128 tokens at 121 to 139 tokens/s instead of 72 to 74, on 14 of 14 prompts [M]. On Base it gains about 1.5% on fresh text [E].
 
 ### 4. Memory that wraps around
 
@@ -291,14 +306,14 @@ flowchart TB
 |---|---|---|
 | 4-bit rounding picks the nearest value, in 32-bit floats | proved | [QuantE2M1](lean/spec/IxSpec/QuantE2M1.lean) |
 | Matrix products: many tokens equal one at a time, for any rounding | proved, from the measured facts | [SumOrder](lean/spec/IxSpec/SumOrder.lean) |
-| One token at a time stays below 105 tokens per second, with any mix of GPU, CPU and NPU | proved, if a step reads all its weights from memory at the measured speed | [Engine](lean/spec/IxSpec/Engine.lean) |
-| A 4-bit expert sum is an exact 64-bit integer, in any order of additions | proved, not used by a kernel yet | [ExactExpert](lean/spec/IxSpec/ExactExpert.lean) |
-| Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
+| One token at a time stays below 105 tokens per second, with any mix of GPU, CPU and NPU | proved for dense weights in 16 bits, if a step reads all its weights from memory at the measured speed. Not redone for 12 bits | [Engine](lean/spec/IxSpec/Engine.lean) |
+| A 4-bit expert sum, before its two final factors, is an exact 64-bit integer, in any order of its blocks | proved, not used by a kernel yet | [ExactExpert](lean/spec/IxSpec/ExactExpert.lean) |
+| Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time, each token reads only its window, the GPU repeats itself, and a step's token numbers do not change before it ran | [DraftLoop](lean/spec/IxSpec/DraftLoop.lean) |
 | Several texts at once: each ends as if it ran alone, whatever the schedule | proved, if each text has its own state | [Together](lean/spec/IxSpec/Together.lean) |
 | Global attention in blocks: no change up to 4,096 positions, every position counted once beyond | proved | [Blocks](lean/spec/IxSpec/Blocks.lean) |
-| 12-bit packing gives back every value | proved | [RowWindow](lean/spec/IxSpec/RowWindow.lean) |
+| 12-bit packing gives back every value of a row whose exponents span at most 16 values. Other rows stay unpacked | proved | [RowWindow](lean/spec/IxSpec/RowWindow.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](lean/spec/IxSpec/NoLoss.lean), [SumError](lean/spec/IxSpec/SumError.lean) |
-| Compiled chunk kernels of a layer visit: many tokens equal one at a time | checked symbolically at key sizes and positions, without the tile planner | [checker](checker/README.md) |
+| Compiled chunk kernels of a layer visit: many tokens equal one at a time | checked symbolically at key sizes and positions. Not covered: the tile planner, attention in blocks. The checks of chunk attention are from before it worked in blocks | [checker](checker/README.md) |
 | The whole engine: many tokens equal one at a time | tested | [Checking a change](#checking-a-change) |
 | The engine computes the published model | tested on one text | [Accuracy](#accuracy) |
 
@@ -365,7 +380,7 @@ flowchart LR
 | 10 | Changing only the order of additions moves predictions as far as the reference does. [Evidence](probes/results/LONG-ACCURACY.md) | A control run next to every long accuracy test | The gap to the reference is explained, no visible loss |
 | 11 | Writing down the assumptions of a proof exposes host bugs | Drafting loop proved. Each step now owns its token numbers | One bug fixed that no test had hit |
 | 12 | Kernels re-read the same values, and prompt chunks sent one GPU command per token | Values kept in registers, loops unrolled, one command per chunk | Writing 66.5 → 69, prompts 401 → 430 tokens/s, then about 7% less prompt time in a paired test |
-| 13 | Experts with many readers in a prompt chunk were served 8 rows at a time | 32 rows per group, with the tile plan proved to write every row once | 1,208-token prompt 2.49 → 1.90 s, 485 → 636 tokens/s, same tokens |
+| 13 | Experts with many readers in a prompt chunk were served 8 rows at a time | 32 rows per group, with each result of a tile proved to have exactly one writer | 1,208-token prompt 2.49 → 1.90 s, 485 → 636 tokens/s, same tokens |
 | 14 | 81% of the dense attention rows fit in 12 bits per value without loss | Packed copy, every value checked when it is built | Writing 68 → 73 tokens/s, same tokens |
 | 15 | A step for 8 tokens costs about 3 single steps, and nothing ties those tokens to one text | One set of caches per text. [Proof](lean/spec/IxSpec/Together.lean) that the schedule cannot change a text | 8 texts at once: 212 tokens/s in total |
 | 16 | Experts with one to four readers fetched their inputs again for every row | Two rows per thread share one read | 8 texts at once 212 → 235 tokens/s, same tokens |
@@ -485,6 +500,8 @@ The specs were written before the engine and describe more than is built, includ
 ## What is missing
 
 - **Accuracy past 1,600 tokens.** Speed is measured up to 65,536, quality is not. An 8,000-token prompt was read at 320 to 380 tokens/s on a warm Mac; longer prompts are not timed.
+- **Instruct checks.** Its tokens are the same with and without drafting, but its loss against the CPU reference and the quality of its answers were not measured. One question at a time, no conversations.
+- **Speed when warm.** Long runs heat the Mac and slow down, plain writing from 73 to as low as 46 tokens/s.
 - **Sampling.** The engine always picks the top token.
 - **Proofs for attention, norms and controllers.** Tested only.
 - **A link from Lean to the real code.** Either generate the kernels from the spec or check them against it automatically.

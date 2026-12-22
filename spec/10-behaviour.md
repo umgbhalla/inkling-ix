@@ -1,5 +1,7 @@
 # 10. Behaviour
 
+**Planned, not built.** The commands that exist today are listed in [engine/main.swift](../engine/main.swift). The engine is greedy only: no temperature or seed.
+
 ## CLI
 | Command | Behaviour |
 |---|---|

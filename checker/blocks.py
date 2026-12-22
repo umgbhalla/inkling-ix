@@ -29,7 +29,7 @@ def experts(M, nv, users, count, cols, row_group, name="expert", threads=32, fil
     per_slot, E, kind = int(cols != H), 77, "nvfp4" if nv else "mxfp8"
     items = [t * 8 + t * 3 % 8 for t in range(count)]; items += [items[-1]] * (16 - count)
     a, b = Memory("y"), Memory("y"); w = dict(codes=codes, scales=scales, amax=amax, denom=denom, fp8=fp8)
-    rows = rows or (16 if users >= 8 else 4)
+    rows = rows or (16 if users >= 8 else 8)
     launch(M[file], f"{name}_{kind}_{users}", dict(w, tiles=constants(E, count, *items), x=x, y=a, a=(cols, per_slot, S)), [(row_group, 0)], threads)
     for item in items[:count]:
         t, slot = divmod(item, 8); ids = constants(*[E if k == slot else 5 for k in range(8)])
@@ -73,7 +73,7 @@ def cases(M):
     for nv in (True, False):
         for users in (2, 4, 8, 16):
             for cols in (H, 1152):
-                last = H // (16 if users >= 8 else 4) - 1
+                last = H // (16 if users >= 8 else 8) - 1
                 yield f"experts, {'4' if nv else '8'}-bit, tile of {users}, {cols} columns", lambda: total(
                     experts(M, nv, users, users, cols, last), experts(M, nv, users, users - 1, cols, 0))
     yield "4-bit activation rounding, rows of 2,304", lambda: per_token(M, "moe", "quant_nvfp4", dict(x=IN("x")), ("y",), [0], 144)

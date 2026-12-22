@@ -5,6 +5,8 @@ Probes: `probes/prv/metal_counters.swift` (public Metal API, allocation-only, no
 `probes/prv/gpu_rawcounter_probe.m` (read-only `GRCCopyAllCounterSourceGroup`), plus read-only inventory
 `probes/results/private/AGXGPURawCounter.txt`, `GPURawCounter.txt`, `GPUInfo.txt`.
 
+The raw dumps are no longer in the repository: nothing in the engine used them. The programs in `probes/prv` write them again.
+
 ## Public Metal counter sets [M]
 `MTLCreateSystemDefaultDevice()` → `Apple M4 Max`, registryID `4294968426`, supports Apple7/8/9 families.
 - `device.counterSets` count = **1**:

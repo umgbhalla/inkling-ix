@@ -1,0 +1,5 @@
+prompt,order,prompt_tokens,written,tokens,plain,copy,dflash2,request_plain,request_copy,request_dflash2
+mt128,dflash2 plain copy,56,1609,same,65.4,65.2,81.6,64.8,64.6,80.6
+hashmap,copy dflash2 plain,34,3000,same,46.4,56.5,70.5,46.3,56.3,70.2
+mt125,plain copy dflash2,37,3000,same,56.3,54.5,51.4,56.1,54.3,51.2
+mt125,dflash2 plain copy,37,3000,same,61.4,47.5,85.6,61.1,47.3,85.1

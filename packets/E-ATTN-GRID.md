@@ -28,7 +28,7 @@ are unchanged. Older libraries use the prior per-token dispatches.
 
 For a chunk of 256 tokens [S] across 48 visits [S], the two stages
 need 96 dispatches in place of 24,576 [S]. The measured benefit is CPU
-encoding time. The one-token path still uses `attention_all`.
+encoding time. The one-token path still uses `attention_all`. Since then, global visits past 4,096 positions [S] use `attention_blocks`.
 
 ## CPU measurements
 

@@ -19,8 +19,8 @@ struct CopyDraft {
         }
     }
 
-    /// Guesses for one step, more after a longer match. Small steps are dear: 4 tokens cost about 2.3 single steps,
-    /// 8 about 3.8 [M], so short matches are not worth a try.
+    /// Guesses for one step, more after a longer match. Small steps are dear: 4 tokens cost about 1.8 single steps,
+    /// 8 about 2.7 [M], so short matches are not worth a try.
     func guesses(limit: Int) -> [Int] {
         let want = min(limit, match < 8 ? 0 : match < 16 ? 3 : match < 32 ? 7 : match < 48 ? 15 : KVLayout.draft - 1)
         var out: [Int] = []

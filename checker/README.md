@@ -11,11 +11,14 @@ bash engine/build.sh
 python3 checker/dense.py engine/build/dense.air                                # 3 minutes, --quick: 1 minute
 python3 checker/attention.py engine/build/attention.air engine/build/stream.air # 13 minutes on a slow core, --quick: 95 seconds. Add part of a case name to run only that
 python3 checker/blocks.py engine/build                                         # 7 minutes. Add -experts to skip those: 1 minute
-python3 checker/packed.py engine/build/dense.air engine/build/attention.air whole.air  # 10 seconds. Two broken packings must be caught
+python3 checker/packed.py engine/build/dense.air engine/build/attention.air engine/build/whole.air  # 10 seconds. Two broken packings must be caught
 python3 checker/sabotage.py engine/build                                       # nine broken kernels and eleven uses of unset memory must be rejected
 ```
 
 ## Results, 2026-12-22 [M]
+
+The `attention_chunk` rows below are from before it added up in blocks. `attention.py` cannot read the new kernel yet: it stops at `llvm.memset` and `switch`.
+The gate still compares whole runs byte by byte.
 
 | Claim | Checked | Result |
 |---|---|---|
@@ -48,5 +51,7 @@ These are checks at the listed sizes and positions, not proofs for all of them.
 
 - **The tile planner** (`plan_experts`). It uses atomics. The expert checks take its tiles as given.
 - **The output head.**
+- **The planner for large prompt chunks** (`plan_rowpair` in [plan.metal](../engine/kernels/plan.metal)). Its 32-row expert kernels ([rowpair.metal](../engine/kernels/rowpair.metal)) gave the same formulas in 8 of 8 cases [M], but the commands above do not run them yet.
+- **Global attention of one token past 4,096 positions** (`attention_blocks` and `attention_join` in [attention_far.metal](../engine/kernels/attention_far.metal)).
 - Block mixing (`attn_res`), `attn_res_norm`, `controller_up` and `embed`: one kernel serves both paths, called once per token, so there is no pair to compare.
 - That `Engine.swift` calls the kernels in this order with these buffers. The GPU state test in `scripts/gate.sh` covers that.

@@ -2,7 +2,7 @@
 id:         E-RES-GRID
 track:      T-MODEL
 module:     engine residual mixing
-status:     built
+status:     rejected
 owner:      ix-astra
 depends:    E-LONG-GRID
 produces:   Test packing independent attention residual groups into one dispatch.

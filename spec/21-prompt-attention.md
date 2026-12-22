@@ -73,7 +73,7 @@ It needs: the proof of the new order, a loss test, new recorded outputs, and a o
 2. A with 4 tokens.
 3. B only if A stays above 50 ms, because B touches the one-token path.
 
-A failed its stop test at 2 and at 4 tokens. `narrow.metal` ruled out far reads. Next is one isolated kernel for B, timed before any proof or loss test.
+A failed its stop test at 2 and at 4 tokens. `narrow.metal` ruled out far reads. B was then built and **stopped**: about 4 times faster on prompt chunks alone, but its one-token form was slower, 61.6 against 69.1 tok/s [M]. See the [results](../probes/attention-lab/RESULTS.md).
 
 ## What it is worth
 

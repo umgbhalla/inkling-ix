@@ -1,4 +1,0 @@
-2026-12-21 18:23:18.417 gpu_rawcounter_probe[24058:76017826] Error, registring service 0x2a03! (Error Domain=GPURawCounterErrorDomain Code=-1 "Fail to instantiate AGXGPURawCounterSourceGroup" UserInfo={NSLocalizedDescription=Fail to instantiate AGXGPURawCounterSourceGroup})
-metal device: Apple M4 Max
-GPURawCounter framework loaded; GRCCopyAllCounterSourceGroup=0x1b90d7d08 WithError=0x1b90d7d58
-source groups: 0

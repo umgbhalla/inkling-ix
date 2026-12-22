@@ -1,5 +1,6 @@
 # Built by our scripts, never by hand
 /engine/build/
+/engine/build-instruct/
 /vectors/
 lean/**/.lake/
 __pycache__/

@@ -1,5 +1,7 @@
 # Packet board
 
+`built` here means finished and merged into main. It does not mean that the engine uses the result. Rows marked `draft` or `ready` with no owner were planned and never claimed. The engine has its own attention kernels.
+
 | Id | Track | Status | Depends | Owner |
 |---|---|---|---|---|
 | C-STRUCT | contract | ready | — | — |
@@ -84,6 +86,6 @@
 | P-NVFP4-GEMV | T-WEIGHTS | built | - | ix-astra |
 | E-DENSE | T-MODEL | built | - | ix-astra |
 | E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |
-| E-RES-GRID | T-MODEL | built | E-LONG-GRID | ix-astra |
+| E-RES-GRID | T-MODEL | rejected | E-LONG-GRID | ix-astra |
 | P-AIR-GRID | T-HW | built | P-CHUNK-COMPACT | ix-astra |
 | P-AIR-FMA | T-HW | built | P-AIR-GRID | ix-astra |

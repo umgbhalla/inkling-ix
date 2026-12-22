@@ -1,4 +1,4 @@
-// The local review binary may use rows approved by the offline preparation tool.
+// The optional 12-bit dense weights, built and checked by build_packed.py. Without them the engine reads the original weights.
 // Receipt and independent files must come from a trusted, immutable local installation.
 // Changing an identity invalidates the optional table until it is prepared again.
 import Foundation

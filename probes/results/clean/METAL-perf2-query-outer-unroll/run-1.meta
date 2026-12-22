@@ -1,0 +1,7 @@
+probe=METAL-perf2-query-outer-unroll run=1 clean=1 reasons=none
+cmd=bash -c cd /Users/umang/hub/umgbhalla/inkling-ix-attn24 && for u in 2 4; do echo ==== u$u; for args in '384 0' '900 1' '1100 1'; do timeout 25 /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/query_ab /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/base_642/ix.metallib /private/var/folders/p9/5sw8x15s1rgclx3788hckk3w0000gn/T/opencode/attn_qu$u.metallib $args; done; done
+wall_s=0.988
+pre_load=1.98 pre_gpu=0 post_load=1.98 post_gpu=0 max_other_cpu=100
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=258583392 after=258583144
+leases=gpu

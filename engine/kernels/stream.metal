@@ -44,6 +44,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]) / 48.0f;
     threadgroup float4 part[24][5];
     float3 x[5];
+    #pragma clang loop unroll_count(4)
     for (uint n = 0; n < a.nsrc; n++) {
         device const float *s = R + a.src[n] * H;
         x[n] = float3(s[c.x], s[c.y], s[c.z]);
@@ -103,6 +104,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (many) {
         float3 o0 = 0, o1 = 0, o2 = 0;
+        #pragma clang loop unroll_count(4)
         for (uint n = 0; n < a.nsrc; n++) {
             float3 p = pS[n].xyz;
             o0 += p.x * x[n];
@@ -116,6 +118,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         }
     } else if (two) {
         float3 o0 = 0, o1 = 0;
+        #pragma clang loop unroll_count(4)
         for (uint n = 0; n < a.nsrc; n++) {
             float2 p = pS[n].xy;
             o0 += p.x * x[n];
@@ -127,6 +130,7 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         }
     } else {
         float3 o0 = 0;
+        #pragma clang loop unroll_count(4)
         for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
         for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
     }
@@ -253,6 +257,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f;
     threadgroup float4 part[24][6];
     float3 x[5];
+    #pragma clang loop unroll_count(4)
     for (uint n = 0; n < a.nsrc; n++) {
         device const float *s = R + a.src[n] * H;
         x[n] = float3(s[c.x], s[c.y], s[c.z]);
@@ -290,6 +295,7 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float3 o0 = 0;
+    #pragma clang loop unroll_count(4)
     for (uint n = 0; n < a.nsrc; n++) o0 += pS[n].x * x[n];
     threadgroup float uS[H];
     uS[c.x] = o0.x / zS;

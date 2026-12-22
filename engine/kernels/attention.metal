@@ -17,13 +17,23 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
                      uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
     uint t = group / 8, head = group % 8, c = head * 128 + tid, pos = a.pos + t, at = t * a.stride;
     float2 now = float2(kraw[at + c], vraw[at + c]), acc = 0;
-    for (uint i = 0; i < 4; i++) {
-        uint lag = a.dynamic ? i : 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
-        float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
-        float2 w = a.dynamic
-            ? float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag], widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag])
-            : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
-        acc += w * x;
+    if (!a.dynamic) {
+        #pragma clang loop unroll(full)
+        for (uint i = 0; i < 4; i++) {
+            uint lag = 3 - i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
+            float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
+            float2 w = float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
+            acc += w * x;
+        }
+    } else {
+        #pragma clang loop unroll(full)
+        for (uint i = 0; i < 4; i++) {
+            uint lag = i, old = ((pos - lag) % PAST) * H + c, in = at - lag * a.stride + c;
+            float2 x = lag == 0 ? now : lag <= t ? float2(kraw[in], vraw[in]) : float2(khist[old], vhist[old]);
+            float2 w = float2(widen(kw[lag * 1024 + c]) + ktap[at + head * 4 + lag],
+                              widen(vw[lag * 1024 + c]) + vtap[at + head * 4 + lag]);
+            acc += w * x;
+        }
     }
     float2 y = (acc + now) / (a.dynamic ? 3.0f : sqrt(5.0f));
     y = float2(bf(y.x), bf(y.y));
@@ -61,6 +71,7 @@ kernel void query(device const float *qraw [[buffer(0)]], device const float *re
     for (uint d = 0; d < 16; d++) { r[d] = rel[head * 16 + d] * widen(rscale[head * 16 + d]); s += r[d] * r[d]; }
     float gain = clip_gain(s, REL_LIMIT);
     for (uint d = 0; d < 16; d++) { r[d] = bf(r[d] * gain); r[d] = tau > 0 ? bf(r[d] * tau) : r[d]; }
+    #pragma clang loop unroll_count(2)
     for (uint dist = tid; dist <= min(a.pos, 1023u); dist += 128) {
         float b = 0;
         for (uint d = 0; d < 16; d++) b += r[d] * widen(proj[d * 1024 + dist]);
@@ -84,7 +95,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     float top = -INFINITY;
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
-        #pragma clang loop unroll_count(4)
+        #pragma clang loop unroll_count(8)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
@@ -94,13 +105,13 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
         }
     } else {
         uint j = a.first + sg;
-        #pragma clang loop unroll_count(4)
+        #pragma clang loop unroll_count(8)
         for (; j + 1024 <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
         }
-        #pragma clang loop unroll_count(4)
+        #pragma clang loop unroll_count(8)
         for (; j <= a.pos; j += 8) {
             float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
@@ -114,7 +125,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
     float4 acc = 0;
     if (!a.dynamic) {
         uint row = (a.first + sg) % RING;
-        #pragma clang loop unroll_count(4)
+        #pragma clang loop unroll_count(8)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
@@ -123,7 +134,7 @@ kernel void attention(device const float4 *q [[buffer(0)]], device const ushort4
             if (row >= RING) row -= RING;
         }
     } else {
-        #pragma clang loop unroll_count(4)
+        #pragma clang loop unroll_count(8)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
             float e = exp(mine[j - a.first] - top);
             z += e;
@@ -251,6 +262,7 @@ kernel void attention_all(
             r[d] = bf(r[d] * rgain);
             if (a.tau > 0) r[d] = bf(r[d] * a.tau);
         }
+        #pragma clang loop unroll_count(2)
         for (uint dist = tid; dist <= activeDist; dist += 256) {
             float b = 0;
             #pragma clang loop unroll(full)

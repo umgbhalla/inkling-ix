@@ -170,3 +170,20 @@ Rebased cleanly; verified against baseline `0e9ba72` (`METAL-perf2-engine-newgat
 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
 In the same clean run: BASE 67.0 tok/s / 14.93 ms GPU vs NEW **68.1 tok/s / 14.66 ms**
 (-0.27 ms, +1.1 tok/s).
+
+## 8. Raise attn_res/attn_res_norm nsrc/output loop unroll from 2 to 4 [M]
+
+Changed the six `unroll_count(2)` pragmas in `attn_res`/`attn_res_norm` (nsrc source loops in
+each kernel + output accumulation loops in attn_res) to `unroll_count(4)`. Hash-equal isolated
+ABBA vs `079666c` (`METAL-perf2-attnres-u4`, 2 runs):
+```
+res2 1.024x / 1.020x, res3 1.011x / 1.012x, norm 1.023x / 1.022x
+HASH res2/res3/norm true in both runs
+```
+Engine gates vs `079666c` (`METAL-perf2-engine-attnres-u4-gate`): `TRACE_IDENTICAL=0`,
+`IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB),
+`LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py` final y error 0.7282; `engine/loss.py`
+1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+Latest clean profile at `079666c` (`METAL-perf2-engine-reprofile-079`): 68.5 tok/s /
+14.53 ms GPU, attention_all 1.022 ms, attn_res 0.587 ms, attn_res_norm 0.470 ms,
+controller_up 0.364 ms, epilogue 0.235 ms.

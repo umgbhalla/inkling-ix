@@ -158,3 +158,66 @@ error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top 
 KL 0.00318. Sequential prompt profile pair was invalidated by heavy clock drift (all stages,
 including unchanged attention_all, slowed ~20% in the second run); the isolated hash-equal
 ABBA and byte-identical long state are the evidence.
+
+## 6. Prompt attention unroll_count(8), attention_all kept at 4 [M]
+
+Raised only the prompt `attention` phase-2 loops to `#pragma clang loop unroll_count(8)`
+while keeping decode `attention_all` at unroll 4 (full-attention unroll8 had regressed short
+decode 0.960-0.969x). Output-hash-equal isolated ABBA vs `77131cc`
+(`METAL-perf2-prompt-attn-u8-mix`, 2 runs):
+```
+pos384 dyn0 1.027x / 1.045x, pos1100 dyn0 1.022x / 1.034x,
+pos900 dyn1 1.097x / 1.047x, pos1200 dyn1 1.066x / 0.996x
+HASH_OUT_EQUAL true in all eight
+```
+`attention_all` phase-1 KV 4-tap loop hoist+full unroll was hash-equal but neutral
+(0.999-1.010x, `METAL-perf2-attn-phase1-hoist`); rejected.
+
+## 7. attn_res / attn_res_norm source/output loop unroll_count(2) [M]
+
+Added `#pragma clang loop unroll_count(2)` to the `nsrc` source loops and output accumulation
+loops in `attn_res` and `attn_res_norm` (the 24-part sum already unroll-full). Hash-equal
+isolated ABBA vs `77131cc` (`METAL-perf2-attnres-loops-u2`, 2 runs):
+```
+res2 1.021x / 1.117x, res3 1.005x / 1.027x, norm 1.022x / 1.039x
+HASH res2/res3/norm true in both runs
+```
+
+Combined engine gates vs `77131cc` (`METAL-perf2-engine-promptu8-attnresu2-gate`):
+`TRACE_IDENTICAL=0`, `IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state),
+`LONG_DECODE_IDS_IDENTICAL=0`, `engine/check.py` final y error 0.7282, `engine/loss.py`
+1.1171 vs ref 1.1144 nats, top-1 0.840, same top token 1.000, KL 0.00318.
+Clean profile at `77131cc` (`METAL-perf2-engine-reprofile-771`): 67.9 tok/s / 14.65 ms GPU,
+attention_all 1.006 ms (48x21.0us), attn_res 0.508 ms, attn_res_norm 0.410 ms. Paired A/B
+runs after that hit heavy system throttling (~38-45 tok/s, and `METAL-perf2-engine-u4-short-ab`
+did too); isolated hash-equal ABBA + full gates are the evidence.
+
+## 8. Rebase onto `76c31ea` (DFlash2 drafter merge) [M]
+Rebased cleanly; re-verified against baseline `76c31ea`
+(`METAL-perf2-engine-newgate5-promptu8`): `TRACE_IDENTICAL=0`, `IDS_MATCH=0`,
+`LONG_STATE_IDENTICAL=0` (1208-token state), `LONG_DECODE_IDS_IDENTICAL=0`;
+`engine/check.py` final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1
+0.840, same top token 1.000, KL 0.00318. (The paired decode timing in that probe was
+invalidated by a sudden ~2x system throttling during the NEW run; gates are the evidence.)
+
+## 9. `kv_store` prompt kernel: hoist dynamic branch + unroll 4-tap loop [M]
+
+`kv_store` (prompt chunk path, 8*n groups x128) had per-tap `a.dynamic` ternaries in the
+4-tap conv loop. Split local/global loops, hoisted `a.dynamic`, and added
+`#pragma clang loop unroll(full)`. Per-tap tap order, source selection (`now`, chunk input,
+or history ring by `((pos-lag)%PAST)*H+c`), weights, division, bf rounding and simd
+reduction are unchanged.
+
+Output-hash-equal isolated ABBA (`kv_store_ab.swift`, K/V hash, base `715ba11`, 2 runs,
+`METAL-perf2-kvstore-hoist`):
+```
+run1: dyn0 19.15->18.12 us (1.057x), dyn1 23.33->21.13 us (1.104x)
+run2: dyn0 21.33->20.51 us (1.040x), dyn1 26.15->24.20 us (1.081x)
+HASH_KV_EQUAL true for all four
+```
+Engine gates vs `715ba11` (`METAL-perf2-engine-kvhoist-gate`): `TRACE_IDENTICAL=0`,
+`IDS_MATCH=0`, `LONG_STATE_IDENTICAL=0` (1208-token state 242 MB, exercises local and global
+chunk kv_store across ring wrap / >1024), `LONG_DECODE_IDS_IDENTICAL=0`; `engine/check.py`
+final y error 0.7282; `engine/loss.py` 1.1171 vs ref 1.1144 nats, top-1 0.840, same top token
+1.000, KL 0.00318. Latest profile at `715ba11` (`METAL-perf2-engine-reprofile-715`):
+67.5 tok/s / 14.74 ms GPU, attention_all 1.004 ms.

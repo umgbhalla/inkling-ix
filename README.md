@@ -431,6 +431,7 @@ The specs were written before the engine and describe more than is built, includ
 | [13-research-gaps](spec/13-research-gaps.md) | What is not known yet |
 | [14-attention](spec/14-attention.md) | Attention shortcuts |
 | [17-strategy](spec/17-strategy.md), [18-moonshots](spec/18-moonshots.md) | Strategy, ideas and their results |
+| [19-compounding](spec/19-compounding.md) | The next big changes, and the proof rule each must pass |
 
 </details>
 

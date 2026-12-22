@@ -53,3 +53,4 @@
 | R-HEAD-PACK | T-REF | built | - | ix-astra |
 | E-THIN-DENSE | T-MODEL | built | - | ix-astra |
 | P-STEP-COST | T-HW | built | - | ix-astra |
+| E-STEP-GRID | T-MODEL | built | - | ix-astra |

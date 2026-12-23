@@ -37,6 +37,7 @@ final class Drafter {
     var taps: [Int: Int] { shape.taps }
     private static let featRows = 512, kvRows = 4096, buckets = 1024  // FEATS, ROWS, BUCKETS in kernels/drafter.metal
     private let rowFloats: Int  // a token's features, two hidden states, keys, values
+    private let sampling: Sampling?
     private let w: Weights, target: Weights, pipes: [String: MTLComputePipelineState], queue: MTLCommandQueue
     /// Rank-512 stand-in for the output head (build_drafter.py): 512 directions x H, then every row x 512, bf16.
     static let rank = 512, headRows = (VOCAB + 15) / 16 * 16
@@ -55,6 +56,7 @@ final class Drafter {
             w.shape("fc.weight") == [H, s.parts * H] && w.shape("layers.0.mlp.up_proj.weight") == [s.gate, H]
         }) else { fatalError("\(path) is neither of the two drafters this engine knows") }
         self.shape = shape
+        sampling = engine.sampling
         rowFloats = (shape.parts + 2) * H + 2 * 1024
         (target, pipes, queue) = (engine.w, engine.pipes, engine.queue)
         for (name, n) in [("x", H), ("h", H), ("delta", 576), ("c", H), ("q", 4096), ("k", 1024), ("v", 1024), ("o", 4096),
@@ -175,7 +177,8 @@ final class Drafter {
         then()
         groups("draft_exact", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first)], u32(s), Self.buckets, all - 1)
         then()
-        groups("draft_pick", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first), at("code", first),
+        // With the noise of the positions it guesses, the drafter guesses what the target will draw.
+        groups(Sampling.bind(sampling, "draft_pick", enc, at: 9, pos: n + 1), [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first), at("code", first),
                               weight("candidate_selector.predecessor_codebook"), weight("candidate_selector.successor_codebook"),
                               (ids, 0), (out, 0)], u32(s) + [shape.softcap.bitPattern], 1, 1, by: 512)
         enc.endEncoding()

@@ -1,8 +1,8 @@
 // A chat that stays open: each turn runs only its new tokens. Protocol and design: packets/D-CHAT-KEEP.md.
 import Foundation
 
-func chat(model: String, library: String, room: Int, stop: Int, chunk: Int, drafting: Bool) {
-    let engine = Engine(model: model, library: library, cap: room, chunk: max(chunk, KVLayout.draft))
+func chat(model: String, library: String, room: Int, stop: Int, chunk: Int, drafting: Bool, sampling: Sampling?) {
+    let engine = Engine(model: model, library: library, cap: room, chunk: max(chunk, KVLayout.draft), sampling: sampling)
     if drafting { addDrafter(to: engine, library: library) }
     let writer = Writer(engine, chunk: min(chunk, engine.chunk), drafting: drafting, stop: stop)
     enum State { case open, cut, full }  // open: takes a turn. cut: the answer is not finished

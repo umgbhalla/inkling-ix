@@ -98,8 +98,12 @@ final class Engine {
     typealias Owner = (lane: Int, pos: Int)
     private var owners: [Owner]?
 
-    init(model: String, library: String, cap: Int, chunk: Int = 1, lanes: Int = 1) {
+    /// Set to draw tokens instead of taking the best one.
+    let sampling: Sampling?
+
+    init(model: String, library: String, cap: Int, chunk: Int = 1, lanes: Int = 1, sampling: Sampling? = nil) {
         self.lanes = lanes
+        self.sampling = sampling
         precondition((1...KVLayout.chunk).contains(chunk))
         self.cap = cap
         queue = device.makeCommandQueue()!
@@ -123,6 +127,9 @@ final class Engine {
                 continue
             }
             pipes[name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!)
+        }
+        if sampling != nil, let missing = Set(Sampling.kernels).subtracting(lib.functionNames).min() {
+            fatalError("sampling needs the kernel \(missing), which this build does not have")
         }
         let regions: [(String, Int)] = [
             ("R", 8 * H),  // residual slots, see step()
@@ -666,7 +673,7 @@ final class Engine {
 
     // Score full verification steps with the same dense chains as the
     // single-token output. The last ten vocabulary rows form no full tile.
-    private func fullHeads() {
+    private func fullHeads(after pos: Int) {
         if active.count > 1 {
             let rows = VOCAB / 16 * 16
             gemv("unembed.weight", at("y"), at("logits"), rows: rows, round: false)
@@ -676,11 +683,18 @@ final class Engine {
             gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
         }
         then()
-        groups("argmax_part", [at("logits"), at("best")], UInt32(VOCAB), Self.headParts, by: 32)
+        for t in active {
+            group(noisy("argmax_part", at: 3, after: pos + t), [at("logits"), at("best")], UInt32(VOCAB), Self.headParts, by: 32, token: t)
+        }
         then()
     }
 
-    private func screenHeads() {
+    /// The kernel for a pick after the token at position pos, with temperature and noise if they are set.
+    private func noisy(_ kernel: String, at index: Int, after pos: Int) -> String {
+        Sampling.bind(sampling, kernel, enc, at: index, pos: pos + 1)
+    }
+
+    private func screenHeads(after pos: Int) {
         for (i, t) in active.enumerated() {
             group("head_hnorm", [at("y"), (headHnorm, i * 4), (headCtrl, i * 20)], none, 1, by: 256, token: t)
         }
@@ -688,10 +702,10 @@ final class Engine {
         let buffers = [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
                        (headHnorm, 0), (headLow, 0), (headHigh, 0)]
         if active.count == 1 {
-            groups("head_screen5f", buffers, HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
+            groups(noisy("head_screen5f", at: 8, after: pos + active.lowerBound), buffers, HeadScreenArgs(rows: UInt32(VOCAB), nb: 72), VOCAB, by: 32)
         } else {
             let args = HeadBatchArgs(rows: UInt32(VOCAB), nb: 72, stride: UInt32(arena.size / 4))
-            group("head_screen_x\(active.count)", buffers, args, VOCAB, by: 32, token: active.lowerBound)
+            group(noisy("head_screen_x\(active.count)", at: 8, after: pos + active.lowerBound), buffers, args, VOCAB, by: 32, token: active.lowerBound)
         }
         then()
     }
@@ -741,6 +755,7 @@ final class Engine {
     /// One token for each of several texts, read from and written back to their lanes.
     func step(together texts: [Owner]) -> MTLCommandBuffer {
         precondition((1...min(chunk, 8)).contains(texts.count) && Set(texts.map(\.lane)).count == texts.count)
+        precondition(sampling == nil)  // the texts are at different positions
         precondition(texts.allSatisfy { (0..<lanes).contains($0.lane) && (0..<cap).contains($0.pos) } && drafter == nil)
         owners = texts
         active = 0..<texts.count
@@ -831,7 +846,7 @@ final class Engine {
                     attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
                     then()
                 }
-                if screen { screenHeads() } else { fullHeads() }
+                if screen { screenHeads(after: pos) } else { fullHeads(after: pos) }
             }
             active = t..<t + 1
             if screen {
@@ -845,10 +860,10 @@ final class Engine {
                                         low, (headFargs, 0)],
                        HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256)
                 then()
-                indirect("head_gather", [weight("unembed.weight"), at("y"), (headIds, 0), ctrl,
+                indirect(noisy("head_gather", at: 6, after: pos + t), [weight("unembed.weight"), at("y"), (headIds, 0), ctrl,
                                          (headCand, 0)], HeadGatherArgs(cols: UInt32(H)), ctrl, by: 32)
                 then()
-                indirect("head_full_fallback", [weight("unembed.weight"), at("y"), (headLogits, 0), ctrl],
+                indirect(noisy("head_full_fallback", at: 5, after: pos + t), [weight("unembed.weight"), at("y"), (headLogits, 0), ctrl],
                          HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
                 then()
                 groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), ctrl,
@@ -874,4 +889,27 @@ final class Engine {
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
     }
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
+}
+
+/// Temperature and seed. A step picks the token with the highest cap(logit) / T + noise(token, position, seed), which draws it
+/// from the model's own distribution. The noise depends on nothing else, so guessing ahead and kept caches change no token.
+/// Proof that the output screen stays exact: lean/spec/IxSpec/NoisyScreen.lean.
+struct Sampling {
+    let seed: UInt32
+    let invT: Float
+    /// What the _final kernels read: NoiseArgs in kernels/gumbel.h.
+    struct Args { let pos, seed: UInt32; let invT: Float }
+
+    /// The kernels that add temperature and noise. Each takes Args after its usual arguments.
+    static let kernels = ["head_screen5f", "head_screen_x2", "head_screen_x3", "head_screen_x4", "head_screen_x8",
+                          "head_gather", "head_full_fallback", "argmax_part", "draft_pick"].map { $0 + "_final" }
+
+    /// The name of the kernel that picks with noise, after binding its arguments at `index`. Without sampling: the kernel itself.
+    /// pos: absolute position of the token that is chosen, so one more than that of the token just read.
+    static func bind(_ sampling: Sampling?, _ kernel: String, _ enc: MTLComputeCommandEncoder, at index: Int, pos: Int) -> String {
+        guard let sampling else { return kernel }
+        var args = Args(pos: UInt32(pos), seed: sampling.seed, invT: sampling.invT)
+        enc.setBytes(&args, length: MemoryLayout<Args>.size, index: index)
+        return kernel + "_final"
+    }
 }

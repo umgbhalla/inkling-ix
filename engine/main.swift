@@ -1,6 +1,7 @@
 // ix: run Inkling-2-Mini-Base, or Inkling-2-Mini (Instruct), on token ids.
-//   ix generate MODEL IDS_FILE COUNT     greedy continuation, prints ids and speed
+//   ix generate MODEL IDS_FILE COUNT     continuation, prints ids and speed
 //   ix chat MODEL ROOM STOP              a chat on stdin and stdout that keeps its caches (packets/D-CHAT-KEEP.md)
+//        both take [--temp T] [--seed S] at the end. Without --temp, or at 0, every token is the best one
 //   ix together MODEL LIST COUNT         greedy continuation of several texts at once; LIST names their ids files
 //   ix profile MODEL IDS_FILE COUNT      GPU time per stage of the token after COUNT generated ones
 //   ix state MODEL IDS_FILE OUT          caches and last hidden state after the prompt; must not depend on IX_CHUNK
@@ -17,10 +18,36 @@ func fail(_ message: String, status: Int32 = 2) -> Never {
     exit(status)
 }
 
+extension Sampling {
+    /// --temp T and --seed S. No temperature, or 0, takes the best token: nil.
+    static func parse(_ options: ArraySlice<String>) -> Sampling? {
+        var given: [String: String] = [:], rest = options
+        while let name = rest.popFirst() {
+            guard ["--temp", "--seed"].contains(name) else { fail("unknown option \(name)") }
+            guard given[name] == nil else { fail("\(name) is given twice") }
+            guard let value = rest.popFirst() else { fail("\(name) needs a value") }
+            given[name] = value
+        }
+        guard let temp = given["--temp"] else {
+            if given["--seed"] != nil { fail("--seed needs --temp") }
+            return nil
+        }
+        guard let seed = UInt32(given["--seed"] ?? "0") else { fail("--seed must be a whole number from 0 to \(UInt32.max)") }
+        guard let t = Double(temp), t >= 0, t.isFinite else { fail("--temp must be 0 or a positive number") }
+        if t == 0 { return nil }
+        // Scores reach 30 / T. The GPU also turns numbers below the normal range into 0.
+        let invT = 1 / Float(t)
+        guard invT.isNormal, (30 * invT).isFinite else { fail("--temp \(temp) is too small or too large") }
+        return Sampling(seed: seed, invT: invT)
+    }
+}
+
 let args = CommandLine.arguments
-let usage = "usage: ix generate|chat|together|profile|state|hidden|trace|features|draft MODEL IDS_FILE COUNT|OUT, or ix chat MODEL ROOM STOP"
-guard args.count == 5 else { fail(usage) }
+let usage = "usage: ix generate|chat|together|profile|state|hidden|trace|features|draft MODEL IDS_FILE COUNT|OUT, or ix chat MODEL ROOM STOP. generate and chat take --temp T and --seed S at the end"
+guard args.count >= 5 else { fail(usage) }
 let mode = args[1]
+guard args.count == 5 || mode == "generate" || mode == "chat" else { fail(usage) }
+let sampling = Sampling.parse(args[5...])
 let count: Int
 switch mode {
 case "state", "hidden", "trace", "features", "draft": count = 0
@@ -50,7 +77,7 @@ let draftingAllowed = ProcessInfo.processInfo.environment["IX_DRAFT"] != "0"
 if mode == "chat" {
     guard let room = Int(args[3]), (64...contextLimit).contains(room) else { fail("ROOM must be 64 to \(contextLimit) tokens") }
     guard let stop = Int(args[4]), (0..<VOCAB).contains(stop) else { fail("STOP must be a token id") }
-    chat(model: args[2], library: library, room: room, stop: stop, chunk: limit, drafting: draftingAllowed)
+    chat(model: args[2], library: library, room: room, stop: stop, chunk: limit, drafting: draftingAllowed, sampling: sampling)
     exit(0)
 }
 
@@ -70,7 +97,7 @@ let wanted = ["trace", "features", "draft"].contains(mode) ? 1 : min(limit, prom
 // Copy drafting gives the same tokens, faster when the text repeats itself. IX_DRAFT=0 turns it off.
 let drafting = mode == "generate" && draftingAllowed
 let engine = Engine(model: args[2], library: library, cap: max(prompt.count + extra, 64),
-                    chunk: drafting ? max(wanted, KVLayout.draft) : wanted)
+                    chunk: drafting ? max(wanted, KVLayout.draft) : wanted, sampling: sampling)
 let chunk = min(wanted, engine.chunk)
 if drafting || mode == "draft" { addDrafter(to: engine, library: library) }
 

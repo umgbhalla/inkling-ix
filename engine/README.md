@@ -38,6 +38,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
+| `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T instead of taking the best one. The same seed gives the same text, whatever the other settings. Without `--temp`, or at 0, nothing changes |
 
 `ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
 Without a question it opens a conversation: the engine stays loaded, about 20 GB of memory, and reads only each new message. Old thinking stays in the chat. There is room for 16,384 tokens, `--room` changes that. `--speed` shows the speed after each answer. `/more` goes on with a cut answer, `/paste` takes several lines, `/reset` starts again.

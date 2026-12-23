@@ -66,6 +66,9 @@ import IxSpec
 #print axioms IxSpec.Round.idea_caps
 #print axioms IxSpec.Turns.good_after_stop
 #print axioms IxSpec.Turns.next_turn
+#print axioms IxSpec.NoisyScreen.dropped_loses
+#print axioms IxSpec.NoisyScreen.noisy_screen
+#print axioms IxSpec.NoisyScreen.margin_enough
 #print axioms IxSpec.RowWindow.block_round_trip
 #print axioms IxSpec.SumOrder.one_writer_16
 #print axioms IxSpec.SumOrder.one_writer_8

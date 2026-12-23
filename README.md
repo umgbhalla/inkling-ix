@@ -76,7 +76,7 @@ This was a good round. The [full picture](docs/HOW-IT-WORKS.md#one-real-round-as
 
 ## What Lean does here
 
-100 theorems and lemmas, no `sorry`.
+106 theorems and lemmas, no `sorry`.
 
 - **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won. A chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
 - **Shows limits before we build:** a time model of one guessing round caps what each idea can gain. The arithmetic is proved, the timings in it are measured.

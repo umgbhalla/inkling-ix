@@ -4,7 +4,7 @@ Short version: [README](../README.md).
 
 ## What Lean did here
 
-100 theorems and lemmas, no `sorry`. They were used in four ways:
+106 theorems and lemmas, no `sorry`. They were used in four ways:
 
 | Use | What it gave us |
 |---|---|
@@ -55,6 +55,7 @@ flowchart TB
 | Global attention in blocks: no change up to 4,096 positions, every position counted once beyond | proved | [Blocks](../lean/spec/IxSpec/Blocks.lean) |
 | 12-bit packing gives back every value of a row whose exponents span at most 16 values. Other rows stay unpacked | proved | [RowWindow](../lean/spec/IxSpec/RowWindow.lean) |
 | Skipped output rows cannot win, rounding included | method proved | [NoLoss](../lean/spec/IxSpec/NoLoss.lean), [SumError](../lean/spec/IxSpec/SumError.lean) |
+| The same with a temperature and noise: a skipped row loses even with its own noise | method proved, if the GPU's tanh is as accurate as Apple states and every kernel computes a score the same way. Says nothing about the quality of the noise | [NoisyScreen](../lean/spec/IxSpec/NoisyScreen.lean) |
 | Compiled chunk kernels of a layer visit: many tokens equal one at a time | checked symbolically at key sizes and positions. Not covered: the tile planner, attention in blocks. The checks of chunk attention are from before it worked in blocks | [checker](../checker/README.md) |
 | The whole engine: many tokens equal one at a time | tested | [Checking a change](../README.md#checking-a-change) |
 | The engine computes the published model | tested on one text | [Accuracy](../README.md#accuracy) |

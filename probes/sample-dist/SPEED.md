@@ -30,7 +30,7 @@ To repeat it, use a fresh worktree: the scripts delete earlier results with the 
 `probes/.bin/speed-main` and `probes/.bin/speed-cand`, then:
 
 ```sh
-export MODEL=.../Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors IX_DRAFTER=.../DFlash2/model.safetensors
+export MODEL=.../Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors IX_DRAFTER=.../Inkling-2-Mini-speculator.dflash2/model.safetensors  # RedHatAI
 python3 probes/sample-dist/run_abba.py
 python3 probes/sample-dist/run_speed_seeds.py
 ```

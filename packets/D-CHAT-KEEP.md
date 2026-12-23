@@ -1,6 +1,6 @@
 # D-CHAT-KEEP: chat that keeps its caches between turns
 
-Status: built on pk/D-CHAT-KEEP. No merge to main before the user says yes. Reviewed by ix-astra. [M] measured, [S] from a source, [E] estimated.
+Merged into main. Reviewed by ix-astra. [M] measured, [S] from a source, [E] estimated.
 
 ## Answer
 
@@ -140,9 +140,8 @@ Each turn of a chat of 3 turns, against a new process that rereads the whole tex
 - Two builds broken on purpose, one skips the stop token, one keeps tokens past it: both fail the test.
 - Reading before turn 2 of the far chat took 0.29 s. Its first turn read 4,016 tokens in 7.6 s. Single runs, on a warm Mac.
 - In a room of 16,384 tokens, prompts still run 256 at a time.
-- ix-astra tested the same engine code with an own, separate test: same result.
-
-**Open:** cache rows and draft confidence after a second turn (ix-astra), a real chat through ix.py (ix-opus), scripts/gate.sh on the final commit.
+- The [independent cache checks](../probes/chat-keep/RESULTS.md) matched all 792 second-turn tokens, 198 active target digests and 77 draft confidence bit patterns [M].
+- At `5af9323` [S], the full gate passed 12 checks on Instruct and 11 on Base [M]. The installed Instruct build also completed a chat through `ix.py` [M].
 
 ## Not known
 

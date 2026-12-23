@@ -36,6 +36,5 @@ length of 75 instead of 72 [M]. Skipping the stop gave the right first
 These results cover the cases above. The later release at `5af9323` [S]
 passed separate [chat tests](../../engine/tests/chat.py) [M].
 
-The local test source is `pk/D-CHAT-CHECK` at `cf56669d` [S]. From
-`inkling-ix-perf/ix-astra-chat-check`, recheck the saved matrix with
-`python3 -B src/states_report.py --require-all`.
+The test programs are in this folder, see the [README](README.md). The
+raw runs are kept on our Mac and are not in this repository.

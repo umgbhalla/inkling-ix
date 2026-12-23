@@ -25,7 +25,7 @@ Then the text changes at the start of the last answer, and we must go back over 
 | Global keys and values, 8 visits | any distance, rows are never overwritten | yes |
 | Local keys and values, ring 1,280 for a window of 1,023 | 257 tokens | only after short answers |
 | Conv inputs, ring 32, reads 3 back | 29 tokens. A prompt step of more than 29 tokens saves only its last 4 rows | no |
-| Drafter keys and values, ring 4,096 for a window of 2,048 | about 2,000 tokens, speed only | mostly |
+| Drafter keys and values, ring 4,096 for a window of 2,048 (the drafter by incoai) or 1,024 (RedHatAI) | about 2,000 tokens, speed only | mostly |
 
 So it needs one copy at the start of each answer: local rings 210 MB and conv inputs 57 MB, about 1 ms of memory time [E].
 Then reread the answer without its thinking. The same copy would give "try again" and "edit my question".
@@ -79,6 +79,7 @@ Every line on stdout is flushed at once. Speed goes to stderr.
 | `turn COUNT ID ID ...` | new ids, then at most COUNT tokens of answer. In the first turn: the whole prompt. Later: only the new message. The engine keeps the stop token, do not send it | at the start, after `stop`, after `reset` |
 | `more COUNT` | go on with an answer that was cut, as if it had not been | after `count` |
 | `reset` | forget the chat | always |
+| `reset SEED` | the same, and draw from this seed from now on. Plain `reset` keeps the seed, so the same questions get the same answers | with `--temp` above 0 |
 
 | stdout | Meaning |
 |---|---|

@@ -37,7 +37,8 @@ final class Drafter {
     var taps: [Int: Int] { shape.taps }
     private static let featRows = 512, kvRows = 4096, buckets = 1024  // FEATS, ROWS, BUCKETS in kernels/drafter.metal
     private let rowFloats: Int  // a token's features, two hidden states, keys, values
-    private let sampling: Sampling?
+    /// The engine's, so that both use the same noise.
+    var sampling: Sampling?
     private let w: Weights, target: Weights, pipes: [String: MTLComputePipelineState], queue: MTLCommandQueue
     /// Rank-512 stand-in for the output head (build_drafter.py): 512 directions x H, then every row x 512, bf16.
     static let rank = 512, headRows = (VOCAB + 15) / 16 * 16

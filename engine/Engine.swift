@@ -99,7 +99,7 @@ final class Engine {
     private var owners: [Owner]?
 
     /// Set to draw tokens instead of taking the best one.
-    let sampling: Sampling?
+    var sampling: Sampling? { didSet { drafter?.sampling = sampling } }
 
     init(model: String, library: String, cap: Int, chunk: Int = 1, lanes: Int = 1, sampling: Sampling? = nil) {
         self.lanes = lanes
@@ -895,7 +895,7 @@ final class Engine {
 /// from the model's own distribution. The noise depends on nothing else, so guessing ahead and kept caches change no token.
 /// Proof that the output screen stays exact: lean/spec/IxSpec/NoisyScreen.lean.
 struct Sampling {
-    let seed: UInt32
+    var seed: UInt32
     let invT: Float
     /// What the _final kernels read: NoiseArgs in kernels/gumbel.h.
     struct Args { let pos, seed: UInt32; let invT: Float }

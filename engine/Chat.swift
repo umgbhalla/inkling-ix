@@ -29,7 +29,8 @@ func chat(model: String, library: String, room: Int, stop: Int, chunk: Int, draf
         let words = line.split(whereSeparator: \.isWhitespace), numbers = words.dropFirst().map { Int($0) ?? -1 }
         let used = writer.text.tokens.count
         switch words.first {
-        case "reset" where numbers.isEmpty:
+        case "reset" where numbers.isEmpty || (sampling != nil && numbers.count == 1 && UInt32(exactly: numbers[0]) != nil):
+            if let seed = numbers.first { engine.sampling?.seed = UInt32(seed) }  // otherwise the same questions get the same answers
             writer.reset()
             state = .open
             say("ready \(room)")
@@ -39,7 +40,7 @@ func chat(model: String, library: String, room: Int, stop: Int, chunk: Int, draf
             if state == .cut { say("error the last answer was cut: more or reset") }
             else if used + numbers.count > room || state == .full { say("error no room: \(used) of \(room) tokens used") }
             else { answer(Array(numbers.dropFirst()), numbers[0]) }
-        default: say("error expected: turn COUNT ID..., more COUNT, or reset")
+        default: say("error expected: turn COUNT ID..., more COUNT, or reset\(sampling == nil ? "" : " [SEED]")")
         }
     }
 }

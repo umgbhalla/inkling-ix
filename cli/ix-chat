@@ -1,0 +1,6 @@
+#!/bin/bash
+# Opens the chat window. Can be linked from a folder in your PATH.
+set -e
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+[ -d "$here/node_modules/tui" ] || npm --prefix "$here" ci --omit=dev --silent
+exec node "$here/src/main.ts" "$@"

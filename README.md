@@ -45,6 +45,12 @@ Leave the question out to open a conversation. The engine then stays open and re
 By default `ix` takes the most likely token. `--temp 1` draws tokens instead, lower values vary less, and `--seed 1` makes an answer repeatable.
 The Instruct files set [temperature 1.0](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json) and name no top-p, top-k or min-p. HF Transformers then adds [its own default, top-k 50](https://github.com/huggingface/transformers/blob/v5.24.1/src/transformers/generation/configuration_utils.py#L618). `ix` draws from the whole vocabulary.
 
+**Chat in a window**, with saved chats, `--continue`, stopping and a debug view: [cli/](cli/README.md).
+
+```sh
+cli/ix-chat --model $CHAT --drafter $DRAFTER    # the paths are remembered. Needs Node 24
+```
+
 **Continue a text (Base):**
 
 ```sh
@@ -131,6 +137,7 @@ Much more speed would need a better drafter. In a calculation for 14 coding and 
 | [docs/PROOFS.md](docs/PROOFS.md) | What is proved, tested and open |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Every step that made it faster, and the ideas that lost |
 | [engine/](engine/README.md) | The engine: Swift, Metal kernels, tests |
+| [cli/](cli/README.md) | The chat window: TypeScript, and a Python bridge to the engine |
 | [lean/spec/](lean/spec/IxSpec) · [checker/](checker/README.md) | Proofs, and a symbolic check of compiled kernels |
 | [ref/](ref/README.md) | Slow, readable CPU version of the model |
 | [probes/](probes) | Hardware tests, benchmarks and all results |

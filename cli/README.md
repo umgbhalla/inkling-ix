@@ -44,7 +44,7 @@ engine/ix chat  the model                                   token ids
 - **A chat is its token ids.** `~/.inkling/chats/ID.jsonl` holds exactly what the model has read and written. Nothing is tokenised twice, so a chat that is opened again goes on from the same text.
 - **Only new text is read.** In an open window the engine keeps the chat in memory. After a restart it reads the whole chat once, with your next message.
 - **Saved while it writes.** Every piece of an answer is added to the file at once. After a crash the chat opens with what was there. Two windows cannot write to the same chat.
-- **Stopping** works between pieces of 64 tokens, because the engine cannot be interrupted inside one. The text is the same as without pieces. What the pieces cost in speed is not measured yet. A new message behind a stopped answer closes the answer properly first, and the engine reads the chat again.
+- **Stopping** works between pieces of 64 tokens, because the engine cannot be interrupted inside one. The text is the same as without pieces. Pieces of 64 ran at 78 to 79 tokens/s and pieces of 128 to 512 at 77 to 82, in the first two of three rounds [M]. The third round scattered more, and another program used the CPU, so only a large cost is ruled out. A new message behind a stopped answer closes the answer properly first, and the engine reads the chat again.
 - The chats are plain text on your disk, readable only by you. Nothing leaves the Mac.
 
 **Limits:** 16,384 tokens per chat, about 45 to 54 KB of text or code, thinking included. `--room 65536` allows more, up to 524,288, and must be given again when you open that chat. One answer stops at 4,096 tokens, `/more` goes on.

@@ -18,9 +18,11 @@ class Engine:
     """The process `ix chat`. One command in, tokens out, then one line that says how it ended."""
 
     def __init__(self, command):
-        self.notes = tempfile.TemporaryFile("w+", errors="replace")  # the engine's stderr: speed lines, or why it failed
+        # The engine's stderr: speed lines, or why it failed. Opened twice, since a file shared with the engine shares its position too.
+        file = tempfile.NamedTemporaryFile("w")
+        self.notes, self.said = open(file.name, errors="replace"), ""
         # its own session: Ctrl-C at the prompt must not reach the engine
-        self.process = subprocess.Popen(list(map(str, command)), text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.notes,
+        self.process = subprocess.Popen(list(map(str, command)), text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=file,
                                         start_new_session=True)
 
     def open(self, room):
@@ -33,15 +35,11 @@ class Engine:
         for line in self.process.stdout:
             word, *rest = line.split()
             if word != "+":
+                self.said = self.notes.read().strip()  # written before the closing line
                 return [word, *rest]
             show([int(i) for i in rest])
         code = self.process.wait()
-        raise SystemExit(f"{self.note()}\nthe engine stopped, exit code {code}")
-
-    def note(self):
-        """All that the engine has written to stderr. Its speed line is there before the closing line of an answer."""
-        self.notes.seek(0)
-        return self.notes.read().strip()
+        raise SystemExit(f"{self.notes.read().strip()}\nthe engine stopped, exit code {code}")
 
     def send(self, *words, show=None):
         try:
@@ -162,4 +160,4 @@ def turns(engine, encode, decode, effort, count, speed):
             elif state == "room":
                 print("\n[the chat is full: /reset starts again]\n")
             if speed:
-                print(*engine.note().splitlines()[-1:], file=sys.stderr)
+                print(engine.said, file=sys.stderr)

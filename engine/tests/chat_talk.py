@@ -157,7 +157,7 @@ except ProcessLookupError:
 check("Ctrl-C in an answer ends the engine too", code == 130 and not alive)
 
 sent, seen, code = run(["Hi", "Still there?"], [plus(a1) + done])
-check("a dead engine is an error, and says why", code == 1 and "out of paper" in run.stderr and "speed" not in seen)
+check("a dead engine is an error, and says why", code == 1 and run.stderr == "out of paper\nthe engine stopped, exit code 3\n" and "speed" not in seen)
 
 sent, seen, code = run(["Hi", "And?"], [plus(a1) + done, plus(a2) + done])
 check("no speed lines unless asked", run.stderr == "")

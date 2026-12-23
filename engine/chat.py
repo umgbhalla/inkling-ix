@@ -2,6 +2,7 @@
 
 Used by ix.py --chat when it gets no question. The line protocol is described in packets/D-CHAT-KEEP.md.
 """
+import random
 import string
 import subprocess
 import sys
@@ -108,21 +109,26 @@ def message():
             return "/exit", None
 
 
-def talk(program, weights, room, encode, decode, effort, count, speed):
+def new_seed():
+    return random.SystemRandom().randrange(2**32)
+
+
+def talk(program, weights, room, flags, encode, decode, effort, count, speed, reseed):
     try:
         import readline  # noqa: F401  arrow keys and history in input()
     except ImportError:
         pass
-    engine, now = Engine([program, "chat", weights, room, STOP]), True
+    engine, now = Engine([program, "chat", weights, room, STOP, *flags]), True
     try:
         engine.open(room)
-        turns(engine, encode, decode, effort, count, speed)
+        turns(engine, encode, decode, effort, count, speed, reseed)
         now = False
     finally:
         engine.close(now)
 
 
-def turns(engine, encode, decode, effort, count, speed):
+def turns(engine, encode, decode, effort, count, speed, reseed):
+    """reseed: each new chat gets a new seed, or the same question would get the same answer again."""
     start = [SYSTEM, TEXT, *encode(f"Thinking effort level: {effort}"), END]
     printer, state = Printer(decode), "new"
     print(HELP, end="\n\n")
@@ -134,7 +140,8 @@ def turns(engine, encode, decode, effort, count, speed):
             print(HELP, end="\n\n")
             continue
         if command == "/reset":
-            end = engine.send("reset")
+            seed = [new_seed()] if reseed else []
+            end = engine.send("reset", *seed)
         elif command == "/more":
             if state != "count":
                 print("There is no cut answer.\n")
@@ -153,6 +160,8 @@ def turns(engine, encode, decode, effort, count, speed):
         elif end[0] == "ready":
             printer, state = Printer(decode), "new"
             print("New chat.\n")
+            if seed:
+                print(f"--seed {seed[0]} repeats this", file=sys.stderr)
         else:
             state = end[1]
             if state == "count":

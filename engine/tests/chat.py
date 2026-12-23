@@ -14,6 +14,9 @@ STOP, ROOM, COUNT = 200006, 8192, 400
 given, options = sys.argv[1:], []
 if "--" in given:
     given, options = given[:given.index("--")], given[given.index("--") + 1:]
+drawing = "--temp" in options and float(options[options.index("--temp") + 1]) > 0
+if drawing and "--seed" not in options:
+    options += ["--seed", "0"]  # what ix takes by itself
 model, build, names = given[0], pathlib.Path(given[1]), given[2:]
 chats = json.loads((pathlib.Path(__file__).parent / "data/chats.json").read_text())
 bad = 0
@@ -67,7 +70,7 @@ for name in names or chats:
         text += new + a
         say(int(end.split()[-1]) == len(text), f"{name}, turn {n}: tokens used")
         if not end.startswith("done stop"):
-            if options:  # a drawn answer can be long
+            if drawing:  # a drawn answer can be long
                 print(f"      {name}: answer {n} was cut, {len(chats[name]) - n} turns not run")
             else:
                 say(n == len(chats[name]), f"{name}: every turn but the last must end by itself")
@@ -78,7 +81,7 @@ for name in names or chats:
 
 # Commands that must be refused, and a reset.
 c, first = Chat(128), chats["short"][0]
-bad_lines = ["", "turn", "turn 5", "turn 0 1", "turn 5 -1", "turn 5 200058", "turn x 1", "more 5", "more", "reset -1" if options else "reset 1", "turn 5 " + "1 " * 128]
+bad_lines = ["", "turn", "turn 5", "turn 0 1", "turn 5 -1", "turn 5 200058", "turn x 1", "more 5", "more", "reset -1" if drawing else "reset 1", "turn 5 " + "1 " * 128]
 say(all(c.ask(l)[1].startswith("error") for l in bad_lines), f"{len(bad_lines)} bad commands refused")
 a, end = c.ask("turn", 4, *first)
 say(end == f"done count {len(first) + 4}" and c.ask("turn", 5, 1)[1].startswith("error"), "no new turn after an answer that was cut")
@@ -89,7 +92,7 @@ say(end == "done room 128" or end.startswith("done stop"), f"a full chat says so
 c.close()
 
 # A new seed for a new chat: the text is that of a process started with it.
-if "--seed" in options:
+if drawing:
     new, at, other = chats["short"][0], options.index("--seed") + 1, 12345
     kept, fresh = Chat(), None
     first, _ = kept.ask("turn", 60, *new)

@@ -16,6 +16,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/dense.metal | bf16 matrix products, greedy pick |
 | kernels/head_screen.metal | the certified 5-bit output head |
 | kernels/drafter.metal | kernels of the neural drafter |
+| kernels/sample_final.metal, drafter_final.metal, gumbel.h | the output head and the drafter's pick with a temperature and noise |
 | kernels/attention_far.metal | global attention of one token past 4,096 positions, in blocks |
 | kernels/whole.metal | matrix products with the 12-bit dense weights |
 | kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |
@@ -38,7 +39,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
-| `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T instead of taking the best one. The same seed gives the same text, whatever the other settings. Without `--temp`, or at 0, nothing changes |
+| `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T, 0.01 to 100, instead of taking the best one. The same seed gives the same text, whatever the other settings. Without `--temp`, or at 0, nothing changes |
 
 `ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
 Without a question it opens a conversation: the engine stays loaded, about 20 GB of memory, and reads only each new message. Old thinking stays in the chat. There is room for 16,384 tokens, `--room` changes that. `--speed` shows the speed after each answer.
@@ -67,6 +68,7 @@ What is proved (Lean, lean/spec/IxSpec, models written by hand after the code) a
 | 12-bit weights come back unchanged | proved: RowWindow. Every value is also checked when they are built |
 | several texts at once, each as if alone | proved if each text has its own state: Together. Tested by the gate |
 | global attention in blocks | proved that one block changes nothing and every position is counted once: Blocks. Step sizes tested bit for bit at 4,865 tokens |
+| output head screen with a temperature and noise | method proved, any noise: NoisyScreen. That drafting and kept caches change no sampled token: tests/sample_same.py, tests/chat.py |
 | output head screen | method and error bound proved: NoLoss, SumError. The kernel's own error constants are argued in comments |
 | attention, norms, controllers, one token or many | tested bit for bit |
 | the engine computes the published model | tested against ref/, probes/results/LONG-ACCURACY.md |

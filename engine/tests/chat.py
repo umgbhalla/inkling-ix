@@ -78,7 +78,7 @@ for name in names or chats:
 
 # Commands that must be refused, and a reset.
 c, first = Chat(128), chats["short"][0]
-bad_lines = ["", "turn", "turn 5", "turn 0 1", "turn 5 -1", "turn 5 200058", "turn x 1", "more 5", "more", "reset 1", "turn 5 " + "1 " * 128]
+bad_lines = ["", "turn", "turn 5", "turn 0 1", "turn 5 -1", "turn 5 200058", "turn x 1", "more 5", "more", "reset -1" if options else "reset 1", "turn 5 " + "1 " * 128]
 say(all(c.ask(l)[1].startswith("error") for l in bad_lines), f"{len(bad_lines)} bad commands refused")
 a, end = c.ask("turn", 4, *first)
 say(end == f"done count {len(first) + 4}" and c.ask("turn", 5, 1)[1].startswith("error"), "no new turn after an answer that was cut")
@@ -87,4 +87,21 @@ c.ask("reset")
 a, end = c.ask("turn", 500, *([1000] * 100))
 say(end == "done room 128" or end.startswith("done stop"), f"a full chat says so: {end}")
 c.close()
+
+# A new seed for a new chat: the text is that of a process started with it.
+if "--seed" in options:
+    new, at, other = chats["short"][0], options.index("--seed") + 1, 12345
+    kept, fresh = Chat(), None
+    first, _ = kept.ask("turn", 60, *new)
+    say(kept.ask("reset", other)[1] == f"ready {ROOM}", "reset SEED")
+    a, _ = kept.ask("turn", 60, *new)
+    say(kept.ask("reset")[1] == f"ready {ROOM}" and kept.ask("turn", 60, *new)[0] == a, "reset keeps the seed: the same answer again")
+    say(kept.ask("reset", 2**32)[1].startswith("error"), "reset with a bad seed is an error")
+    kept.close()
+    options[at] = str(other)
+    fresh = Chat()
+    say(fresh.ask("turn", 60, *new)[0] == a, "after reset SEED: as if started with that seed")
+    fresh.close()
+    print("      another seed, another answer:", first != a)
+
 sys.exit(bool(bad))

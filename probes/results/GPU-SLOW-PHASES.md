@@ -11,8 +11,20 @@ The same 300 tokens, same build, without a drafter, both runs marked clean [M]:
 - **How often:** not known. This pair was measured. Older probes also saw old and new builds get slow together and then recover, for example [ENGINE-ATTRES-BCAST](ENGINE-ATTRES-BCAST.md) and [ENGINE-MICRO-REJECTS](ENGINE-MICRO-REJECTS.md) [M].
 - **Not the drafter:** it happened with and without one.
 
-**Cause: not proven.** The best guess is that the GPU lowers its clock, from heat or to save power [E]. The Mac was still warm shortly before the slow run. A run marked clean had little other CPU load, mains power and an idle GPU before and after it. The clock is not recorded.
+## The GPU clock drops
 
-**What would show it:** the same run twice after a minute of load and twice cool, with the GPU's clock state recorded beside it. That needs a private Apple interface, so it was left out.
+That pair was timed without watching the clock. A later series of [short runs](../categories/RESULTS.md) recorded it once per second. A normal run holds about 1,577 MHz. In 5 runs the clock was held down, and the steps took longer [M]:
+
+| Run | Clock, MHz | GPU, °C | Tokens/s | ms per step |
+|---|---:|---:|---:|---:|
+| code-js-19-think | 926 to 988 | 58 to 60 | 78 | 34.3 |
+| reasoning-104-direct | 485 to 774 | 55 to 59 | 61 | 52.0 |
+| reasoning-109-think | 338 to 645 | 72 to 74 | 42 | 62.6 |
+| tools-5-direct | 368 to 1193 | 72 to 85 | 36 | 63.3 |
+| writing-84-think | 1257 to 1559 | 81 to 82 | 87 | 23.5 |
+
+The harness had marked all 5 clean: little other CPU load and mains power.
+
+**Why the clock drops is not proven.** Heat alone does not explain it: two of the runs were at only 55 to 60 °C, while the clock was full in 16 of 16 busy seconds at 90 °C or more. A limit on power is possible, since bursts drew up to 148 W, more than the adapter gives [E].
 
 **For your own timing:** wait until the Mac is cool, alternate the two builds, and repeat a slow result before you believe it.

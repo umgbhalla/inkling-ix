@@ -7,21 +7,23 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 
 ## Results
 
-**The engine itself writes about 70 tokens/s, whatever the text is about.** On top of that, a small draft model guesses the next tokens and one step checks them all.
-A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pays off when enough guesses are right. How many are right depends on the text: Python code is easier to guess than English reasoning, so more tokens come out per step.
+**The engine itself writes about 72 tokens/s, whatever the text is about.** On top of that, a small draft model guesses the next tokens and one step checks them all.
+A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pays off when enough guesses are right. How many are right depends on the text: math is easier to guess than an essay, so more tokens come out per step.
 
 | | Without guessing | With guessing or sharing | llama.cpp, same Mac |
 |---|---:|---:|---:|
-| **Instruct**, Python code | about 70 tokens/s | **145** | not measured |
-| **Instruct**, English reasoning | about 68 | **126** | not measured |
+| **Instruct**, average over 24 kinds of text | about 72 tokens/s | **116 to 119** | not measured |
+| **Instruct**, easiest kind to guess (math in Telugu) | the same | **160 to 162** | not measured |
+| **Instruct**, hardest kind to guess (humanities) | the same | **92 to 95** | not measured |
 | **Base**, short text | **73** | 81 to 166 if the text repeats itself | 42.6 |
 | **Base**, 8 texts at once, in total | | **235** | not measured |
 | **Base**, reading a 1,208-token prompt | 49 one by one | **636** | 360 |
 
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
-- Instruct rows: first 128 tokens of 14 prompts, with a cool Mac. Long answers heat it and run slower. The plain numbers come from an earlier series.
-- Instruct rows are at temperature 0. Over all 14 prompts, a later series gave 135 tokens/s at temperature 0, 126 at 0.7 and 120 at 1. The engine is not slower there (0.4% per step): drawn tokens are harder to guess.
+- Instruct rows: up to 256 tokens per answer at temperature 0, without and with long thinking. [All 24 kinds, and the state of the Mac](probes/categories/RESULTS.md).
+- With a temperature, drawn tokens are harder to guess: 119 tokens/s at 0, 110 at 0.7 and 111 at 1 on the same questions. The engine itself is only 0.4% slower per step.
+- Sometimes macOS lowers the GPU clock for a while and everything runs slower. [What is known](probes/results/GPU-SLOW-PHASES.md). Such runs are left out.
 - llama.cpp used slightly different weights (8-bit attention and output head).
 
 All numbers here are measured on this Mac, unless marked [E] for estimated.
@@ -119,7 +121,7 @@ Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruc
 - **Top-p, top-k and min-p.** `ix` has a temperature and a seed.
 - **A link from Lean to the real code.**
 
-Much more speed would need a better drafter. In a calculation without CPU time, perfect guesses give about 210 tokens/s. This drafter gives at most about 142, even if the number of guesses were chosen in hindsight [E].
+Much more speed would need a better drafter. In a calculation for 14 coding and reasoning prompts, without CPU time, perfect guesses give about 210 tokens/s. There this drafter gives at most about 142, even if the number of guesses were chosen in hindsight [E].
 
 ## Where things are
 

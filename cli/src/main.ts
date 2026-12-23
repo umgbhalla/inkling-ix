@@ -67,7 +67,7 @@ const within = (name: string, value: string | undefined, low: number, high: numb
 within("effort", o.effort, 0, 0.99)
 within("temp", o.temp, 0, 100)
 within("seed", o.seed, 0, 2 ** 32 - 1)
-within("room", o.room, 512, 1048576)
+within("room", o.room, 512, 524288) // the most the engine takes
 
 const file = join(home, "config.json")
 const config: Record<string, string> = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}

@@ -47,6 +47,8 @@ engine/ix chat  the model                                   token ids
 - **Stopping** works between pieces of 64 tokens, because the engine cannot be interrupted inside one. The text is the same as without pieces. What the pieces cost in speed is not measured yet. A new message behind a stopped answer closes the answer properly first, and the engine reads the chat again.
 - The chats are plain text on your disk, readable only by you. Nothing leaves the Mac.
 
+**Limits:** 16,384 tokens per chat, about 45 to 54 KB of text or code, thinking included. `--room 65536` allows more, up to 524,288, and must be given again when you open that chat. One answer stops at 4,096 tokens, `/more` goes on.
+
 It is a chat, not an agent: the model cannot read files or run commands.
 
 ## Tests

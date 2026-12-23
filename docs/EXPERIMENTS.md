@@ -87,7 +87,7 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | A kernel that reads each expert only once on long prompts | Reading experts again costs 0 to 1.5% [M]. [Report](../probes/wide-expert/RESULTS.md) |
 | Four other kernels for experts with few readers | None saved the 5% we asked for. The best: 1.7% less time for a check of 8 tokens, but 0.6% more for 4 [M]. Experts are 54% of the GPU time of a check of 8. [Report](../probes/narrow/RESULTS.md) |
 | Prompt steps of 512 tokens instead of 256 | 7.7 to 9.0% less time [E], and we asked for 10%. [Report](../probes/stage-split/RESULTS.md) |
-| Top-p | About 14% slower per plain step [E]. Min-p and top-k would be cheap, but are not built. [Plan](../packets/D-TOP-P.md) |
+| Top-p | Reading the full output head for it would make a plain step about 14% slower [E]. Min-p and top-k could be cheap if few draws need a second pick [E, that share is not measured]. None is built. [Plan](../packets/D-TOP-P.md) |
 | Encoding more checks ahead on the CPU | 86.5 → 86.7% of checks were ready in time: no gain [M] |
 | A smarter number of guesses | The rule we tried was about 2% slower. Perfect hindsight would give up to 22% more, but no rule is known that gets near it [E, replay] |
 

@@ -9,6 +9,11 @@ idle gate (load < 3, GPU util ≤ 5%) ─▶ lease (gpu|cpu|mem, one holder) ─
 ~~~
 
 Env knobs: IX_LOAD_MAX, IX_GPU_IDLE_MAX, IX_OTHER_CPU_MAX. Other agents: take the same lease before GPU benchmarks.
+Optional `IX_GPU_CLOCK=/path/to/helper` adds one `gpu_clock=` metadata line from an
+external read-only helper (`helper READY STOP OUT`); it is empty without the helper and
+never changes the clean verdict. The helper lives outside ixprobe, in
+`ix-apple-private` behind feature `private-apple`. Test with
+`python3 probes/harness/test_clock.py`.
 
 Use `--lease gpu,mem` for GPU work that also loads the full checkpoint.
 Use `--lease cpu,gpu,mem` for a CPU measurement that needs the GPU idle.

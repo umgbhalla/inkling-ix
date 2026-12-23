@@ -51,6 +51,14 @@ The Instruct files set [temperature 1.0](https://huggingface.co/thinkingmachines
 cli/ix-chat --model $CHAT --drafter $DRAFTER    # the paths are remembered. Needs Node 24
 ```
 
+**Code with [OpenCode](https://opencode.ai)** on this engine. Copy [cli/opencode.json](cli/opencode.json) into your project, start the server, then run `opencode` there:
+
+```sh
+IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python cli/serve.py --model $CHAT --build engine/build-instruct
+```
+
+The server speaks the OpenAI chat protocol with tools and thinking, for one user on this Mac. It keeps the last chat, so each step reads only what is new. The first read of a session is about 7,200 tokens. Tested with OpenCode 2.6.6.
+
 **Continue a text (Base):**
 
 ```sh

@@ -37,7 +37,7 @@ if [ -e "$ROOT/.git" ]; then
   primary=${first#worktree }
 fi
 LEASEDIR="$primary/probes/.lease"; mkdir -p "$LEASEDIR" || exit 1
-SCRATCH=""; MONPID=""; HELD=""
+SCRATCH=""; MONPID=""; HELD=""; CLOCK_PID=""
 
 release_leases() {
   local label d
@@ -52,6 +52,7 @@ release_leases() {
 
 cleanup() {
   [ -n "$MONPID" ] && kill "$MONPID" 2>/dev/null
+  [ -n "$CLOCK_PID" ] && kill "$CLOCK_PID" 2>/dev/null
   [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"
   release_leases
 }
@@ -160,6 +161,23 @@ for k in $(seq 1 "$REPEAT"); do
   SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/ixprobe.$ID.XXXXXX")
   free0=$(df_free); pre_load=$(load1); pre_gpu=$(gpu_util)
   monitor $$ > "$OUT/run-$k.trace" & MONPID=$!
+  gpu_clock=""
+  CLOCK_PID=""
+  if [ -n "${IX_GPU_CLOCK:-}" ] && [ -x "$IX_GPU_CLOCK" ]; then
+    clock_ready="$SCRATCH/clock.ready"
+    clock_stop="$SCRATCH/clock.stop"
+    clock_out="$SCRATCH/clock.out"
+    "$IX_GPU_CLOCK" "$clock_ready" "$clock_stop" "$clock_out" >/dev/null 2>&1 &
+    CLOCK_PID=$!
+    for _i in $(seq 1 40); do
+      [ -e "$clock_ready" ] && break
+      kill -0 "$CLOCK_PID" 2>/dev/null || break
+      sleep 0.05
+    done
+    if [ ! -e "$clock_ready" ]; then
+      kill "$CLOCK_PID" 2>/dev/null; wait "$CLOCK_PID" 2>/dev/null; CLOCK_PID=""
+    fi
+  fi
   t0=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
   IX_SCRATCH="$SCRATCH" IX_RUN="$k" perl -e '
     alarm shift;
@@ -171,6 +189,19 @@ for k in $(seq 1 "$REPEAT"); do
   ' "$TIMEOUT" "$@" > "$OUT/run-$k.out" 2>&1
   rc=$?
   t1=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+  if [ -n "$CLOCK_PID" ]; then
+    : > "$clock_stop"
+    for _i in $(seq 1 40); do
+      kill -0 "$CLOCK_PID" 2>/dev/null || break
+      sleep 0.05
+    done
+    if kill -0 "$CLOCK_PID" 2>/dev/null; then kill "$CLOCK_PID" 2>/dev/null; fi
+    wait "$CLOCK_PID" 2>/dev/null
+    CLOCK_PID=""
+    if [ -s "$clock_out" ]; then
+      IFS= read -r gpu_clock < "$clock_out"
+    fi
+  fi
   kill "$MONPID" 2>/dev/null; wait "$MONPID" 2>/dev/null; MONPID=""
   # ioreg utilisation is a lagging average: wait up to 15 s for our own GPU work to drain from it
   for _w in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do post_gpu=$(gpu_util); [ "${post_gpu:-0}" -le "$GPU_IDLE_MAX" ] 2>/dev/null && break; sleep 1; done
@@ -200,6 +231,7 @@ pre_load=$pre_load pre_gpu=$pre_gpu post_load=$post_load post_gpu=$post_gpu max_
 on_ac=$(on_ac) macos=$(sw_vers -buildVersion) model=$(sysctl -n hw.model)
 disk_free_kb_before=$free0 after=$free1
 leases=$LEASE
+gpu_clock=${gpu_clock:-}
 EOF
   release_leases
   echo "ixprobe $ID run $k: clean=$clean ${why}"

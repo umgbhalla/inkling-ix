@@ -27,6 +27,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/common.h | number formats and the one written sum order |
 | build_head.py, build_drafter.py | tables for the output head and the drafter, built once |
 | ix.py | text in, text out |
+| fold_adapter.py | builds LoRA adapters into a copy of the model, with a strength for each. Then run build_packed.py for the copy |
 | check.py | engine against the CPU reference in ref/, visit by visit |
 | loss.py | loss of the engine and the reference on the same text |
 

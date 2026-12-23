@@ -19,9 +19,9 @@ passed one frequency test per temperature, on one real position. There is no hid
 Without `--seed`, `ix` uses seed 0. `ix.py` draws a seed and shows it.
 
 At T = 0 the old kernels run, untouched. T is 0, or 0.01 to 100: outside, scores of a drafter without a cap could overflow.
-`reset SEED` starts a new chat with new noise. Not built: top-p, min-p and top-k. The official Instruct settings
-are temperature 1.0 and none of these three
-([generation_config.json](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json)) [S].
+`reset SEED` starts a new chat with new noise. Not built: top-p, top-k and min-p.
+The Instruct files set [temperature 1.0](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json) and name none of the three [S].
+HF Transformers then adds [its own default, top-k 50](https://github.com/huggingface/transformers/blob/v5.24.1/src/transformers/generation/configuration_utils.py#L618) [S]. We draw from the whole vocabulary, so compare with HF at top_k=0.
 
 ## Contract with the kernels
 

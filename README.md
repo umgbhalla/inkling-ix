@@ -36,8 +36,8 @@ IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat 
 ```
 
 Leave the question out to open a conversation. The engine then stays open and reads only each new message, so later answers start sooner. It holds about 20 GB of memory while it is open.
-Answers use the most likely token by default. The official setting of the Instruct model is `--temp 1`, [without top-p, min-p or top-k](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json).
-Lower values vary less. `--seed 1` makes an answer repeatable.
+By default `ix` takes the most likely token. `--temp 1` draws tokens instead, lower values vary less, and `--seed 1` makes an answer repeatable.
+The Instruct files set [temperature 1.0](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json) and name no top-p, top-k or min-p. HF Transformers then adds [its own default, top-k 50](https://github.com/huggingface/transformers/blob/v5.24.1/src/transformers/generation/configuration_utils.py#L618). `ix` draws from the whole vocabulary.
 
 **Continue a text (Base):**
 
@@ -112,7 +112,7 @@ Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruc
 
 - **Instruct accuracy.** Guessing does not change its text, but its loss against the reference is not measured.
 - **Accuracy past 1,600 tokens.** Speed is measured there, quality is not.
-- **Top-p, min-p and top-k.** The official Instruct settings do not use them.
+- **Top-p, top-k and min-p.** `ix` has a temperature and a seed.
 - **The speed with a temperature.** The Instruct rows above are at temperature 0.
 - **A link from Lean to the real code.**
 

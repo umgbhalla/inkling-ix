@@ -42,7 +42,8 @@ All use one function for the score, compiled without fused multiply-add. The pro
 | Next turn on kept caches equals a full reread, `reset SEED` equals a fresh start | tested at T 0.8: engine/tests/chat.py [M] |
 | T = 0 gives the old text | full gate: Instruct 12 of 12, Base 11 of 11 [M] |
 | The noise is accurate | against exact values on CPU and GPU, error at most 2.8e-6 [M] |
-| Tokens come out as often as the model says | test in work: probes/sample-dist on pk/P-SAMPLE-DIST |
+| Tokens come out as often as the model says | tested on one real position, 20,000 seeds at each temperature: chi-square with 63 degrees of freedom, p = 0.75 at T 0.7 and 0.71 at T 1.0. The position and the pass mark (p > 0.001) were fixed before drawing [M] |
+| Every way of picking gives the same token for the same seed: single screen, 2, 3, 4, 8 at once, full read | 760,000 of 760,000 equal, in the same runs (probes/sample-dist on pk/P-SAMPLE-DIST) [M] |
 
 **One bug was found on the way.** The screen for 2 to 8 tokens took the noise of a wrong token id from its second token on. That breaks
 the assumption "same noise everywhere", and reading the kernel against the proof showed it. sample_same.py fails on that version.

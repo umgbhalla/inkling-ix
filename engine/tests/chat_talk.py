@@ -26,7 +26,7 @@ print(*sys.argv[1:], file=log, flush=True)
 print(replies.pop(0)[0][5:] if replies and replies[0][0].startswith("open ") else "ready " + sys.argv[3], flush=True)
 for line in sys.stdin:
     print(line.strip(), file=log, flush=True)
-    if line.strip() == "reset" and not (replies and replies[0][0].startswith("error")):
+    if line.split()[0] == "reset" and not (replies and replies[0][0].startswith("error")):
         print("ready", sys.argv[3], flush=True)
         continue
     if not replies:
@@ -169,9 +169,14 @@ check("--temp and --seed reach the engine", sent[0].endswith(f" 16384 {STOP} --t
 sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "1")
 seed = sent[0].split()[-1]
 check("a seed that was not given is shown", 0 <= int(seed) < 2**32 and run.stderr == f"--seed {seed} repeats this\n")
-sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "0")
+sent, seen, code = run(["Hi", "/reset", "Hi"], [plus(a1) + done, plus(a1) + done], "--temp", "1")
+first, second = sent[0].split()[-1], sent[2].split()[-1]
+check("a new chat gets a new seed", sent[2] == f"reset {second}" and first != second and f"--seed {second} repeats this\n" in run.stderr)
+sent, seen, code = run(["Hi", "/reset", "Hi"], [plus(a1) + done, plus(a1) + done], "--temp", "1", "--seed", "5")
+check("a given seed stays", sent[2] == "reset" and run.stderr == "")
+sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "0", "--seed", "5")
 check("--temp 0 is today's command", sent[0].endswith(f" 16384 {STOP}") and run.stderr == "")
-for flags in (["--seed", "5"], ["--temp", "0", "--seed", "5"], ["--temp", "-1"], ["--temp", "nan"], ["--temp", "inf"], ["--temp", "1", "--seed", "-1"], ["--temp", "1", "--seed", str(2**32)]):
+for flags in (["--seed", "5"], ["--temp", "-1"], ["--temp", "nan"], ["--temp", "inf"], ["--temp", "0.009"], ["--temp", "101"], ["--temp", "1", "--seed", "-1"], ["--temp", "1", "--seed", str(2**32)]):
     r = subprocess.run([sys.executable, cli, "--chat", *flags, "--build", "/nowhere", model, "Hi"], capture_output=True, text=True)
     check(f"refused: {flags}", r.returncode == 2 and "error: --" in r.stderr)
 

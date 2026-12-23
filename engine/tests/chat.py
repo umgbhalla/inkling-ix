@@ -1,6 +1,6 @@
 """A chat on kept caches writes what a full reread writes. Needs Instruct. Run under ixprobe:
 
-    chat.py MODEL.safetensors BUILD_DIR [CHAT ...]        IX_DRAFTER and IX_DRAFT as for ix
+    chat.py MODEL.safetensors BUILD_DIR [CHAT ...] [-- --temp T --seed S]        IX_DRAFTER and IX_DRAFT as for ix
 
 Every answer is written three times: as the next turn of an open chat, by a new process that reads the whole text at once,
 and in pieces with `more`. Chats: data/chats.json (short, copy: repeats itself, wrap: past 1,280 tokens, far: past 4,096).
@@ -11,14 +11,17 @@ import subprocess
 import sys
 
 STOP, ROOM, COUNT = 200006, 8192, 400
-model, build, names = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3:]
+given, options = sys.argv[1:], []
+if "--" in given:
+    given, options = given[:given.index("--")], given[given.index("--") + 1:]
+model, build, names = given[0], pathlib.Path(given[1]), given[2:]
 chats = json.loads((pathlib.Path(__file__).parent / "data/chats.json").read_text())
 bad = 0
 
 
 class Chat:
     def __init__(self, room=ROOM):
-        self.p = subprocess.Popen([build / "ix", "chat", model, str(room), str(STOP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.p = subprocess.Popen([build / "ix", "chat", model, str(room), str(STOP), *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, text=True, bufsize=1)
         assert self.p.stdout.readline() == f"ready {room}\n"
 
@@ -64,7 +67,10 @@ for name in names or chats:
         text += new + a
         say(int(end.split()[-1]) == len(text), f"{name}, turn {n}: tokens used")
         if not end.startswith("done stop"):
-            say(n == len(chats[name]), f"{name}: every turn but the last must end by itself")
+            if options:  # a drawn answer can be long
+                print(f"      {name}: answer {n} was cut, {len(chats[name]) - n} turns not run")
+            else:
+                say(n == len(chats[name]), f"{name}: every turn but the last must end by itself")
             break
     for n, note in enumerate(kept.close(), 1):
         print(f"      turn {n}:", note)

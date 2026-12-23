@@ -18,6 +18,7 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
 - Instruct rows: first 128 tokens of 14 prompts, with a cool Mac. Long answers heat it and run slower. The plain numbers come from an earlier series.
+- Instruct rows are at temperature 0. Over all 14 prompts, a later series gave 135 tokens/s at temperature 0, 126 at 0.7 and 120 at 1: drawn tokens are harder to guess.
 - llama.cpp used slightly different weights (8-bit attention and output head).
 
 All numbers here are measured on this Mac, unless marked [E] for estimated.
@@ -113,7 +114,6 @@ Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruc
 - **Instruct accuracy.** Guessing does not change its text, but its loss against the reference is not measured.
 - **Accuracy past 1,600 tokens.** Speed is measured there, quality is not.
 - **Top-p, top-k and min-p.** `ix` has a temperature and a seed.
-- **The speed with a temperature.** The Instruct rows above are at temperature 0.
 - **A link from Lean to the real code.**
 
 Much more speed would need a better drafter. In a calculation without CPU time, perfect guesses give about 210 tokens/s. This drafter gives at most about 142, even if the number of guesses were chosen in hindsight [E].

@@ -55,10 +55,15 @@ the assumption "same noise everywhere", and reading the kernel against the proof
 
 ## Cost
 
-**At T = 0 the new build is as fast as the one before it:** 135.4 tokens/s for both, 14 Instruct prompts with the RedHatAI drafter, 128 tokens, each prompt twice per build,
-56 of 56 runs clean, same tokens [M].
-**At T 0.7 and 1.0 the speed on these prompts is not measured yet.** A first series ran on the slow CPU cores by mistake and does not count. Until then only the estimates below.
+14 Instruct prompts, RedHatAI drafter, first 128 tokens, cool Mac [M]:
 
-Plain steps, same text: 13.58 ms per token at T 0, 13.64 with noise, 0.4% more [M].
-With the RedHatAI drafter a higher temperature keeps fewer guesses. Modelled from recorded guesses on 14 prompts: about 9% slower at 0.7
-and 18% at 1.0 [E]. On one chat prompt, 400 tokens: 89 tokens/s at T 0, and 87, 94 and 117 at T 0.7 with three seeds [M].
+| Temperature | tokens/s | Time per token against T = 0 | Runs |
+|---:|---:|---|---|
+| 0 | 135.4 | | 2 per prompt |
+| 0.7 | 126.0 | +7.6%, 95% interval +1.7 to +13.8 | 3 seeds per prompt |
+| 1.0 | 120.3 | +12.7%, 95% interval +4.2 to +21.9 | 3 seeds per prompt |
+
+- The noise itself is not the cause. Plain steps on the same text take 13.58 ms at T 0 and 13.64 with noise, 0.4% more [M]. Drawn tokens are harder to guess, so fewer guesses are kept.
+- The intervals are paired by prompt, and wide: another temperature writes another text.
+- **At T = 0 this build is as fast as the one before it:** 135.4 tokens/s for both, same tokens, 56 of 56 runs clean [M].
+- The estimates made beforehand from recorded guesses were 9% and 18% slower.

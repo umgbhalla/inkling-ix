@@ -8,7 +8,7 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 ## Results
 
 **The engine itself writes about 70 tokens/s, whatever the text is about.** On top of that, a small draft model guesses the next tokens and one step checks them all.
-A step takes about the same time either way, so the gain depends only on how many guesses are right. Code is easier to guess than English reasoning, so more tokens come out per step.
+A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pays off when enough guesses are right. How many are right depends on the text: Python code is easier to guess than English reasoning, so more tokens come out per step.
 
 | | Without guessing | With guessing or sharing | llama.cpp, same Mac |
 |---|---:|---:|---:|

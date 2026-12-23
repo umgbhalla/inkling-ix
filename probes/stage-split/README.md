@@ -18,4 +18,4 @@ Append `256 clean` after START to time the same step without Profile (unprofiled
 If a Base `head_table` is symlinked beside `ix.metallib`, the 5-bit head path is used as in old runs;
 without it the engine warns and uses the full head.
 
-`build.sh` compiles the kernels and engine of the current checkout. The numbers in [RESULTS.md](RESULTS.md) are from `08b67cf`; check that commit out to repeat them.
+`build.sh` compiles the kernels and engine of the current checkout. The numbers in [RESULTS.md](RESULTS.md) are from `08b67cf`; use the engine folder of that commit to repeat them.

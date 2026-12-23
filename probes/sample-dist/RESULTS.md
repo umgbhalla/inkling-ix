@@ -14,10 +14,11 @@ forced full fallback, argmax_part_final.
 | 0.7 | 20,000 | 64 | 63 | 55.157 | 0.7486 | 20000 / 20000 | 0 |
 | 1.0 | 20,000 | 64 | 63 | 56.326 | 0.7112 | 20000 / 20000 | 0 |
 
-9 of the 22 groups had more other CPU load than our timing runs allow. That can slow a draw down but not change it, so no speed is taken from this test.
+Pass rule p > 0.001. None of the ten most likely tokens was off by 4 sigma or more, at either temperature.
 
-Top-10 4-sigma failures 0 at both T. Pass rule p>0.001. Seeds 0..11999 were clean 4000-seed
-groups; 12000..19999 clean 1000-seed groups with nominal heat (no seed twice). Evidence:
-`probes/results/sample-dist-flat/` (`check_T0.7.txt`, `check_T1.0.txt`, chunk bins, clean tags
-`METAL-dist-flat-*`). Old peaked prefix (he0 last prompt token, top1 p=0.998926) has only the
-128-seed shard so far (top1 128 vs expected 127.86, df=1); full 20k peaked top1-vs-rest not run.
+Seeds 0 to 19,999 ran in 11 groups per temperature, of 1,000 to 4,000 draws. No seed ran twice. The run limits
+were set wider than for timing: 9 of the 22 groups had more other CPU load than our timing runs allow. That can slow a draw
+down but not change it, so no speed is taken from this test.
+
+An older test point, the last prompt token of he0, is no evidence about frequencies: its top token has p = 0.998926, so 128 draws expect
+only 0.14 other tokens. It only showed that all paths agree. The raw results are kept on our Mac and are not in this repository.

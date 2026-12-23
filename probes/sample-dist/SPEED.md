@@ -26,5 +26,13 @@ mt125 108.7/107.9, mt126 127.1/127.0, mt127 141.4/126.0, mt128 111.3/98.4, mt129
 mt130 124.1/105.7. Evidence `probes/results/sample-speed-noprio/`.
 The earlier 108.3/98.7/95.8 series was run under taskpolicy/nice and is withdrawn as user speed.
 
-To repeat it: put both builds with their tables into `probes/.bin/speed-main` and `probes/.bin/speed-cand`, set `MODEL` and `IX_DRAFTER`,
-then run `run_abba.py` and `run_speed_seeds.py`. After the runs, only the local paths in these two scripts were changed.
+To repeat it, use a fresh worktree: the scripts delete earlier results with the same names. Put both builds with their tables into
+`probes/.bin/speed-main` and `probes/.bin/speed-cand`, then:
+
+```sh
+export MODEL=.../Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors IX_DRAFTER=.../DFlash2/model.safetensors
+python3 probes/sample-dist/run_abba.py
+python3 probes/sample-dist/run_speed_seeds.py
+```
+
+After the runs, only the local paths in these two scripts were changed.

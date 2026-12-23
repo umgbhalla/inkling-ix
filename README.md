@@ -36,7 +36,8 @@ IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat 
 ```
 
 Leave the question out to open a conversation. The engine then stays open and reads only each new message, so later answers start sooner. It holds about 20 GB of memory while it is open.
-Add `--temp 0.7` for answers that vary. `--seed 1` makes them repeatable.
+Answers use the most likely token by default. The official setting of the Instruct model is `--temp 1`, [without top-p, min-p or top-k](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json).
+Lower values vary less. `--seed 1` makes an answer repeatable.
 
 **Continue a text (Base):**
 
@@ -111,7 +112,8 @@ Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruc
 
 - **Instruct accuracy.** Guessing does not change its text, but its loss against the reference is not measured.
 - **Accuracy past 1,600 tokens.** Speed is measured there, quality is not.
-- **Top-p and top-k.** Sampling has a temperature and a seed.
+- **Top-p, min-p and top-k.** The official Instruct settings do not use them.
+- **The speed with a temperature.** The Instruct rows above are at temperature 0.
 - **A link from Lean to the real code.**
 
 Much more speed would need a better drafter. In a calculation without CPU time, perfect guesses give about 210 tokens/s. This drafter gives at most about 142, even if the number of guesses were chosen in hindsight [E].

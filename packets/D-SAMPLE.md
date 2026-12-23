@@ -1,6 +1,6 @@
 # D-SAMPLE: temperature and seed
 
-Status: built on pk/D-SAMPLE-CLI. No merge to main before the user says yes. [M] measured, [E] estimated.
+Status: built. [M] measured, [E] estimated.
 
 ## How a token is drawn
 
@@ -19,7 +19,9 @@ passed one frequency test per temperature, on one real position. There is no hid
 Without `--seed`, `ix` uses seed 0. `ix.py` draws a seed and shows it.
 
 At T = 0 the old kernels run, untouched. T is 0, or 0.01 to 100: outside, scores of a drafter without a cap could overflow.
-`reset SEED` starts a new chat with new noise. Not built: top-p and top-k.
+`reset SEED` starts a new chat with new noise. Not built: top-p, min-p and top-k. The official Instruct settings
+are temperature 1.0 and none of these three
+([generation_config.json](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json)) [S].
 
 ## Contract with the kernels
 
@@ -52,6 +54,10 @@ All use one function for the score, compiled without fused multiply-add. The pro
 the assumption "same noise everywhere", and reading the kernel against the proof showed it. sample_same.py fails on that version.
 
 ## Cost
+
+**At T = 0 the new build is as fast as the one before it:** 135.4 tokens/s for both, 14 Instruct prompts with the RedHatAI drafter, 128 tokens, each prompt twice per build,
+56 of 56 runs clean, same tokens [M].
+**At T 0.7 and 1.0 the speed on these prompts is not measured yet.** A first series ran on the slow CPU cores by mistake and does not count. Until then only the estimates below.
 
 Plain steps, same text: 13.58 ms per token at T 0, 13.64 with noise, 0.4% more [M].
 With the RedHatAI drafter a higher temperature keeps fewer guesses. Modelled from recorded guesses on 14 prompts: about 9% slower at 0.7

@@ -85,6 +85,7 @@ The orange line is llama.cpp. The GPU clock on this Mac sometimes dips by up to 
 | The published DSpark drafter | Slower than DFlash2 on both Python code and reasoning [M]. [Report](../probes/dspark/RESULTS.md) |
 | Two drafters at once, keep the better guess | 7 to 10% slower: the second draft costs more than it finds [E, replay]. [Report](../probes/speculation/README.md) |
 | A kernel that reads each expert only once on long prompts | Reading experts again costs 0 to 1.5% [M]. [Report](../probes/wide-expert/RESULTS.md) |
+| Four other kernels for experts with few readers | None saved the 5% we asked for. The best: 1.7% less time for a check of 8 tokens, but 0.6% more for 4 [M]. Experts are 54% of the GPU time of a check of 8. [Report](../probes/narrow/RESULTS.md) |
 | Encoding more checks ahead on the CPU | 86.5 → 86.7% of checks were ready in time: no gain [M] |
 | A smarter number of guesses | The rule we tried was about 2% slower. Perfect hindsight would give up to 22% more, but no rule is known that gets near it [E, replay] |
 

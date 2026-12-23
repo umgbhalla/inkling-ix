@@ -57,6 +57,8 @@ cli/ix-chat --model $CHAT --drafter $DRAFTER    # the paths are remembered. Need
 IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python cli/serve.py --model $CHAT --build engine/build-instruct
 ```
 
+**Add `--effort 0.2` for small coding tasks.** In [our runs](probes/adapters/README.md) it wrote 80% fewer tokens than the default 0.9 and passed 139 of 140 checks. A LoRA adapter for OpenCode saved less.
+
 The server speaks the OpenAI chat protocol with tools and thinking, for one user on this Mac. It keeps the last chat, so each step reads only what is new. The first read of a session is about 7,200 tokens. Tested with OpenCode 2.6.6.
 
 **Continue a text (Base):**

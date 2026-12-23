@@ -1,0 +1,8 @@
+# date, account, kind, amount
+2025-01-03,Rent,in,"1,250.50"
+2025-01-01,food,in,100.10
+2025-01-02,Food ,out,20.20
+
+2025-01-02,food,out,20.20
+2025-01-04,food,fee,0.30
+2025-01-04,food,fee,0.70

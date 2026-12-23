@@ -1,0 +1,1 @@
+Write jsondiff.py as SPEC.md describes it. Test it well: random documents should survive diff, apply and invert.

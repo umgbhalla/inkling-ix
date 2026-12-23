@@ -1,0 +1,1 @@
+Users report that report.py prints wrong balances for data.csv. README.md describes the correct behaviour. Find and fix every bug, in any file. The names and signatures of the functions must stay.

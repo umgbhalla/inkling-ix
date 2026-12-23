@@ -1,0 +1,9 @@
+setup,tokens,kl_base_to_exact_mean,kl_from_exact_mean,kl_from_exact_max,kl_from_exact_median,logit_change_kept,logit_change_error,top1_differs_from_exact,top1_base_differs_from_exact
+mean6-1.0-bf16,166,0.0729632,0.0632963,1.09078,0.0169091,0.444204,0.943561,11,15
+mean6-1.0-exact,166,0.0729632,0,0,0,1,0,0,15
+opencode-0.5-bf16,166,0.0531403,0.0620886,2.19406,0.0137302,0.559781,1.01566,14,13
+opencode-0.5-exact,166,0.0531403,0,0,0,1,0,0,13
+opencode-1.0-bf16,166,0.0553932,0.0609041,2.4269,0.0143014,0.598124,1.04782,11,12
+opencode-1.0-exact,166,0.0553932,0,0,0,1,0,0,12
+opencode-1.0-fp16,166,0.0553932,0.069328,3.08292,0.0153245,0.605361,1.02044,14,12
+opencode-1.0-separate,166,0.0553932,0.0553901,1.11521,0.0112973,0.571914,0.97673,17,12

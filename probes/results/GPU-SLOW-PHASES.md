@@ -38,6 +38,8 @@ In a later round of 39 second runs it happened 8 more times, more mildly [M]:
 | stem-149-think | 1332 to 1516 | 75 to 76 | 98 | 28.0 |
 | summarization-286-think | 1248 to 1449 | 74 to 77 | 108 | 37.4 |
 
+In the long [OpenCode runs](../adapters/README.md) the clock stayed low for most of the time: about 700 to 940 MHz at 66 to 72 °C, with the GPU about 99% busy. The system's own counters showed the GPU limiter `GPU_CLTM` active in states P2 to P4 [M]. That looks like heat control by macOS, which is our reading of the name and not documented. After a pause the engine wrote about 65 tokens/s, then fell back to 37 to 50 [M].
+
 **Why the clock drops is not proven.** Heat alone does not explain it: two runs of the first table were at only 55 to 60 °C, while the clock was full in 16 of 16 busy seconds at 90 °C or more. A limit on power is possible, since bursts drew up to 148 W, more than the adapter gives [E].
 
 **For your own timing:** wait until the Mac is cool, alternate the two builds, and repeat a slow result before you believe it.

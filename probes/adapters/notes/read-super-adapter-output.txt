@@ -1,0 +1,153 @@
+## final-half/no-think minus specialist/no-think
+sbp-hard51 pi        n=50 46.0 vs 64.0 diff -18.0 +-14.5 won 3 lost 12 p=0.0352
+sbp-hard51 hermes    n=51 47.1 vs 43.1 diff +3.9 +-13.4 won 7 lost 5 p=0.774
+sbp-hard51 opencode  n=51 45.1 vs 51.0 diff -5.9 +-13.9 won 5 lost 8 p=0.581
+  sbp-hard51 pooled won 15 lost 25 p=0.154
+tb21-full  pi        n=86 47.7 vs 55.8 diff -8.1 +-9.8 won 6 lost 13 p=0.167
+tb21-full  hermes    n=85 55.3 vs 58.8 diff -3.5 +-9.5 won 7 lost 10 p=0.629
+tb21-full  opencode  n=83 51.8 vs 51.8 diff +0.0 +-8.9 won 7 lost 7 p=1
+  tb21-full pooled won 20 lost 30 p=0.203
+  ALL won 35 lost 55 sign p=0.0446; mean of six -5.3 points, task-cluster bootstrap 95% [-10.3,-0.2]
+
+## final-half/no-think minus base/no-think
+sbp-hard51 pi        n=50 46.0 vs 40.0 diff +6.0 +-14.2 won 8 lost 5 p=0.581
+sbp-hard51 hermes    n=51 47.1 vs 29.4 diff +17.6 +-15.2 won 13 lost 4 p=0.049
+sbp-hard51 opencode  n=51 45.1 vs 35.3 diff +9.8 +-14.8 won 10 lost 5 p=0.302
+  sbp-hard51 pooled won 31 lost 14 p=0.0161
+tb21-full  pi        n=87 47.1 vs 39.1 diff +8.0 +-10.2 won 14 lost 7 p=0.189
+tb21-full  hermes    n=87 56.3 vs 46.0 diff +10.3 +-9.6 won 14 lost 5 p=0.0636
+tb21-full  opencode  n=85 50.6 vs 45.9 diff +4.7 +-10.3 won 12 lost 8 p=0.503
+  tb21-full pooled won 40 lost 20 p=0.0135
+  ALL won 71 lost 34 sign p=0.000391; mean of six +9.4 points, task-cluster bootstrap 95% [+3.9,+14.8]
+
+## specialist/no-think minus base/no-think
+sbp-hard51 pi        n=51 64.7 vs 39.2 diff +25.5 +-14.4 won 15 lost 2 p=0.00235
+sbp-hard51 hermes    n=51 43.1 vs 29.4 diff +13.7 +-13.5 won 10 lost 3 p=0.0923
+sbp-hard51 opencode  n=51 51.0 vs 35.3 diff +15.7 +-13.9 won 11 lost 3 p=0.0574
+  sbp-hard51 pooled won 36 lost 8 p=2.54e-05
+tb21-full  pi        n=86 55.8 vs 39.5 diff +16.3 +-9.1 won 16 lost 2 p=0.00131
+tb21-full  hermes    n=85 58.8 vs 44.7 diff +14.1 +-11.4 won 19 lost 7 p=0.029
+tb21-full  opencode  n=84 52.4 vs 46.4 diff +6.0 +-10.7 won 13 lost 8 p=0.383
+  tb21-full pooled won 48 lost 17 p=0.000152
+  ALL won 84 lost 25 sign p=1.22e-08; mean of six +15.2 points, task-cluster bootstrap 95% [+10.1,+20.2]
+
+## final-half/think minus specialist/think
+sbp-hard51 pi        n=51 74.5 vs 74.5 diff +0.0 +-12.3 won 5 lost 5 p=1
+sbp-hard51 hermes    n=51 60.8 vs 51.0 diff +9.8 +-11.3 won 7 lost 2 p=0.18
+sbp-hard51 opencode  n=51 66.7 vs 54.9 diff +11.8 +-13.0 won 9 lost 3 p=0.146
+  sbp-hard51 pooled won 21 lost 10 p=0.0708
+tb21-full  pi        n=84 58.3 vs 57.1 diff +1.2 +-9.1 won 8 lost 7 p=1
+tb21-full  hermes    n=87 64.4 vs 58.6 diff +5.7 +-8.7 won 10 lost 5 p=0.302
+tb21-full  opencode  n=87 57.5 vs 55.2 diff +2.3 +-9.1 won 9 lost 7 p=0.804
+  tb21-full pooled won 27 lost 19 p=0.302
+  ALL won 48 lost 29 sign p=0.0395; mean of six +5.1 points, task-cluster bootstrap 95% [+0.5,+9.7]
+
+## final-half/think minus base/think
+sbp-hard51 pi        n=51 74.5 vs 74.5 diff +0.0 +-13.4 won 6 lost 6 p=1
+sbp-hard51 hermes    n=51 60.8 vs 45.1 diff +15.7 +-15.9 won 13 lost 5 p=0.0963
+sbp-hard51 opencode  n=51 66.7 vs 47.1 diff +19.6 +-16.5 won 15 lost 5 p=0.0414
+  sbp-hard51 pooled won 34 lost 16 p=0.0153
+tb21-full  pi        n=85 57.6 vs 52.9 diff +4.7 +-9.8 won 11 lost 7 p=0.481
+tb21-full  hermes    n=87 64.4 vs 58.6 diff +5.7 +-10.8 won 14 lost 9 p=0.405
+tb21-full  opencode  n=86 58.1 vs 54.7 diff +3.5 +-8.2 won 8 lost 5 p=0.581
+  tb21-full pooled won 33 lost 21 p=0.134
+  ALL won 67 lost 37 sign p=0.00423; mean of six +8.2 points, task-cluster bootstrap 95% [+2.4,+14.0]
+
+## specialist/think minus base/think
+sbp-hard51 pi        n=51 74.5 vs 74.5 diff +0.0 +-13.4 won 6 lost 6 p=1
+sbp-hard51 hermes    n=51 51.0 vs 45.1 diff +5.9 +-15.9 won 10 lost 7 p=0.629
+sbp-hard51 opencode  n=51 54.9 vs 47.1 diff +7.8 +-18.1 won 13 lost 9 p=0.523
+  sbp-hard51 pooled won 29 lost 22 p=0.401
+tb21-full  pi        n=83 56.6 vs 54.2 diff +2.4 +-8.9 won 8 lost 6 p=0.791
+tb21-full  hermes    n=87 58.6 vs 58.6 diff +0.0 +-8.5 won 7 lost 7 p=1
+tb21-full  opencode  n=86 55.8 vs 54.7 diff +1.2 +-8.9 won 8 lost 7 p=1
+  tb21-full pooled won 23 lost 20 p=0.761
+  ALL won 52 lost 42 sign p=0.353; mean of six +2.9 points, task-cluster bootstrap 95% [-2.5,+8.2]
+
+## final-third/no-think minus final-half/no-think
+sbp-hard51 pi        n=50 46.0 vs 46.0 diff +0.0 +-13.7 won 6 lost 6 p=1
+sbp-hard51 hermes    n=51 52.9 vs 47.1 diff +5.9 +-12.8 won 7 lost 4 p=0.549
+sbp-hard51 opencode  n=50 52.0 vs 44.0 diff +8.0 +-11.0 won 6 lost 2 p=0.289
+  sbp-hard51 pooled won 19 lost 12 p=0.281
+tb21-full  pi        n=86 54.7 vs 47.7 diff +7.0 +-9.0 won 11 lost 5 p=0.21
+tb21-full  hermes    n=86 55.8 vs 57.0 diff -1.2 +-8.3 won 6 lost 7 p=1
+tb21-full  opencode  n=83 54.2 vs 51.8 diff +2.4 +-9.5 won 9 lost 7 p=0.804
+  tb21-full pooled won 26 lost 19 p=0.371
+  ALL won 45 lost 31 sign p=0.135; mean of six +3.7 points, task-cluster bootstrap 95% [-1.3,+8.6]
+
+## final-pi1/no-think minus final-half/no-think
+sbp-hard51 pi        n=50 46.0 vs 46.0 diff +0.0 +-14.8 won 7 lost 7 p=1
+sbp-hard51 hermes    n=51 49.0 vs 47.1 diff +2.0 +-15.0 won 8 lost 7 p=1
+sbp-hard51 opencode  n=51 51.0 vs 45.1 diff +5.9 +-14.9 won 9 lost 6 p=0.607
+  sbp-hard51 pooled won 24 lost 20 p=0.652
+tb21-full  pi        n=87 48.3 vs 47.1 diff +1.1 +-10.4 won 11 lost 10 p=1
+tb21-full  hermes    n=87 54.0 vs 56.3 diff -2.3 +-10.6 won 10 lost 12 p=0.832
+tb21-full  opencode  n=83 55.4 vs 50.6 diff +4.8 +-11.1 won 13 lost 9 p=0.523
+  tb21-full pooled won 34 lost 31 p=0.804
+  ALL won 58 lost 51 sign p=0.566; mean of six +1.9 points, task-cluster bootstrap 95% [-3.4,+7.2]
+
+## final-third/no-think minus specialist/no-think
+sbp-hard51 pi        n=51 45.1 vs 64.7 diff -19.6 +-14.5 won 3 lost 13 p=0.0213
+sbp-hard51 hermes    n=51 52.9 vs 43.1 diff +9.8 +-13.7 won 9 lost 4 p=0.267
+sbp-hard51 opencode  n=50 52.0 vs 50.0 diff +2.0 +-13.1 won 6 lost 5 p=1
+  sbp-hard51 pooled won 18 lost 22 p=0.636
+tb21-full  pi        n=85 55.3 vs 55.3 diff +0.0 +-9.8 won 9 lost 9 p=1
+tb21-full  hermes    n=84 54.8 vs 59.5 diff -4.8 +-9.3 won 6 lost 10 p=0.454
+tb21-full  opencode  n=81 54.3 vs 53.1 diff +1.2 +-9.4 won 8 lost 7 p=1
+  tb21-full pooled won 23 lost 26 p=0.775
+  ALL won 41 lost 48 sign p=0.525; mean of six -1.9 points, task-cluster bootstrap 95% [-6.8,+3.0]
+
+## final-pi1/no-think minus specialist/no-think
+sbp-hard51 pi        n=51 47.1 vs 64.7 diff -17.6 +-13.1 won 2 lost 11 p=0.0225
+sbp-hard51 hermes    n=51 49.0 vs 43.1 diff +5.9 +-13.9 won 8 lost 5 p=0.581
+sbp-hard51 opencode  n=51 51.0 vs 51.0 diff +0.0 +-13.4 won 6 lost 6 p=1
+  sbp-hard51 pooled won 16 lost 22 p=0.418
+tb21-full  pi        n=86 48.8 vs 55.8 diff -7.0 +-10.1 won 7 lost 13 p=0.263
+tb21-full  hermes    n=85 52.9 vs 58.8 diff -5.9 +-10.6 won 8 lost 13 p=0.383
+tb21-full  opencode  n=82 54.9 vs 51.2 diff +3.7 +-9.3 won 9 lost 6 p=0.607
+  tb21-full pooled won 24 lost 32 p=0.35
+  ALL won 40 lost 54 sign p=0.18; mean of six -3.5 points, task-cluster bootstrap 95% [-7.9,+1.0]
+
+## final-third/no-think minus base/no-think
+sbp-hard51 pi        n=51 45.1 vs 39.2 diff +5.9 +-14.9 won 9 lost 6 p=0.607
+sbp-hard51 hermes    n=51 52.9 vs 29.4 diff +23.5 +-14.1 won 14 lost 2 p=0.00418
+sbp-hard51 opencode  n=50 52.0 vs 34.0 diff +18.0 +-13.4 won 11 lost 2 p=0.0225
+  sbp-hard51 pooled won 34 lost 10 p=0.000388
+tb21-full  pi        n=86 54.7 vs 39.5 diff +15.1 +-9.5 won 16 lost 3 p=0.00443
+tb21-full  hermes    n=86 55.8 vs 46.5 diff +9.3 +-10.6 won 15 lost 7 p=0.134
+tb21-full  opencode  n=84 53.6 vs 46.4 diff +7.1 +-11.4 won 15 lost 9 p=0.307
+  tb21-full pooled won 46 lost 19 p=0.00109
+  ALL won 80 lost 29 sign p=1.08e-06; mean of six +13.2 points, task-cluster bootstrap 95% [+7.8,+18.3]
+
+## final-pi1/no-think minus base/no-think
+sbp-hard51 pi        n=51 47.1 vs 39.2 diff +7.8 +-12.1 won 7 lost 3 p=0.344
+sbp-hard51 hermes    n=51 49.0 vs 29.4 diff +19.6 +-16.5 won 15 lost 5 p=0.0414
+sbp-hard51 opencode  n=51 51.0 vs 35.3 diff +15.7 +-16.8 won 14 lost 6 p=0.115
+  sbp-hard51 pooled won 36 lost 14 p=0.0026
+tb21-full  pi        n=87 48.3 vs 39.1 diff +9.2 +-10.9 won 16 lost 8 p=0.152
+tb21-full  hermes    n=87 54.0 vs 46.0 diff +8.0 +-11.2 won 16 lost 9 p=0.23
+tb21-full  opencode  n=85 55.3 vs 44.7 diff +10.6 +-11.4 won 17 lost 8 p=0.108
+  tb21-full pooled won 49 lost 25 p=0.00708
+  ALL won 85 lost 39 sign p=4.41e-05; mean of six +11.8 points, task-cluster bootstrap 95% [+6.2,+17.4]
+
+===== GEOMETRY =====
+192 [(0, 'wk_dv', 'A'), (0, 'wk_dv', 'B'), (0, 'wo_ud', 'A'), (0, 'wo_ud', 'B')]
+{(0, 'wk_dv', 'A'): (160, 2304), (0, 'wk_dv', 'B'): (1024, 160), (0, 'wo_ud', 'A'): (160, 3072), (0, 'wo_ud', 'B'): (2304, 160)}
+96 True
+norms {'pi': np.float64(0.6445), 'hermes': np.float64(0.7774), 'codex': np.float64(0.8972), 'opencode': np.float64(0.8187), 'omp': np.float64(0.8013), 'dsh': np.float64(0.6657)}
+global cos
+ [[1.    0.056 0.044 0.028 0.049 0.041]
+ [0.056 1.    0.038 0.024 0.038 0.031]
+ [0.044 0.038 1.    0.025 0.035 0.032]
+ [0.028 0.024 0.025 1.    0.038 0.027]
+ [0.049 0.038 0.035 0.038 1.    0.026]
+ [0.041 0.031 0.032 0.027 0.026 1.   ]]
+per-matrix cos of five: mean 0.03088328250864297 min -0.1039522621523311 max 0.2709502504759677
+merged rank 160 norm 0.7839347614373521 cos to parents {'pi': np.float64(0.406), 'hermes': np.float64(0.44), 'codex': np.float64(0.468), 'opencode': np.float64(0.442), 'omp': np.float64(0.44), 'dsh': np.float64(0.04)} LSQ weight per parent [0.409 0.384 0.363 0.381 0.371] share of energy explained by weighted sum 0.8411
+  retained along each parent (proj coeff) {'pi': np.float64(0.494), 'hermes': np.float64(0.444), 'codex': np.float64(0.408), 'opencode': np.float64(0.423), 'omp': np.float64(0.43), 'dsh': np.float64(0.047)}
+merged rank 32 norm 0.7461600668233547 cos to parents {'pi': np.float64(0.396), 'hermes': np.float64(0.429), 'codex': np.float64(0.454), 'opencode': np.float64(0.428), 'omp': np.float64(0.427), 'dsh': np.float64(0.041)} LSQ weight per parent [0.38  0.357 0.335 0.351 0.343] share of energy explained by weighted sum 0.7946
+  retained along each parent (proj coeff) {'pi': np.float64(0.458), 'hermes': np.float64(0.412), 'codex': np.float64(0.378), 'opencode': np.float64(0.39), 'omp': np.float64(0.398), 'dsh': np.float64(0.046)}
+plain sum weight 0.2 norm 0.3791249060536919 proj coeff [0.245 0.231 0.224 0.222 0.231]
+plain sum weight 0.5 norm 0.9478122651342299 proj coeff [0.613 0.578 0.559 0.555 0.577]
+plain sum weight 1 norm 1.8956245302684598 proj coeff [1.226 1.155 1.119 1.11  1.155]
+cos r160-r32 0.9502570469753938

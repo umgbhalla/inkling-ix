@@ -164,5 +164,16 @@ check("no speed lines unless asked", run.stderr == "")
 sent, seen, code = run(["Hi", "And?"], [plus(a1) + done, plus(a2) + done], "--speed")
 check("--speed", run.stderr == "speed 2\nspeed 1\n")
 
+sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "0.7", "--seed", "5")
+check("--temp and --seed reach the engine", sent[0].endswith(f" 16384 {STOP} --temp 0.7 --seed 5") and run.stderr == "")
+sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "1")
+seed = sent[0].split()[-1]
+check("a seed that was not given is shown", 0 <= int(seed) < 2**32 and run.stderr == f"--seed {seed} repeats this\n")
+sent, seen, code = run(["Hi"], [plus(a1) + done], "--temp", "0")
+check("--temp 0 is today's command", sent[0].endswith(f" 16384 {STOP}") and run.stderr == "")
+for flags in (["--seed", "5"], ["--temp", "0", "--seed", "5"], ["--temp", "-1"], ["--temp", "nan"], ["--temp", "inf"], ["--temp", "1", "--seed", "-1"], ["--temp", "1", "--seed", str(2**32)]):
+    r = subprocess.run([sys.executable, cli, "--chat", *flags, "--build", "/nowhere", model, "Hi"], capture_output=True, text=True)
+    check(f"refused: {flags}", r.returncode == 2 and "error: --" in r.stderr)
+
 print(f"chat_talk: {total - bad} of {total} ok")
 sys.exit(bad > 0)

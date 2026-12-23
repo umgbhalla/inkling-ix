@@ -108,12 +108,12 @@ def message():
             return "/exit", None
 
 
-def talk(program, weights, room, encode, decode, effort, count, speed):
+def talk(program, weights, room, flags, encode, decode, effort, count, speed):
     try:
         import readline  # noqa: F401  arrow keys and history in input()
     except ImportError:
         pass
-    engine, now = Engine([program, "chat", weights, room, STOP]), True
+    engine, now = Engine([program, "chat", weights, room, STOP, *flags]), True
     try:
         engine.open(room)
         turns(engine, encode, decode, effort, count, speed)

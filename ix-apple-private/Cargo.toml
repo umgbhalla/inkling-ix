@@ -1,0 +1,14 @@
+[package]
+name = "ix-apple-private"
+version = "0.1.0"
+edition = "2021"
+description = "Quarantined read-only Apple private API probes behind feature private-apple"
+
+[features]
+default = []
+private-apple = []
+
+[[bin]]
+name = "ixpriv-gpuclock"
+path = "src/main.rs"
+required-features = ["private-apple"]

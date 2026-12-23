@@ -10,7 +10,8 @@ struct HeadFallbackArgs { uint cols, cap; };
 
 // Same raw-logit bound as head_interval, then monotone softcap with conservative margin,
 // same scale and Gumbel add as final_score.
-inline void head_interval_final(float s, float error, float norm, uint row,
+// at: where the interval goes. row: the token id, which alone names the noise.
+inline void head_interval_final(float s, float error, float norm, uint at, uint row,
                                 uint pos, uint seed, float invT, device float *low, device float *high) {
     float e = nextafter(fma(error, norm, 0x1p-112f), INFINITY);
     float lo = nextafter(s - e, -INFINITY);
@@ -20,8 +21,8 @@ inline void head_interval_final(float s, float error, float norm, uint row,
     float clo = nextafter(30.0f * IX_GUMBEL_TANH(tlo) - IX_TANH_MARGIN, -INFINITY);
     float chi = nextafter(30.0f * IX_GUMBEL_TANH(thi) + IX_TANH_MARGIN, INFINITY);
     float g = gumbel_noise(row, pos, seed);
-    low[row] = clo * invT + g;
-    high[row] = chi * invT + g;
+    low[at] = clo * invT + g;
+    high[at] = chi * invT + g;
 }
 
 // Fast-packed 5-bit screen with noise, buffer 8 = NoiseArgs.
@@ -64,7 +65,7 @@ kernel void head_screen5f_final(device const uchar *codes [[buffer(0)]],
     if (lane == 0) {
         float s = 0.0f;
         for (uint i = 0; i < 32; ++i) s += sm[i];
-        head_interval_final(s, rowerr[row], hnorm[0], row, n.pos, n.seed, n.invT, low, high);
+        head_interval_final(s, rowerr[row], hnorm[0], row, row, n.pos, n.seed, n.invT, low, high);
     }
 }
 
@@ -107,7 +108,7 @@ kernel void head_screen_batch_final(device const uint *codes [[buffer(0)]],
     if (lane < N) {
         float s = 0;
         for (uint i = 0; i < 32; i++) s += partial[lane][i];
-        head_interval_final(s, rowerr[row], hnorm[lane], lane * a.rows + row,
+        head_interval_final(s, rowerr[row], hnorm[lane], lane * a.rows + row, row,
                             n.pos + lane, n.seed, n.invT, low, high);
     }
 }

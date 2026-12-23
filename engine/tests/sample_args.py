@@ -5,10 +5,10 @@ import sys
 IDS = "/nonexistent/ids"  # good options get as far as this file
 CASES = [
     ("--temp 0.7", None), ("--temp 1 --seed 4294967295", None), ("--seed 3 --temp 1", None), ("--temp 0", None), ("--temp 0 --seed 5", None),
-    ("--temp 1e-37", None), ("--temp 1e37", None), ("", None),
+    ("--temp 0.01", None), ("--temp 100", None), ("", None),
     ("--temp", "needs a value"), ("--temp -1", "--temp must be"), ("--temp nan", "--temp must be"), ("--temp inf", "--temp must be"),
-    ("--temp warm", "--temp must be"), ("--temp 1e-38", "too small or too large"), ("--temp 1e-60", "too small or too large"),
-    ("--temp 1e39", "too small or too large"), ("--temp 3e38", "too small or too large"),
+    ("--temp warm", "--temp must be"), ("--temp 0.0099", "--temp must be"), ("--temp 1e-60", "--temp must be"),
+    ("--temp 100.1", "--temp must be"), ("--temp 1e39", "--temp must be"),
     ("--seed 3", "--seed needs --temp"), ("--temp 1 --seed -1", "--seed must be"), ("--temp 1 --seed 4294967296", "--seed must be"),
     ("--temp 1 --seed 1.5", "--seed must be"), ("--temp 1 --temp 2", "given twice"), ("--top-p 0.9", "unknown option"),
 ]

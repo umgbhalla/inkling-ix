@@ -33,12 +33,9 @@ extension Sampling {
             return nil
         }
         guard let seed = UInt32(given["--seed"] ?? "0") else { fail("--seed must be a whole number from 0 to \(UInt32.max)") }
-        guard let t = Double(temp), t >= 0, t.isFinite else { fail("--temp must be 0 or a positive number") }
-        if t == 0 { return nil }
-        // Scores reach 30 / T. The GPU also turns numbers below the normal range into 0.
-        let invT = 1 / Float(t)
-        guard invT.isNormal, (30 * invT).isFinite else { fail("--temp \(temp) is too small or too large") }
-        return Sampling(seed: seed, invT: invT)
+        // Outside this range the scores of a drafter without a cap could overflow.
+        guard let t = Double(temp), t == 0 || (0.01...100).contains(t) else { fail("--temp must be 0, or 0.01 to 100") }
+        return t == 0 ? nil : Sampling(seed: seed, invT: 1 / Float(t))
     }
 }
 

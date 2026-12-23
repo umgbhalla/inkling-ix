@@ -8,12 +8,15 @@ Status: built on pk/D-SAMPLE-CLI. No merge to main before the user says yes. [M]
 score(token) = 30 * tanh(logit / 30) / T  +  noise(token, position, seed)          the highest score is picked
 ```
 
-With Gumbel noise this draws each token with exactly the model's probability at temperature T. The noise is a fixed function of
-three numbers, 64 random bits each time (kernels/gumbel.h). There is no hidden state, so:
+With ideal Gumbel noise this would draw each token with exactly the model's probability at temperature T. That theorem is about ideal
+noise. The real noise is a fixed function of three numbers (kernels/gumbel.h), has a 32-bit seed and is rounded to 32-bit floats. It
+passed one frequency test per temperature, on one real position. There is no hidden state, so:
 
 - the drafter uses the same noise for the position it guesses, and guesses what the big model will draw,
 - guessing, prompt steps, kept caches and cut answers cannot change the text,
-- the same seed gives the same text.
+- the same text, temperature, seed and model give the same answer. The stop token and the length asked for only decide where it ends.
+
+Without `--seed`, `ix` uses seed 0. `ix.py` draws a seed and shows it.
 
 At T = 0 the old kernels run, untouched. T is 0, or 0.01 to 100: outside, scores of a drafter without a cap could overflow.
 `reset SEED` starts a new chat with new noise. Not built: top-p and top-k.

@@ -39,7 +39,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
-| `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T, 0.01 to 100, instead of taking the best one. The same seed gives the same text, whatever the other settings. Without `--temp`, or at 0, nothing changes |
+| `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T, 0.01 to 100, instead of taking the best one. The same text, temperature, seed and model give the same answer, with or without guessing. Without `--seed`, `ix` uses seed 0, while `ix.py` draws one and shows it. Without `--temp`, or at 0, nothing changes |
 
 `ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
 Without a question it opens a conversation: the engine stays loaded, about 20 GB of memory, and reads only each new message. Old thinking stays in the chat. There is room for 16,384 tokens, `--room` changes that. `--speed` shows the speed after each answer.
@@ -131,4 +131,4 @@ the incoai file both work and are told apart by their tensor shapes. Any other f
 to one drafter: with the other's table the tokens stay the same, but more guesses are wrong. It guesses 7 tokens, the engine checks as many as its confidence justifies, and pauses it when it loses time. Tokens
 stay the same. On Base the incoai drafter is about break-even on fresh text (probes/speculation/README.md).
 
-Still open are sampling and one pinned sum order shared with the reference (cspec).
+Still open are top-p and top-k, and one pinned sum order shared with the reference (cspec).

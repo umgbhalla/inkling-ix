@@ -1,6 +1,6 @@
 # D-CHAT-KEEP: chat that keeps its caches between turns
 
-Status: in build on pk/D-CHAT-KEEP. No merge to main before the user says yes. Reviewed by ix-astra. [M] measured, [S] from a source, [E] estimated.
+Status: built on pk/D-CHAT-KEEP. No merge to main before the user says yes. Reviewed by ix-astra. [M] measured, [S] from a source, [E] estimated.
 
 ## Answer
 

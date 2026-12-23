@@ -3,7 +3,7 @@
 A from-scratch engine that runs one model on one computer: [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base), Base and Instruct, on an Apple M4 Max with 64 GB.
 It uses the official weights, is written in Swift and Metal, and proves its main shortcuts in Lean 4.
 
-**Status:** works end to end. It always picks the most likely token (no sampling yet). Built and tested on this one Mac only.
+**Status:** works end to end. It picks the most likely token, or draws one with `--temp` and `--seed`. Built and tested on this one Mac only.
 
 ## Results
 
@@ -36,6 +36,7 @@ IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat 
 ```
 
 Leave the question out to open a conversation. The engine then stays open and reads only each new message, so later answers start sooner. It holds about 20 GB of memory while it is open.
+Add `--temp 0.7` for answers that vary. `--seed 1` makes them repeatable.
 
 **Continue a text (Base):**
 
@@ -78,7 +79,7 @@ This was a good round. The [full picture](docs/HOW-IT-WORKS.md#one-real-round-as
 
 106 theorems and lemmas, no `sorry`.
 
-- **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won. A chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
+- **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won, also when tokens are drawn with noise. A chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
 - **Shows limits before we build:** a time model of one guessing round caps what each idea can gain. The arithmetic is proved, the timings in it are measured.
 - **Found a real bug** that no test had hit.
 
@@ -104,13 +105,13 @@ This was one text, and the reference has not been compared with another implemen
 bash scripts/gate.sh $MODEL/model-00001-of-00001.safetensors
 ```
 
-Last pass: commit `c8bb561`, 11 of 11 checks with Base and 12 of 12 with Instruct and the RedHatAI drafter, 0 mismatches in 105,992 results.
+Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruct and the RedHatAI drafter, 0 mismatches in 105,992 results.
 
 ## What is missing
 
 - **Instruct accuracy.** Guessing does not change its text, but its loss against the reference is not measured.
 - **Accuracy past 1,600 tokens.** Speed is measured there, quality is not.
-- **Sampling.**
+- **Top-p and top-k.** Sampling has a temperature and a seed.
 - **A link from Lean to the real code.**
 
 Much more speed would need a better drafter. In a calculation without CPU time, perfect guesses give about 210 tokens/s. This drafter gives at most about 142, even if the number of guesses were chosen in hindsight [E].

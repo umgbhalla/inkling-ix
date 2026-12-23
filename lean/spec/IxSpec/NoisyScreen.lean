@@ -73,8 +73,8 @@ theorem noisy_screen {fl C κ : ℝ → ℝ} {F : ℝ → Prop} {invT e m : ℝ}
   exact screen_sound _ _ _ (fun i => (b i).1) (fun i => (b i).2) j w
 
 /-- The margin in the kernel, `16 * 2^-23 * 30`, is enough if tanh is within 5 units in the last place (Apple's Metal
-specification, table 8.1) and the product with 30 is rounded once. A unit is at most `2^-23` for tanh, whose value is at
-most 1, and half a unit is at most `2^-20` for a cap of at most 30. Rounding `x / 30` is part of the rising function. -/
-theorem margin_enough : 2 * (30 * (5 * (2 : ℝ)⁻¹ ^ 23) + (2 : ℝ)⁻¹ ^ 20) ≤ 16 * (2 : ℝ)⁻¹ ^ 23 * 30 := by norm_num
+specification, table 8.1) and the product with 30 is off by at most one unit, whichever way the GPU rounds. A unit is at most
+`2^-23` for tanh, whose value is at most 1, and `2^-19` for a cap of at most 30. Rounding `x / 30` is part of the rising function. -/
+theorem margin_enough : 2 * (30 * (5 * (2 : ℝ)⁻¹ ^ 23) + (2 : ℝ)⁻¹ ^ 19) ≤ 16 * (2 : ℝ)⁻¹ ^ 23 * 30 := by norm_num
 
 end IxSpec.NoisyScreen

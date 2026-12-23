@@ -2,6 +2,7 @@
 # The full check of an engine build. About 4 minutes, all GPU work through ixprobe.
 #   scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]      BUILD_DIR holds ix and ix.metallib, default engine/build
 # With the third argument it also checks the neural drafter. For Instruct: BUILD_DIR engine/build-instruct.
+# REST=12 waits that many seconds before each run, so that the Mac stays cool.
 # It does not build. Run engine/build.sh first, or pass a private copy so that other agents' runs are not disturbed.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -11,6 +12,7 @@ EXPECTED="$DATA/short.expected"; case "$MODEL" in *Instruct*) EXPECTED="$DATA/sh
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; bad=0
 
 run() {  # run ENV=VALUE... -- command: one leased run, its output on stdout
+  sleep "${REST:-0}"
   local id="gate-$$" ; local -a env=()
   while [ "$1" != "--" ]; do env+=("$1"); shift; done; shift
   env "${env[@]:-X=1}" probes/harness/ixprobe "$id" --lease gpu --repeat 1 --timeout 90 --max-wait 1800 -- "$@" >"$TMP/log" 2>&1 || cat "$TMP/log" >&2

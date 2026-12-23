@@ -1,0 +1,54 @@
+# D-SAMPLE: temperature and seed
+
+Status: built on pk/D-SAMPLE-CLI. No merge to main before the user says yes. [M] measured, [E] estimated.
+
+## How a token is drawn
+
+```text
+score(token) = 30 * tanh(logit / 30) / T  +  noise(token, position, seed)          the highest score is picked
+```
+
+With Gumbel noise this draws each token with exactly the model's probability at temperature T. The noise is a fixed function of
+three numbers, 64 random bits each time (kernels/gumbel.h). There is no hidden state, so:
+
+- the drafter uses the same noise for the position it guesses, and guesses what the big model will draw,
+- guessing, prompt steps, kept caches and cut answers cannot change the text,
+- the same seed gives the same text.
+
+At T = 0 the old kernels run, untouched. T is 0, or 0.01 to 100: outside, scores of a drafter without a cap could overflow.
+`reset SEED` starts a new chat with new noise. Not built: top-p and top-k.
+
+## Contract with the kernels
+
+`NoiseArgs { uint pos; uint seed; float invT; }` comes after the usual arguments. `pos` is the absolute position of the token that is
+chosen, so one more than that of the token just read. In a call for several tokens, token t uses `pos + t`.
+
+| Kernel | Noise at buffer |
+|---|---:|
+| head_screen5f_final, head_screen_x2, x3, x4, x8_final | 8 |
+| head_gather_final | 6 |
+| head_full_fallback_final | 5 |
+| argmax_part_final, for checks of 4 or more tokens | 3 |
+| draft_pick_final | 9 |
+
+All use one function for the score, compiled without fused multiply-add. The proof needs that.
+
+## Proved, tested, open
+
+| Claim | Status |
+|---|---|
+| A skipped row loses even with its own noise, ties included | method proved: [NoisyScreen](../lean/spec/IxSpec/NoisyScreen.lean). Assumes Apple's stated accuracy of tanh and the same noise everywhere |
+| Drafting, prompt steps of 29, copy guesses: same text as one token at a time | tested at T 0.3, 0.7, 1.0: engine/tests/sample_same.py [M] |
+| Next turn on kept caches equals a full reread, `reset SEED` equals a fresh start | tested at T 0.8: engine/tests/chat.py [M] |
+| T = 0 gives the old text | full gate: Instruct 12 of 12, Base 11 of 11 [M] |
+| The noise is accurate | against exact values on CPU and GPU, error at most 2.8e-6 [M] |
+| Tokens come out as often as the model says | test in work: probes/sample-dist on pk/P-SAMPLE-DIST |
+
+**One bug was found on the way.** The screen for 2 to 8 tokens took the noise of a wrong token id from its second token on. That breaks
+the assumption "same noise everywhere", and reading the kernel against the proof showed it. sample_same.py fails on that version.
+
+## Cost
+
+Plain steps, same text: 13.58 ms per token at T 0, 13.64 with noise, 0.4% more [M].
+With the RedHatAI drafter a higher temperature keeps fewer guesses. Modelled from recorded guesses on 14 prompts: about 9% slower at 0.7
+and 18% at 1.0 [E]. On one chat prompt, 400 tokens: 89 tokens/s at T 0, and 87, 94 and 117 at T 0.7 with three seeds [M].

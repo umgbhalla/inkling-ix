@@ -7,7 +7,10 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 
 ## Results
 
-| | Plain | With shortcuts | llama.cpp, same Mac |
+**The engine itself writes about 70 tokens/s, whatever the text is about.** On top of that, a small draft model guesses the next tokens and one step checks them all.
+A step takes about the same time either way, so the gain depends only on how many guesses are right. Code is easier to guess than English reasoning, so more tokens come out per step.
+
+| | Without guessing | With guessing or sharing | llama.cpp, same Mac |
 |---|---:|---:|---:|
 | **Instruct**, Python code | about 70 tokens/s | **145** | not measured |
 | **Instruct**, English reasoning | about 68 | **126** | not measured |
@@ -18,7 +21,7 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
 - Instruct rows: first 128 tokens of 14 prompts, with a cool Mac. Long answers heat it and run slower. The plain numbers come from an earlier series.
-- Instruct rows are at temperature 0. Over all 14 prompts, a later series gave 135 tokens/s at temperature 0, 126 at 0.7 and 120 at 1: drawn tokens are harder to guess.
+- Instruct rows are at temperature 0. Over all 14 prompts, a later series gave 135 tokens/s at temperature 0, 126 at 0.7 and 120 at 1. The engine is not slower there (0.4% per step): drawn tokens are harder to guess.
 - llama.cpp used slightly different weights (8-bit attention and output head).
 
 All numbers here are measured on this Mac, unless marked [E] for estimated.

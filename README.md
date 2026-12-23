@@ -12,7 +12,7 @@ A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pay
 
 | | Without guessing | With guessing or sharing | llama.cpp, same Mac |
 |---|---:|---:|---:|
-| **Instruct**, average over 24 kinds of text | about 72 tokens/s | **116 to 119** | not measured |
+| **Instruct**, average over 24 kinds of text | about 72 tokens/s | **115 to 119** | not measured |
 | **Instruct**, easiest kind to guess (math in Telugu) | the same | **160 to 162** | not measured |
 | **Instruct**, hardest kind to guess (humanities) | the same | **92 to 95** | not measured |
 | **Base**, short text | **73** | 81 to 166 if the text repeats itself | 42.6 |
@@ -22,7 +22,7 @@ A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pay
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
 - Instruct rows: up to 256 tokens per answer at temperature 0, without and with long thinking. [All 24 kinds, and the state of the Mac](probes/categories/RESULTS.md).
-- With a temperature, drawn tokens are harder to guess: 119 tokens/s at 0, 110 at 0.7 and 111 at 1 on the same questions. The engine itself is only 0.4% slower per step.
+- With a temperature, drawn tokens are harder to guess: 117 tokens/s at 0, 109 at 0.7 and 110 at 1 on the same questions. The engine itself is only 0.4% slower per step.
 - Sometimes macOS lowers the GPU clock for a while and everything runs slower. [What is known](probes/results/GPU-SLOW-PHASES.md). Such runs are left out.
 - llama.cpp used slightly different weights (8-bit attention and output head).
 

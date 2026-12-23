@@ -164,7 +164,7 @@ sequenceDiagram
 A guess is kept only if the engine would have picked the same token. A bad guess costs time and never changes the text.
 
 - **Copying** (on by default): used when the last 8 tokens appeared before. 2.0 to 2.8 times faster on repeating text, no change on fresh text [M].
-- **Neural drafter** (off by default): the published ones were trained for the Instruct model. There the RedHatAI drafter writes the first 128 tokens of 14 prompts at 126 (reasoning) to 145 (Python code) tokens/s, against 68 to 70 without it in an earlier series [M]. Over 24 kinds of text and up to 256 tokens it averages 116 to 119, from 92 to 162 per kind ([table](../probes/categories/RESULTS.md)) [M]. In one shared series it beat the incoai drafter by 7 to 8% [M]. On texts of 2,000 to 10,000 tokens the two tie [M]. On Base the incoai drafter gains about 1.5% on fresh text [E].
+- **Neural drafter** (off by default): the published ones were trained for the Instruct model. There the RedHatAI drafter writes the first 128 tokens of 14 prompts at 126 (reasoning) to 145 (Python code) tokens/s, against 68 to 70 without it in an earlier series [M]. Over 24 kinds of text and up to 256 tokens it averages 115 to 119, from 92 to 162 per kind ([table](../probes/categories/RESULTS.md)) [M]. In one shared series it beat the incoai drafter by 7 to 8% [M]. On texts of 2,000 to 10,000 tokens the two tie [M]. On Base the incoai drafter gains about 1.5% on fresh text [E].
 
 #### One real round, as the GPU ran it
 

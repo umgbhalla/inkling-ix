@@ -67,19 +67,26 @@ func loadRoutes(_ p: String) -> [UInt32] {
         guard mode == "run", a.count >= 8 else { die("bad mode") }
         let routes = loadRoutes(a[5])
         let T = Int(a[6])!, order = a[7]
+        let arm = a.count > 8 ? a[8] : "control"
         precondition([256, 512, 1024, 2048].contains(T) && (order == "grouped" || order == "interleaved"))
+        precondition(["control", "unpack", "partial", "arith"].contains(arm))
         let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: library))
         func pipe(_ name: String) -> MTLComputePipelineState {
             guard let f = lib.makeFunction(name: name) else { die("missing \(name)") }
             return try! device.makeComputePipelineState(function: f)
         }
-        let pipes: [String: MTLComputePipelineState] = Dictionary(uniqueKeysWithValues: [
-            "rowpair_nvfp4_16", "rowpair_nvfp4_8", "rowpair_mxfp8_16", "rowpair_mxfp8_8",
-            "expert_nvfp4_4", "expert_nvfp4_2", "expert_mxfp8_4", "expert_mxfp8_2"].map { ($0, pipe($0)) })
+        let names = ["rowpair_nvfp4_16", "rowpair_nvfp4_8", "rowpair_mxfp8_16", "rowpair_mxfp8_8",
+                     "expert_nvfp4_4", "expert_nvfp4_2", "expert_mxfp8_4", "expert_mxfp8_2",
+                     "diag_unpack_rowpair_nvfp4_16", "diag_unpack_rowpair_nvfp4_8",
+                     "diag_arith_rowpair_nvfp4_16", "diag_arith_rowpair_nvfp4_8",
+                     "diag_arith_rowpair_mxfp8_16", "diag_arith_rowpair_mxfp8_8",
+                     "diag_unpack_expert_nvfp4_4", "diag_unpack_expert_nvfp4_2"]
+        let pipes: [String: MTLComputePipelineState] = Dictionary(uniqueKeysWithValues: names.map { ($0, pipe($0)) })
         let w = Weights(model, device)
         let stride = WSLOTS * WH
         func make(_ floats: Int) -> MTLBuffer { device.makeBuffer(length: floats * 4, options: .storageModeShared)! }
         let xq = make(T * stride), actq = make(T * stride), y13 = make(T * stride), y2 = make(T * stride)
+        let y13n = make(T * stride), y2n = make(T * stride)
         // Deterministic non-zero bf16-valued inputs; values do not affect addresses or branches.
         let xp = xq.contents().bindMemory(to: Float.self, capacity: T * stride)
         let ap = actq.contents().bindMemory(to: Float.self, capacity: T * stride)
@@ -89,6 +96,7 @@ func loadRoutes(_ p: String) -> [UInt32] {
             for i in 0..<(WSLOTS * 1152) { ap[b + i] = Float((i % 7) - 3) * 0.125 }
         }
         memset(y13.contents(), 0, y13.length); memset(y2.contents(), 0, y2.length)
+        memset(y13n.contents(), 0, y13n.length); memset(y2n.contents(), 0, y2n.length)
         let dummy = make(8)
         let fp8 = make(256)
         let f8 = fp8.contents().bindMemory(to: Float.self, capacity: 256)
@@ -159,11 +167,21 @@ func loadRoutes(_ p: String) -> [UInt32] {
         // Prebuild tile buffers for all 48 visits (same tiles, only order differs).
         var allTiles = [[[WTile]]]() // [visit][class]
         var counts = [Int](repeating: 0, count: 4)
+        var validUsers = 0
         for v in 0..<VISITS {
-            let cls = buildClasses(v, T, order)
+            var cls = buildClasses(v, T, order)
+            if arm == "partial" {
+                // Deletion bound: wide classes 0 and 1 only; thin classes 2/3 stay.
+                let widths = [16, 8, 4, 2]
+                for c in 0..<2 { cls[c] = cls[c].filter { Int($0.count) == widths[c] } }
+            }
             allTiles.append(cls)
-            for c in 0..<4 { counts[c] += cls[c].count }
+            for c in 0..<4 {
+                counts[c] += cls[c].count
+                for t in cls[c] { validUsers += Int(t.count) }
+            }
         }
+        let totalUsers = VISITS * T * WSLOTS
         var allBufs = [[MTLBuffer?]]()
         for v in 0..<VISITS {
             var row = [MTLBuffer?]()
@@ -181,7 +199,13 @@ func loadRoutes(_ p: String) -> [UInt32] {
                 if tiles.isEmpty { continue }
                 let width = [16, 8, 4, 2][c]
                 let pair = width >= 8
-                let kname = (pair ? "rowpair_" : "expert_") + (nv ? "nvfp4_" : "mxfp8_") + "\(width)"
+                var kname = (pair ? "rowpair_" : "expert_") + (nv ? "nvfp4_" : "mxfp8_") + "\(width)"
+                if pair && width >= 8 {
+                    if arm == "unpack" && nv { kname = "diag_unpack_rowpair_nvfp4_\(width)" }
+                    if arm == "arith" { kname = "diag_arith_rowpair_" + (nv ? "nvfp4_" : "mxfp8_") + "\(width)" }
+                } else if !pair && arm == "unpack" && nv {
+                    kname = "diag_unpack_expert_nvfp4_\(width)"
+                }
                 let ps = pipes[kname]!
                 enc.setComputePipelineState(ps)
                 enc.setBuffer(w.buffer, offset: w[p + wName], index: 0)
@@ -211,8 +235,9 @@ func loadRoutes(_ p: String) -> [UInt32] {
             let nv = visitLayer[v] < 20
             let ex = nv ? ("w13_weight_amax", "w13_weight_outer_scale_denominator") : nil
             let ex2 = nv ? ("w2_weight_amax", "w2_weight_outer_scale_denominator") : nil
-            encodeExpert(enc, v, nv, "w13_weight", "w13_weight_scale", ex, xq, y13, cols: WH, perSlot: false, allBufs[v])
-            encodeExpert(enc, v, nv, "w2_weight", "w2_weight_scale", ex2, actq, y2, cols: 1152, perSlot: true, allBufs[v])
+            let y13v = v == 0 ? y13n : y13, y2v = v == 0 ? y2n : y2
+            encodeExpert(enc, v, nv, "w13_weight", "w13_weight_scale", ex, xq, y13v, cols: WH, perSlot: false, allBufs[v])
+            encodeExpert(enc, v, nv, "w2_weight", "w2_weight_scale", ex2, actq, y2v, cols: 1152, perSlot: true, allBufs[v])
             enc.memoryBarrier(scope: .buffers)
         }
         enc.endEncoding()
@@ -225,8 +250,9 @@ func loadRoutes(_ p: String) -> [UInt32] {
             return h.finalize().map { String(format: "%02x", $0) }.joined()
         }
         let nbytes = T * stride * 4
-        print(String(format: "RESULT T %d order %@ gpu_ms %.3f per256_ms %.3f tiles %d,%d,%d,%d hash13 %@ hash2 %@",
-                     T, order, gpu, gpu * 256.0 / Double(T), counts[0], counts[1], counts[2], counts[3],
-                     hex(y13, nbytes), hex(y2, nbytes)))
+        let armLabel = arm == "arith" ? "arith_substitution" : arm
+        print(String(format: "RESULT T %d order %@ arm %@ gpu_ms %.3f per256_ms %.3f tiles %d,%d,%d,%d valid_users %d/%d hash13_nv4 %@ hash2_nv4 %@ hash13_last %@ hash2_last %@",
+                     T, order, armLabel, gpu, gpu * 256.0 / Double(T), counts[0], counts[1], counts[2], counts[3],
+                     validUsers, totalUsers, hex(y13n, nbytes), hex(y2n, nbytes), hex(y13, nbytes), hex(y2, nbytes)))
     }
 }

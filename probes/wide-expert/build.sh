@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 out="${1:-$root/probes/.bin/wide-expert}"; mkdir -p "$out"
 cd "$root/engine"
-for f in kernels/*.metal; do
+for f in kernels/*.metal ../probes/wide-expert/breakdown.metal; do
   xcrun metal -O2 -fno-fast-math -Wall -Wno-unused-variable -I kernels -c "$f" -o "$out/$(basename "$f" .metal).air"
 done
 xcrun metallib "$out"/*.air -o "$out/ix.metallib"

@@ -1,0 +1,5 @@
+hash GPU vs CPU: n=20005 mismatches=0
+shader bits noise vs words(on hash): n=20005 mismatches=0
+GPU vs exact: n=40101 max_abs_G=2.757e-6 (pass <2e-5)
+CPU vs GPU bits: mismatches=24457/40101 max_abs_diff=3.815e-06 (recorded only)
+GPU_BITCHECK_PASS

@@ -17,3 +17,21 @@ read-once kernel is dropped per ix-opus stop rule. Current expert stage ~179-193
 for T>=512; T=256 209 ms. Next: measure 4-bit unpacking and part-filled tile cost.
 
 Evidence: probes/results/clean/METAL-wide-{T256,T512,T1024,T2048}-* and METAL-wide-capture1.
+
+## Expert time breakdown, T=512, both orders [M]
+
+Diagnostic arms of the main rowpair/thin kernels; same routes/tiles/placement; clean=1 all 8 runs.
+These are separate substitutions/deletions and must NOT be added as shares.
+
+| arm | what it changes | grouped per256 ms | interleaved per256 ms | avg vs control |
+|---|---|---:|---:|---:|
+| control | main kernels | 179.944 | 183.543 | — |
+| unpack | E2M1-to-unsigned-nibble substitution across ALL NVFP4 widths | 173.127 | 173.968 | -4.5% (upper bound) |
+| partial | deletion experiment: drop incomplete wide (16/8) tiles only, thin kept | 146.570 | 145.655 | -19.6% (deletion bound; removes 29,402/196,608 valid users = 15.0%, 3,015/13,360 wide tiles = 22.6%) |
+| arith | wide-only substitution: MMA replaced by vector adds | 138.958 | 145.682 | -21.7% (substitution control, changes dependency/occupancy) |
+
+Labels per ix-astra #878: unpack is an E2M1-to-unsigned-nibble substitution across all NVFP4
+widths; arith is a wide-only substitution; partial is a deletion experiment. No additive shares.
+Control hashes match the earlier ordering test (hash13_last/hash2_last identical at T=512);
+unpack changes only the NVFP4 visit-0 hashes and leaves MXFP8 last-visit hashes identical.
+Evidence: probes/results/clean/METAL-wide-bd-*.

@@ -1,0 +1,18 @@
+G error over 20096 word pairs: max_abs=1.307e-6 worst_abs=(0, 0, 45.0545654296875, 45.054566736396445)
+  max_rel=9.655e-4 worst_rel=(3503968611, 2714955980, -1.1920858014491387e-05, -1.1932378448129245e-05) (relative error near G=0 is unstable; reported only)
+  words 00000000:00000000 G=45.05456543 exact=45.05456674 abs=1.307e-06
+  words ffffffff:ffffffff G=-3.80787420 exact=-3.80787435 abs=1.466e-07
+  words 7fffffff:ffffffff G=0.36651292 exact=0.36651292 abs=3.851e-09
+  words 80000000:00000000 G=0.36651292 exact=0.36651292 abs=3.851e-09
+  words 7fffffff:fffffffe G=0.36651292 exact=0.36651292 abs=3.851e-09
+  words 80000000:ffffffff G=0.36651292 exact=0.36651292 abs=4.523e-09
+  tiny w h0=0x0: G=45.05456543 exact=45.05456674 naive=inf
+  tiny w h0=0x1: G=43.95595551 exact=43.95595445 naive=inf
+  tiny w h0=0x2: G=43.44512939 exact=43.44512882 naive=inf
+  tiny w h0=0xffff: G=33.27107239 exact=33.27107230 naive=inf
+  tiny w h0=0xffffff: G=27.72588730 exact=27.72588725 naive=inf
+hash/from_words consistency ok
+one-logit-23 gap=19.349610 oldG=[-2.779943,15.942385] span=18.722328 skippedG<=13.862944
+old noise: tail impossible for every seed (max tail G < gap + min row0 G) -> FAIL as required
+new noise N=20000 tail=12 expected=15.79 sd=3.97 z=-0.95
+GUMBEL_CPU_TEST_PASS

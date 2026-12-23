@@ -84,10 +84,11 @@ It does not establish how a particular GPU compiler lowers the expressions.
 Use the linked D-NARROW worktree, the matching frozen engine and an empty
 directory outside the repository. Get the prompt and plain answer IDs from
 `inkling-ix-perf/drafters/wavefront/{inputs,gold}` or a matching
-D-PIPELINE study. The default guard is the sibling D-PIPELINE probe's
-`guard.py`. Override `IX_GUARD` to use its archived copy. The default model
-paths and the override variables are in [trial.sh](trial.sh). Keep the
-original Instruct table directory and Red Hat rough head.
+D-PIPELINE study. The default guard is `probes/pipeline/guard.py` in the
+primary checkout. If that checkout predates D-PIPELINE, set `IX_GUARD` to
+the archived copy. The default model paths and override variables are in
+[trial.sh](trial.sh). Keep the original Instruct table directory and Red Hat
+rough head.
 
 Use the shared GPU baton, the repository budget check and short leased runs.
 Wait for nominal temperature and a free GPU before each command. Leave

@@ -17,7 +17,7 @@ shift 4
 export WEIGHTS=${WEIGHTS:-"$HOME/models/Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors"}
 export IX_RH=${IX_RH:-"$HOME/models/Inkling-2-Mini-DFlash2-RedHat/model.safetensors"}
 export IX_ROUGH=${IX_ROUGH:-"$main-REDHAT/engine/build-redhat/draft_head.bin"}
-guard=${IX_GUARD:-"$main-PIPELINE/probes/pipeline/guard.py"}
+guard=${IX_GUARD:-"$main/probes/pipeline/guard.py"}
 test -f "$guard"
 mkdir -p "$lab"/{build,raw,rejected}
 scratch="probes/results/clean/$tag"

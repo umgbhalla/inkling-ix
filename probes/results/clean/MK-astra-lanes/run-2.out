@@ -1,0 +1,49 @@
+[M] resident_table=1032413184 raw_six=2576351232 packed_six=2064740352
+[M] warm=0 ms=20.2596
+[M] warm=1 ms=5.9740
+[M] warm=2 ms=5.3228
+[M] warm=3 ms=8.6997
+[M] warm=4 ms=6.4538
+[M] warm=5 ms=5.6863
+[M] warm=6 ms=7.9456
+[M] warm=7 ms=6.1910
+[M] warm=8 ms=5.3852
+[M] warm=9 ms=7.5712
+[M] warm=10 ms=6.1148
+[M] warm=11 ms=5.2419
+[M] n=4 order=raw,mapped,packed raw=7.51371 mapped=5.79833 packed=5.07808 bytes=equal
+[M] n=4 order=packed,mapped,raw raw=6.63225 mapped=5.76600 packed=5.59954 bytes=equal
+[M] n=4 order=mapped,packed,raw raw=6.44971 mapped=6.18821 packed=5.03300 bytes=equal
+[M] n=4 order=raw,packed,mapped raw=6.84004 mapped=5.78350 packed=5.04567 bytes=equal
+[M] n=4 order=packed,raw,mapped raw=6.46033 mapped=5.78550 packed=5.49133 bytes=equal
+[M] n=4 order=mapped,raw,packed raw=6.30967 mapped=5.94571 packed=4.88754 bytes=equal
+[M] n=4 raw_first_ms=1.79438 packed_first_ms=1.03271 raw_minus_mapped_ms=0.77054 mapped_minus_packed_ms=0.72904 KEEP
+[M] n=5 order=raw,mapped,packed raw=6.61446 mapped=5.84221 packed=4.88817 bytes=equal
+[M] n=5 order=packed,mapped,raw raw=6.10087 mapped=5.63200 packed=5.03742 bytes=equal
+[M] n=5 order=mapped,packed,raw raw=6.09917 mapped=5.67813 packed=4.74133 bytes=equal
+[M] n=5 order=raw,packed,mapped raw=6.04275 mapped=5.55200 packed=4.63687 bytes=equal
+[M] n=5 order=packed,raw,mapped raw=6.26317 mapped=5.76175 packed=5.08387 bytes=equal
+[M] n=5 order=mapped,raw,packed raw=6.23650 mapped=6.03763 packed=4.92342 bytes=equal
+[M] n=5 raw_first_ms=1.40587 packed_first_ms=1.17929 raw_minus_mapped_ms=0.47981 mapped_minus_packed_ms=0.92596 KEEP
+[M] n=6 order=raw,mapped,packed raw=6.37325 mapped=5.79475 packed=4.91012 bytes=equal
+[M] n=6 order=packed,mapped,raw raw=6.15950 mapped=5.83512 packed=5.04304 bytes=equal
+[M] n=6 order=mapped,packed,raw raw=6.36650 mapped=5.98812 packed=4.91987 bytes=equal
+[M] n=6 order=raw,packed,mapped raw=6.48971 mapped=5.74821 packed=4.86013 bytes=equal
+[M] n=6 order=packed,raw,mapped raw=6.16375 mapped=5.81221 packed=5.04658 bytes=equal
+[M] n=6 order=mapped,raw,packed raw=6.30375 mapped=6.12950 packed=4.85850 bytes=equal
+[M] n=6 raw_first_ms=1.46312 packed_first_ms=1.11717 raw_minus_mapped_ms=0.36496 mapped_minus_packed_ms=0.88635 KEEP
+[M] n=7 order=raw,mapped,packed raw=6.59833 mapped=5.83700 packed=4.85708 bytes=equal
+[M] n=7 order=packed,mapped,raw raw=6.20313 mapped=5.81779 packed=4.92692 bytes=equal
+[M] n=7 order=mapped,packed,raw raw=6.24000 mapped=5.91204 packed=4.85025 bytes=equal
+[M] n=7 order=raw,packed,mapped raw=6.60375 mapped=5.77463 packed=4.87750 bytes=equal
+[M] n=7 order=packed,raw,mapped raw=6.25537 mapped=5.77308 packed=5.27800 bytes=equal
+[M] n=7 order=mapped,raw,packed raw=6.21212 mapped=6.03388 packed=4.84250 bytes=equal
+[M] n=7 raw_first_ms=1.72625 packed_first_ms=1.27621 raw_minus_mapped_ms=0.43381 mapped_minus_packed_ms=0.93852 KEEP
+[M] n=8 order=raw,mapped,packed raw=6.41158 mapped=5.80350 packed=4.80104 bytes=equal
+[M] n=8 order=packed,mapped,raw raw=6.25437 mapped=5.81058 packed=5.11300 bytes=equal
+[M] n=8 order=mapped,packed,raw raw=6.21975 mapped=6.13000 packed=4.82163 bytes=equal
+[M] n=8 order=raw,packed,mapped raw=6.35671 mapped=5.80871 packed=4.82779 bytes=equal
+[M] n=8 order=packed,raw,mapped raw=6.23729 mapped=5.80963 packed=5.07442 bytes=equal
+[M] n=8 order=mapped,raw,packed raw=6.23533 mapped=6.06317 packed=4.82292 bytes=equal
+[M] n=8 raw_first_ms=1.52892 packed_first_ms=1.16287 raw_minus_mapped_ms=0.43573 mapped_minus_packed_ms=0.99169 KEEP
+[M] gpu_s=0.606923

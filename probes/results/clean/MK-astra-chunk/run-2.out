@@ -1,0 +1,123 @@
+[S] kernel=attention_chunk_compact [M] tg_bytes=14016
+[M] attention_chunk_compact bytes=equal including scores, history, padding
+[S] kernel=device_three [M] tg_bytes=12480
+[M] device_three bytes=equal including scores, history, padding
+[S] kernel=shared_three [M] tg_bytes=30912
+[M] shared_three bytes=equal including scores, history, padding
+[S] kernel=shared_one [M] tg_bytes=10304
+[M] shared_one bytes=equal including scores, history, padding
+[M] warm=0 ms=17.227833159267902
+[M] warm=1 ms=16.488500870764256
+[M] warm=2 ms=9.41499974578619
+[M] warm=3 ms=6.602499634027481
+[M] warm=4 ms=6.575249135494232
+[M] warm=5 ms=5.8473339304327965
+[M] warm=6 ms=5.722249858081341
+[M] warm=7 ms=5.611499771475792
+[M] warm=8 ms=4.0944162756204605
+[M] warm=9 ms=4.116250202059746
+[M] n=4 trial=attention_chunk_compact pair=0 order=AB ms_saved=0.022249296307563782
+[M] n=4 trial=attention_chunk_compact pair=1 order=BA ms_saved=0.3103334456682205
+[M] n=4 trial=attention_chunk_compact pair=2 order=AB ms_saved=0.048667192459106445
+[M] n=4 trial=attention_chunk_compact pair=3 order=BA ms_saved=0.07474981248378754
+[M] n=4 trial=attention_chunk_compact pair=4 order=AB ms_saved=0.19533280283212662
+[M] n=4 trial=attention_chunk_compact pair=5 order=BA ms_saved=0.13700034469366074
+[M] n=4 trial=attention_chunk_compact pair=6 order=AB ms_saved=-0.010750256478786469
+[M] n=4 trial=attention_chunk_compact pair=7 order=BA ms_saved=0.17191655933856964
+[M] n=4 trial=attention_chunk_compact pair=8 order=AB ms_saved=0.19850023090839386
+[M] n=4 trial=attention_chunk_compact pair=9 order=BA ms_saved=0.025750137865543365
+[M] n=4 trial=attention_chunk_compact pair=10 order=AB ms_saved=0.04875008016824722
+[M] n=4 trial=attention_chunk_compact pair=11 order=BA ms_saved=0.1290012151002884
+[M] n=4 trial=attention_chunk_compact base_ms=3.944375552237034 test_ms=3.84275009855628 AB_ms=0.048708636313676834 BA_ms=0.13300077989697456 pooled_ms=0.10187551379203796 result=KILL
+[M] n=4 trial=device_three pair=0 order=AB ms_saved=-1.7392495647072792
+[M] n=4 trial=device_three pair=1 order=BA ms_saved=-1.7916662618517876
+[M] n=4 trial=device_three pair=2 order=AB ms_saved=-1.772749237716198
+[M] n=4 trial=device_three pair=3 order=BA ms_saved=-1.7209174111485481
+[M] n=4 trial=device_three pair=4 order=AB ms_saved=-1.7169173806905746
+[M] n=4 trial=device_three pair=5 order=BA ms_saved=-1.7520003020763397
+[M] n=4 trial=device_three pair=6 order=AB ms_saved=-1.7698341980576515
+[M] n=4 trial=device_three pair=7 order=BA ms_saved=-1.6856668516993523
+[M] n=4 trial=device_three pair=8 order=AB ms_saved=-1.751083880662918
+[M] n=4 trial=device_three pair=9 order=BA ms_saved=-1.718916930258274
+[M] n=4 trial=device_three pair=10 order=AB ms_saved=-1.7649168148636818
+[M] n=4 trial=device_three pair=11 order=BA ms_saved=-1.5003327280282974
+[M] n=4 trial=device_three base_ms=3.9163753390312195 test_ms=5.663375370204449 AB_ms=-1.7580003477633 BA_ms=-1.719917170703411 pooled_ms=-1.7451667226850986 result=KILL
+[M] n=4 trial=shared_three pair=0 order=AB ms_saved=-2.0200004801154137
+[M] n=4 trial=shared_three pair=1 order=BA ms_saved=-2.0724162459373474
+[M] n=4 trial=shared_three pair=2 order=AB ms_saved=-1.8335003405809402
+[M] n=4 trial=shared_three pair=3 order=BA ms_saved=-1.9300831481814384
+[M] n=4 trial=shared_three pair=4 order=AB ms_saved=-1.825416460633278
+[M] n=4 trial=shared_three pair=5 order=BA ms_saved=-1.8592504784464836
+[M] n=4 trial=shared_three pair=6 order=AB ms_saved=-1.8722498789429665
+[M] n=4 trial=shared_three pair=7 order=BA ms_saved=-1.896582543849945
+[M] n=4 trial=shared_three pair=8 order=AB ms_saved=-1.8000006675720215
+[M] n=4 trial=shared_three pair=9 order=BA ms_saved=-1.8172506242990494
+[M] n=4 trial=shared_three pair=10 order=AB ms_saved=-1.8257508054375648
+[M] n=4 trial=shared_three pair=11 order=BA ms_saved=-1.8483325839042664
+[M] n=4 trial=shared_three base_ms=3.90449957922101 test_ms=5.748166237026453 AB_ms=-1.8296255730092525 BA_ms=-1.8779165111482143 pooled_ms=-1.853791531175375 result=KILL
+[M] n=4 trial=shared_one pair=0 order=AB ms_saved=0.6399163976311684
+[M] n=4 trial=shared_one pair=1 order=BA ms_saved=0.6177490577101707
+[M] n=4 trial=shared_one pair=2 order=AB ms_saved=0.5909167230129242
+[M] n=4 trial=shared_one pair=3 order=BA ms_saved=0.5598338320851326
+[M] n=4 trial=shared_one pair=4 order=AB ms_saved=0.6220005452632904
+[M] n=4 trial=shared_one pair=5 order=BA ms_saved=0.6086667999625206
+[M] n=4 trial=shared_one pair=6 order=AB ms_saved=0.6163334473967552
+[M] n=4 trial=shared_one pair=7 order=BA ms_saved=0.6101671606302261
+[M] n=4 trial=shared_one pair=8 order=AB ms_saved=0.6158333271741867
+[M] n=4 trial=shared_one pair=9 order=BA ms_saved=0.5995007231831551
+[M] n=4 trial=shared_one pair=10 order=AB ms_saved=0.6192503497004509
+[M] n=4 trial=shared_one pair=11 order=BA ms_saved=0.5957502871751785
+[M] n=4 trial=shared_one base_ms=3.9288336411118507 test_ms=3.320083487778902 AB_ms=0.6177918985486031 BA_ms=0.6040837615728378 pooled_ms=0.6130002439022064 result=KEEP
+[M] n=8 trial=attention_chunk_compact pair=0 order=AB ms_saved=0.007917173206806183
+[M] n=8 trial=attention_chunk_compact pair=1 order=BA ms_saved=-0.011917203664779663
+[M] n=8 trial=attention_chunk_compact pair=2 order=AB ms_saved=0.09566731750965118
+[M] n=8 trial=attention_chunk_compact pair=3 order=BA ms_saved=-0.005249865353107452
+[M] n=8 trial=attention_chunk_compact pair=4 order=AB ms_saved=-0.021916814148426056
+[M] n=8 trial=attention_chunk_compact pair=5 order=BA ms_saved=-0.0028330832719802856
+[M] n=8 trial=attention_chunk_compact pair=6 order=AB ms_saved=-0.004666857421398163
+[M] n=8 trial=attention_chunk_compact pair=7 order=BA ms_saved=0.0053336843848228455
+[M] n=8 trial=attention_chunk_compact pair=8 order=AB ms_saved=0.010415911674499512
+[M] n=8 trial=attention_chunk_compact pair=9 order=BA ms_saved=0.01866742968559265
+[M] n=8 trial=attention_chunk_compact pair=10 order=AB ms_saved=0.002750195562839508
+[M] n=8 trial=attention_chunk_compact pair=11 order=BA ms_saved=-0.015917234122753143
+[M] n=8 trial=attention_chunk_compact base_ms=4.013958387076855 test_ms=4.012749996036291 AB_ms=0.0053336843848228455 BA_ms=-0.004041474312543869 pooled_ms=-4.1443854570388794e-05 result=KILL
+[M] n=8 trial=device_three pair=0 order=AB ms_saved=-2.0079994574189186
+[M] n=8 trial=device_three pair=1 order=BA ms_saved=-2.0060837268829346
+[M] n=8 trial=device_three pair=2 order=AB ms_saved=-2.006332390010357
+[M] n=8 trial=device_three pair=3 order=BA ms_saved=-1.9084997475147247
+[M] n=8 trial=device_three pair=4 order=AB ms_saved=-1.9786665216088295
+[M] n=8 trial=device_three pair=5 order=BA ms_saved=-1.988750882446766
+[M] n=8 trial=device_three pair=6 order=AB ms_saved=-1.9972492009401321
+[M] n=8 trial=device_three pair=7 order=BA ms_saved=-1.984667032957077
+[M] n=8 trial=device_three pair=8 order=AB ms_saved=-1.9577499479055405
+[M] n=8 trial=device_three pair=9 order=BA ms_saved=-2.11416557431221
+[M] n=8 trial=device_three pair=10 order=AB ms_saved=-2.008332870900631
+[M] n=8 trial=device_three pair=11 order=BA ms_saved=-1.959000714123249
+[M] n=8 trial=device_three base_ms=4.149208310991526 test_ms=6.134707946330309 AB_ms=-2.0017907954752445 BA_ms=-1.9867089577019215 pooled_ms=-1.993000041693449 result=KILL
+[M] n=8 trial=shared_three pair=0 order=AB ms_saved=-1.791500486433506
+[M] n=8 trial=shared_three pair=1 order=BA ms_saved=-2.0862510427832603
+[M] n=8 trial=shared_three pair=2 order=AB ms_saved=-2.054749056696892
+[M] n=8 trial=shared_three pair=3 order=BA ms_saved=-2.030499279499054
+[M] n=8 trial=shared_three pair=4 order=AB ms_saved=-2.053000032901764
+[M] n=8 trial=shared_three pair=5 order=BA ms_saved=-2.0579993724823
+[M] n=8 trial=shared_three pair=6 order=AB ms_saved=-2.0750006660819054
+[M] n=8 trial=shared_three pair=7 order=BA ms_saved=-2.0632492378354073
+[M] n=8 trial=shared_three pair=8 order=AB ms_saved=-2.052166499197483
+[M] n=8 trial=shared_three pair=9 order=BA ms_saved=-2.113749273121357
+[M] n=8 trial=shared_three pair=10 order=AB ms_saved=-2.05175019800663
+[M] n=8 trial=shared_three pair=11 order=BA ms_saved=-2.03141663223505
+[M] n=8 trial=shared_three base_ms=4.139999859035015 test_ms=6.192957982420921 AB_ms=-2.0525832660496235 BA_ms=-2.0606243051588535 pooled_ms=-2.053874544799328 result=KILL
+[M] n=8 trial=shared_one pair=0 order=AB ms_saved=0.11574942618608475
+[M] n=8 trial=shared_one pair=1 order=BA ms_saved=-0.19141659140586853
+[M] n=8 trial=shared_one pair=2 order=AB ms_saved=-0.16508344560861588
+[M] n=8 trial=shared_one pair=3 order=BA ms_saved=-0.23250002413988113
+[M] n=8 trial=shared_one pair=4 order=AB ms_saved=-0.1466665416955948
+[M] n=8 trial=shared_one pair=5 order=BA ms_saved=-0.16366783529520035
+[M] n=8 trial=shared_one pair=6 order=AB ms_saved=-0.15916675329208374
+[M] n=8 trial=shared_one pair=7 order=BA ms_saved=-0.13141613453626633
+[M] n=8 trial=shared_one pair=8 order=AB ms_saved=-0.15250034630298615
+[M] n=8 trial=shared_one pair=9 order=BA ms_saved=-0.16566738486289978
+[M] n=8 trial=shared_one pair=10 order=AB ms_saved=-0.13983342796564102
+[M] n=8 trial=shared_one pair=11 order=BA ms_saved=-0.0804997980594635
+[M] n=8 trial=shared_one base_ms=4.162249621003866 test_ms=4.314958117902279 AB_ms=-0.14958344399929047 BA_ms=-0.16466761007905006 pooled_ms=-0.15583354979753494 result=KILL
+[M] gpu_s=0.6245787530206144

@@ -1,0 +1,58 @@
+== 4
+prompt chunk of 4 tokens
+  8.332 ms  88 x    94.7 us  expert_nvfp4_4 expert_nvfp4_2
+  4.337 ms  48 x    90.4 us  save_history attention_chunk
+  3.686 ms  40 x    92.1 us  wq_du.weight gemm_step wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight 
+  2.103 ms  48 x    43.8 us  kv_store query_chunk
+  1.855 ms  48 x    38.7 us  wo_ud.weight gemm_step
+  1.277 ms   8 x   159.6 us  expert_mxfp8_4 expert_mxfp8_2
+  0.726 ms   8 x    90.7 us  wq_du.weight gemm_step wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight 
+  0.543 ms  52 x    10.4 us  save_history attn_res
+  0.451 ms  44 x    10.2 us  quant_nvfp4_chunk
+  0.430 ms  43 x    10.0 us  save_history attn_res_norm
+  0.416 ms  44 x     9.5 us  gate.weight gemm_step quant_nvfp4_chunk
+  0.391 ms  24 x    16.3 us  attn.down_weight gemm_step k.down_weight v.down_weight
+  0.383 ms  48 x     8.0 us  controller_up
+  0.373 ms  24 x    15.6 us  mlp.down_weight gemm_step
+  0.334 ms  48 x     6.9 us  route_chunk
+  0.267 ms  48 x     5.6 us  plan_experts
+  0.227 ms  48 x     4.7 us  swiglu_chunk
+  0.226 ms  48 x     4.7 us  pair_norm_chunk
+  0.215 ms  48 x     4.5 us  conv_static
+  0.198 ms  48 x     4.1 us  residual
+  0.179 ms  54 x     3.3 us  rms_norm_chunk
+  0.152 ms  48 x     3.2 us  sum_experts_chunk
+  0.043 ms   4 x    10.7 us  quant_mxfp8_chunk
+  0.039 ms   4 x     9.7 us  gate.weight gemm_step quant_mxfp8_chunk
+  0.006 ms   1 x     5.8 us  embed
+  0.003 ms   1 x     3.2 us  save_history
+ 27.192 ms in stages, 32.770 ms first start to last end
+== 8
+prompt chunk of 8 tokens
+ 15.450 ms  88 x   175.6 us  expert_nvfp4_8 expert_nvfp4_4 expert_nvfp4_2
+  4.402 ms  48 x    91.7 us  save_history attention_chunk
+  3.594 ms  40 x    89.8 us  wq_du.weight gemm_step wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight 
+  2.343 ms   8 x   292.9 us  expert_mxfp8_8 expert_mxfp8_4 expert_mxfp8_2
+  2.178 ms  48 x    45.4 us  kv_store query_chunk
+  1.892 ms  48 x    39.4 us  wo_ud.weight gemm_step
+  0.720 ms   8 x    90.1 us  wq_du.weight gemm_step wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight 
+  0.622 ms  48 x    13.0 us  controller_up
+  0.592 ms  52 x    11.4 us  save_history attn_res
+  0.464 ms  43 x    10.8 us  save_history attn_res_norm
+  0.452 ms  44 x    10.3 us  quant_nvfp4_chunk
+  0.418 ms  44 x     9.5 us  gate.weight gemm_step quant_nvfp4_chunk
+  0.391 ms  24 x    16.3 us  attn.down_weight gemm_step k.down_weight v.down_weight
+  0.377 ms  24 x    15.7 us  mlp.down_weight gemm_step
+  0.330 ms  48 x     6.9 us  route_chunk
+  0.302 ms  48 x     6.3 us  plan_experts
+  0.255 ms  48 x     5.3 us  swiglu_chunk
+  0.224 ms  48 x     4.7 us  pair_norm_chunk
+  0.201 ms  48 x     4.2 us  residual
+  0.199 ms  48 x     4.1 us  conv_static
+  0.186 ms  54 x     3.4 us  rms_norm_chunk
+  0.178 ms  48 x     3.7 us  sum_experts_chunk
+  0.041 ms   4 x    10.3 us  quant_mxfp8_chunk
+  0.039 ms   4 x     9.8 us  gate.weight gemm_step quant_mxfp8_chunk
+  0.004 ms   1 x     4.4 us  embed
+  0.003 ms   1 x     3.0 us  save_history
+ 35.859 ms in stages, 41.142 ms first start to last end

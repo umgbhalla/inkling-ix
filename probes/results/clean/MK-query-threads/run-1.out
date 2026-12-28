@@ -1,0 +1,23 @@
+4 old   2.087 ms  48 x    43.5 us  kv_store query_chunk
+ 26.920 ms in stages, 31.834 ms first start to last end
+4 new128   2.139 ms  48 x    44.6 us  kv_store query_chunk
+ 27.216 ms in stages, 32.934 ms first start to last end
+4 new256   1.167 ms  48 x    24.3 us  kv_store query_chunk
+ 26.105 ms in stages, 31.213 ms first start to last end
+4 new512   0.716 ms  48 x    14.9 us  kv_store query_chunk
+ 25.796 ms in stages, 30.547 ms first start to last end
+4 new1024   0.693 ms  48 x    14.4 us  kv_store query_chunk
+ 26.454 ms in stages, 32.043 ms first start to last end
+8 old   2.151 ms  48 x    44.8 us  kv_store query_chunk
+ 36.712 ms in stages, 41.343 ms first start to last end
+8 new128   2.229 ms  48 x    46.4 us  kv_store query_chunk
+ 37.222 ms in stages, 42.911 ms first start to last end
+8 new256   1.403 ms  48 x    29.2 us  kv_store query_chunk
+ 41.621 ms in stages, 46.332 ms first start to last end
+8 new512   0.968 ms  48 x    20.2 us  kv_store query_chunk
+ 35.914 ms in stages, 41.605 ms first start to last end
+8 new1024   0.968 ms  48 x    20.2 us  kv_store query_chunk
+ 35.985 ms in stages, 41.527 ms first start to last end
+head: illegal byte count -- 0
+STATE_EQUAL 8 236725252
+STATE_EQUAL 5 236725252

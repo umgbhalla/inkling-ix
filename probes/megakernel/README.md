@@ -22,12 +22,24 @@ The runs of the first row had other programs on the CPU (marked clean=0). A sepa
 
 The gate change only speeds up steps of one token. With the drafter, most steps check several. Profile of such steps (`MK-check-profile`, stage sums, ms):
 
-| | 4 tokens | 8 tokens |
-|---|---:|---:|
-| Experts | 9.95 | 18.76 |
-| Attention projections, with the gate | 4.30 | 4.29 |
-| Output projection | 1.88 | 1.94 |
-| Attention | 0.68 | 0.76 |
-| All other stages | 5.20 | 5.69 |
+| | 4 tokens, start of text | 8 tokens, start of text | 4 tokens, after about 1,150 | 8 tokens, after about 1,150 |
+|---|---:|---:|---:|---:|
+| Experts | 9.95 | 18.76 | 9.61 | 17.79 |
+| Attention projections, with the gate | 4.30 | 4.29 | 4.41 | 4.31 |
+| Output projection | 1.88 | 1.94 | 1.86 | 1.89 |
+| Attention | 0.68 | 0.76 | 4.34 | 4.40 |
+| Storing keys and values, and preparing queries | 0.36 | 0.41 | 2.10 | 2.18 |
+| All other stages | 4.84 | 5.28 | 4.88 | 5.28 |
 
-So for guessed text the experts are the target. Attention, with its sliding window, is about 3% at this length (1,168 tokens).
+The late columns are from `MK-check-profile-late`, made with a profiler that waits for a late step.
+The experts are the largest part. But attention and its preparation grow from about 1 to 6.5 ms once the 1,024-token window is full, and cost the same for 4 tokens as for 8. So they are not limited by memory: that is the next target.
+
+Three changes for these steps passed on their own, all with the same bits. None is in the engine yet, and no gain in tokens/s is shown yet:
+
+| Change | Saved per check [M] | Runs |
+|---|---|---|
+| Six attention matrices repacked for steps of several tokens | 1.0 to 1.8 ms, needs about 1 GB more memory [E] | `MK-astra-lanes`, 2 clean |
+| Bias table with 512 threads per head instead of 128 | 1.2 to 1.4 ms, stage times, window full | `MK-query-threads`, CPU busy |
+| Attention with one head per group | 0.6 ms at 4 tokens, but 0.16 ms slower at 8 | `MK-astra-chunk`, 2 clean |
+
+A first test of the bias change on a whole prompt (`MK-query-fixed`) and with the drafter (`MK-query-drafter`) showed no clear difference: the clock and the number of guesses varied more than the expected gain.

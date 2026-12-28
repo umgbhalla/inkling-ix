@@ -58,11 +58,22 @@ final class Writer {
         if !new.isEmpty { text.prompt = end }
         // Its features live in a short ring, which the steps below fill again.
         if let cb = engine.drafter?.catchUp(to: from) { running.append(cb); retire() }
+        // IX_REST=s: for measurements, one step at a time and s seconds of rest after each second of GPU work.
+        let rest = ProcessInfo.processInfo.environment["IX_REST"].flatMap(Double.init)
+        var busy = 0.0
         for pos in stride(from: from, to: end, by: chunk) {
             let next = min(pos + chunk, end)
             if profiling && pos == from + chunk { engine.profile = Profile(engine.device) }
-            submit(engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0))
+            let cb = engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0)
+            submit(cb)
             if running.count == 2 || profiling { retire() }
+            if let rest {
+                while !running.isEmpty { retire() }
+                let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1e3
+                busy += ms
+                print(String(format: "read %d to %d: %.1f ms GPU", pos, next, ms))
+                if busy >= 1000, next < end { Thread.sleep(forTimeInterval: rest); busy = 0 }
+            }
             if let p = engine.profile {
                 print("prompt chunk of \(next - pos) tokens")
                 p.report()

@@ -41,6 +41,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |
+| `IX_REST=s` | For measurements: reads one step at a time, prints its GPU time, and rests s seconds after each second of GPU work |
 | `IX_STOP=id` | Ends the text right after this token. Instruct ends an answer with 200006 |
 | `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T, 0.01 to 100, instead of taking the best one. The same text, temperature, seed and model give the same answer, with or without guessing. Without `--seed`, `ix` uses seed 0, while `ix.py` draws one and shows it. Without `--temp`, or at 0, nothing changes |
 

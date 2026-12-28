@@ -1,0 +1,3 @@
+PAIR fold,mx width=1 today_ms=15.537 new_ms=15.386 AB_saved=0.150 BA_saved=0.164 faster=38/40 same_bits=1
+FULL median_ms=16.375
+STAGES 831 width=1 pos=1167 gpu_ms=1702 answer_kept=1

@@ -1,0 +1,5 @@
+PAIR chunk512 pos=0 width=512 order=AB stock_ms=594.555 cand_ms=562.361 saved_ms=32.194 per256_saved=16.097 same_bits=1
+PAIR chunk512 pos=0 width=512 order=BA stock_ms=594.143 cand_ms=582.661 saved_ms=11.482 per256_saved=5.741 same_bits=1
+PAIR chunk512 pos=0 width=512 order=AB stock_ms=594.403 cand_ms=563.615 saved_ms=30.788 per256_saved=15.394 same_bits=1
+PAIR chunk512 pos=0 width=512 order=BA stock_ms=596.218 cand_ms=561.985 saved_ms=34.233 per256_saved=17.116 same_bits=1
+PAIR_MEDIAN chunk512 pos=0 width=512 reps=4 stock_ms=594.479 cand_ms=562.988 AB_saved=31.491 BA_saved=22.857 per256_saved=15.746 same_bits=1

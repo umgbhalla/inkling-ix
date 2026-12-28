@@ -17,6 +17,14 @@ s = open(p).read()
 
 def sub(a, b, n=1):
     global s
+    # main already contains the matrix head screen; keep this lab patch only on older engine copies.
+    if "headPartial = make(128 * 4)" not in s and (
+        a.startswith("private struct HeadPickArgs")
+        or a.startswith("        headPartial = make(128 * 4)")
+        or (a.startswith("    private func p32") and "HeadMatrixArgs" in b)
+        or a.startswith("                if screen { screenHeads")
+    ):
+        return
     assert s.count(a) == n, (a[:100], s.count(a))
     s = s.replace(a, b)
 
@@ -247,4 +255,41 @@ new_visit = '''        } else if Cut.on("stay-controller"), let selectedBank = b
             }
         }'''
 sub(old_visit, new_visit)
+
+# ---------------------------------------------------------------------------
+# Prompt experiments (cut-check): tile shape for gemm_prompt32 and chunk 512.
+# prompt-tile64: one threadgroup computes 8 rows x 64 tokens with the same 16
+# chains and 32 KiB partial sums (16 * 1 * 8 * 32 * 8 = 32768 B); each weight
+# tile is reused across eight token tiles. Same kernel order and bits.
+sub(
+    '''        let tile = rows > 128 && rows % 32 == 0 ? 32 : 8  // small matrices need more, smaller groups
+        let prompt = "gemm_prompt\\(tile)"''',
+    '''        let tile = rows > 128 && rows % 32 == 0 ? 32 : 8  // small matrices need more, smaller groups
+        if tile == 32, Cut.on("prompt-tile64"), let wide = pipes["gemm_prompt8x64"],
+           wide.threadExecutionWidth == 32, wide.maxTotalThreadsPerThreadgroup >= 512,
+           wide.staticThreadgroupMemoryLength <= device.maxThreadgroupMemoryLength,
+           rows % 8 == 0, active.count % 64 == 0, chunk % 64 == 0 {
+            bind("gemm_prompt8x64", [weight(matrix), x, y],
+                 SIMD4(UInt32(cols), output.rawValue, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
+            enc.dispatchThreadgroups(MTLSize(width: rows / 8, height: active.count / 64, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
+            return
+        }
+        let prompt = "gemm_prompt\\(tile)"''',
+)
+sub(
+    '    func finalState(_ t: Int)',
+    '''    /// Coda residual slot of token t of a chunk (for prompt steps with no head).
+    func labResidual(_ t: Int) -> UnsafeRawPointer {
+        let r = slot(4)
+        return UnsafeRawPointer(r.0.contents() + r.1 + t * arena.size)
+    }
+    func finalState(_ t: Int)''',
+)
+import os
+if os.environ.get("CUT_CHUNK512") == "1":
+    sub('static let window = 1024, chunk = 256', 'static let window = 1024, chunk = 512')
+    sub('let chunk = min(chunk, max(1, 1 << 30 / arena.size))',
+        'let chunk = min(chunk, max(1, 1 << 31 / arena.size))')
+
 open(p, 'w').write(s)

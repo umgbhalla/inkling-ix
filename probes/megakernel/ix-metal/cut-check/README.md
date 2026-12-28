@@ -65,3 +65,58 @@ same position and compares keys/values/history/generated/token/finalState):
     IX_SPIN_LIMIT=0 IX_LIB=$PWD/probes/megakernel/ix-metal/cut-check/build/ix.metallib \
       $PWD/probes/megakernel/ix-metal/cut-check/build/cut MODEL \
       $PWD/probes/megakernel/ix-metal/cut-check/build/ids26 1 failtest
+
+
+## Prompt pairs: gemm_prompt32 tile shape and prompt chunk 512
+
+Build (CPU only, one build core):
+    taskpolicy -b nice -n 19 env SWIFT_JOBS=1 bash probes/megakernel/ix-metal/cut-check/build.sh
+    taskpolicy -b nice -n 19 env SWIFT_JOBS=1 CUT_CHUNK512=1 CUT_OUT=build/chunk512 bash probes/megakernel/ix-metal/cut-check/build.sh
+
+Arithmetic limit [S]/[M]: gemm_prompt32 is called on six matrices per visit
+(wq_du 3072x2304, wk_dv/wv_dv 1024x2304, wr_du 384x2304,
+gate_attn 3072x2304, wo_ud 2304x3072) for 48 visits and 256 tokens:
+329,772,957,696 MACs = 659.5459 GFLOP. Own matrix probes: simdgroup 8x8
+fp16/fp32 ~15.6 TFLOP/s [M] (probes/results/CLEAN.md; clean/mma), bf16
+simdgroup 12.95 TFLOP/s [M] (METAL-UNDOC.md). Arithmetic floor: 42.28 ms at
+15.6, 50.93 ms at 12.95; measured 69.26 ms at pos 9728 (costs.csv) is 64% or
+36% above, not within 15%.
+
+Form 1, prompt-tile64: new `gemm_prompt8x64` instantiation of the same
+gemm_chains template, R=8 rows x T=64 tokens, 16 chains, 512 threads. Partial
+sums: 16 * (8/8) * (64/8) * 32 * 8 = 32,768 B, exactly the M4 32 KiB
+threadgroup limit [M GPU.md, S Apple Metal Feature Set Tables]. Weights are
+reused across eight token tiles instead of two; chains and bits unchanged.
+Limit sources: Apple feature tables M4/Apple9 1024 threads and 32 KiB
+threadgroup memory (cited in probes/flame/row-lab/README.md); device probe
+probes/results/GPU.md GAP-GPU-09; MSL simdgroup_matrix 8x8 only
+(METAL-WEB.md/METAL-STATIC.md); MLX gathered quantized dispatch 16x32x32 and
+threadgroup staging (mlx quantized.cpp:2200-2205, fp_quantized.h:1719-1773,
+via row-lab README). ix-astra rowpair kernels untouched.
+
+Form 2, chunk512 (paper): scratch per token 2,668,544 B (tiles bound grows
+for 696 records), x512 = 1,366,294,528 B = 1.366 GB; current 1 GiB guard
+clamps chunk to 402, lab raises guard to 2 GiB. KV ring must be window+chunk
+= 1536 rows (common.h RING=1536), keys+values at cap 11000 = 612,106,240 B
+(583.75 MiB), +40 MiB over chunk 256. Stock plan_experts/plan_rowpair use
+slots[32][128] = 16 KiB = 32 words x 8 tokens = 256 tokens; 512 needs 64
+words = 32 KiB plus need[4] 64 B > 32 KiB. Lab copy uses one presence bit per
+(token, expert): bits[16][128] = 8 KiB = 16 words x 32 tokens = 512 tokens,
+recovers token/slot in token order, same tile plan order and bits. Device
+working set 51.84 GiB [M], total resident estimate ~24 GB fits.
+
+Run (MODEL and PROMPT set by coordinator; PROMPT is far10k.ids, 10000 tokens;
+positions 0 and 9728; one stock warm step after each 3 s / 6 s rest before a
+pair; CUT_READ defaults to last 256 prefix tokens):
+    for pos in 0 9728; do
+      IX_LIB=$PWD/probes/megakernel/ix-metal/cut-check/build/ix.metallib \
+        probes/harness/ixprobe FL-prompt-tile64-$pos --repeat 2 --timeout 240 --lease gpu,mem -- \
+        env IX_LIB=$PWD/probes/megakernel/ix-metal/cut-check/build/ix.metallib \
+        $PWD/probes/megakernel/ix-metal/cut-check/build/prompt "$MODEL" "$PROMPT" 256 4 $pos prompt-tile64
+    done
+    for pos in 0 9728; do
+      IX_LIB=$PWD/probes/megakernel/ix-metal/cut-check/build/chunk512/ix.metallib \
+        probes/harness/ixprobe FL-prompt-chunk512-$pos --repeat 2 --timeout 240 --lease gpu,mem -- \
+        env IX_STOCK_CHUNK=256 IX_REST=6 IX_LIB=$PWD/probes/megakernel/ix-metal/cut-check/build/chunk512/ix.metallib \
+        $PWD/probes/megakernel/ix-metal/cut-check/build/chunk512/prompt "$MODEL" "$PROMPT" 512 4 $pos chunk512
+    done

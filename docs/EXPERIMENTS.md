@@ -109,6 +109,7 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Controller matrices of a check in groups of 8 rows instead of 16 | 0.04 to 0.15 ms faster at 8 tokens, 0.07 to 0.09 at 4, limit 0.08 in both orders [M] |
 | Encoding a check for every possible guess count ahead of time | At most 0.25 ms per round, limit 0.30 [M] |
 | Head screen in matrix form, with a full read for tokens that keep over 16,384 candidates | Saves 0.34 to 0.48 ms per check of 4 to 8. But 338 of 2,482 tokens of prompt text needed the full read, against 6 of 3,096 tokens written by the model. Replaced by the form of row 28, which scores every survivor instead [M] |
+| Dense prompt layers in tiles of 64 tokens instead of 32 | 22 ms slower per 256 tokens, same bits. The group memory is full at 32 KB [M] |
 | The same shared scale for the 8-bit prompt experts | 10 of 16 pairs faster, −0.99 to +1.71 ms: noise [M] |
 | Prompt experts with 64 rows or 32 tokens per group | No gain, −2.6 to +0.5 ms of 344. 32 KB of group memory is the limit [M] |
 | Experts on the matrix units, in half precision or as exact integers | 4.2 and 8.0 ms slower for one token, 12.5 and 38.1 ms slower for a check of 8 [M] |

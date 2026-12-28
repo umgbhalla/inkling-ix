@@ -1,0 +1,5 @@
+PAIR prompt-tile64 pos=0 width=256 order=AB stock_ms=291.086 cand_ms=312.599 saved_ms=-21.513 per256_saved=-21.513 same_bits=1
+PAIR prompt-tile64 pos=0 width=256 order=BA stock_ms=291.280 cand_ms=314.319 saved_ms=-23.039 per256_saved=-23.039 same_bits=1
+PAIR prompt-tile64 pos=0 width=256 order=AB stock_ms=293.030 cand_ms=314.550 saved_ms=-21.519 per256_saved=-21.519 same_bits=1
+PAIR prompt-tile64 pos=0 width=256 order=BA stock_ms=291.524 cand_ms=314.330 saved_ms=-22.806 per256_saved=-22.806 same_bits=1
+PAIR_MEDIAN prompt-tile64 pos=0 width=256 reps=4 stock_ms=291.402 cand_ms=314.324 AB_saved=-21.516 BA_saved=-22.923 per256_saved=-22.163 same_bits=1

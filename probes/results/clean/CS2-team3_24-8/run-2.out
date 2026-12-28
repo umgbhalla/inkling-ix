@@ -1,0 +1,5 @@
+[M] pipeline deltas attention_chunk=-48 attention_team_global=8 attention_team_local=40
+FULL median_ms=35.123
+PAIR plan,team3_24 width=8 today_ms=35.123 new_ms=34.695 AB_saved=0.396 BA_saved=0.421 faster=8/8 same_bits=1
+[M] total_gpu_ms=1317.514
+STAGES 838 width=8 pos=1160 gpu_ms=915 answer_kept=1

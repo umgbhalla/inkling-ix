@@ -1,0 +1,5 @@
+[M] pipeline deltas gemm_step=-96 gemm_step8=96
+FULL median_ms=24.343
+PAIR plan,down8 width=4 today_ms=24.343 new_ms=24.240 AB_saved=0.160 BA_saved=0.114 faster=8/8 same_bits=1
+[M] total_gpu_ms=1041.414
+STAGES 834 width=4 pos=1160 gpu_ms=641 answer_kept=1

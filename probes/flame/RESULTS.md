@@ -33,6 +33,7 @@ Check of 8, 11.7 ms over the floor [M]:
 Kept and lost ideas with their numbers: [EXPERIMENTS.md](../../docs/EXPERIMENTS.md), rows 23 to 28 and the list below them. All attempts as data: [climb.jsonl](../results/climb.jsonl).
 
 End to end against the build before this work (`14f6b62`), 4 code prompts, 128 tokens, same tokens [M]: plain 73.5 → 75.8 tokens/s, with the drafter 149.0 → 158.3. One prompt is the median of 3 runs, the others are single runs.
+Over [24 kinds of text](../results/DAY-24-KINDS.md) with the drafter: 129.8 → 139.5 tokens/s, 7.5% per prompt on average.
 
 ## How it was measured
 

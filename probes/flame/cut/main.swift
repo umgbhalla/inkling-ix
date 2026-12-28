@@ -9,6 +9,7 @@ setbuf(stdout, nil)
 func fail(_ m: String, status: Int32 = 2) -> Never { print(m); exit(status) }
 let contextLimit = 524_288
 let args = CommandLine.arguments
+if let on = ProcessInfo.processInfo.environment["CUT_ON"] { Cut.variant = Set(on.split(separator: ",").map(String.init)) }
 let library = URL(fileURLWithPath: ProcessInfo.processInfo.environment["IX_LIB"]!).path
 let ids = try! String(contentsOfFile: args[2], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
 let width = Int(args[3])!, mode = args[4]
@@ -58,7 +59,7 @@ func run(_ jobs: [() -> MTLCommandBuffer]) -> [Double] {
 if mode == "pair" {
     // cut MODEL IDS_FILE WIDTH pair REPS 0 1 NAME[,NAME]   candidate against today, both orders, all lasting outputs compared
     let names = Set(args[8].split(separator: ",").map(String.init))
-    func other() -> MTLCommandBuffer { Cut.variant = names; defer { Cut.variant = [] }; return encode() }
+    func other() -> MTLCommandBuffer { let was = Cut.variant; Cut.variant = names; defer { Cut.variant = was }; return encode() }
     func state() -> [Data] {
         [engine.keys, engine.values, engine.history, engine.generated].map { Data(bytes: $0.contents(), count: $0.length) }
             + (0..<width).map { Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState($0))) }
@@ -86,6 +87,7 @@ if mode == "pair" {
     let heavy: Set<String> = ["windowed", "windowed_wo", "gemm_step", "attention_ungated", "attention_chunk", "head_screen5f"]
     let light = Set(listing.map { String($0.name.split(separator: ":")[0]) }.filter { !heavy.contains($0) && !$0.hasPrefix("expert") })
     keys.append("LIGHT"); count["LIGHT"] = listing.filter { light.contains(String($0.name.split(separator: ":")[0])) }.count
+    if let only = ProcessInfo.processInfo.environment["CUT_ONLY"] { keys = only.split(separator: ",").map(String.init) }
     for (i, key) in keys.enumerated() where i % parts == part {
         // Without real inputs the head could take its slow path, which the full step never does.
         let set: Set<String> = (key == "LIGHT" ? light : [key]).union(["head_full_fallback"])

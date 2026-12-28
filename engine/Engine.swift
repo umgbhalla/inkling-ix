@@ -126,7 +126,7 @@ final class Engine {
                 }
                 continue
             }
-            if name == "lane_step" {
+            if name == "lane_step" || name == "windowed_wo_gated" {
                 if let fn = lib.makeFunction(name: name) {
                     pipes[name] = try? device.makeComputePipelineState(function: fn)
                 }
@@ -360,22 +360,26 @@ final class Engine {
         enc = cb.makeComputeCommandEncoder(descriptor: pass)!
     }
 
-    private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true) {
+    // Matches Projection in whole.metal. Only a packed gate may apply its sigmoid here.
+    private enum Projection: UInt32 { case full = 0, rounded = 1, gate = 2 }
+
+    private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, output: Projection = .rounded) {
         profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
         if active.count == 1 {
             if let layout, let z = layout.matrices[matrix] {
                 let data = (layout.compact,z.compact)
-                bind("windowed", [data,x,y], (UInt32(cols),UInt32(round ? 1 : 0),UInt32(z.packed)), token: 0)
+                bind("windowed", [data,x,y], (UInt32(cols),output.rawValue,UInt32(z.packed)), token: 0)
                 enc.setBuffer(layout.map,offset:z.map,index:4)
                 enc.dispatchThreadgroups(MTLSize(width:rows/2,height:1,depth:1),
                     threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
                 return
             }
-            return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows / 2, by: 32)
+            precondition(output != .gate)
+            return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), output.rawValue), rows / 2, by: 32)
         }
         if active.count <= 8 {
-            let args = SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count))
-            if active.count >= 4, round, let laneTable, let m = laneTable.matrices[matrix],
+            let args = SIMD4(UInt32(cols), output.rawValue, UInt32(arena.size / 4), UInt32(active.count))
+            if active.count >= 4, output == .rounded, let laneTable, let m = laneTable.matrices[matrix],
                m.rows == rows, m.cols == cols {
                 let laneArgs = SIMD4(UInt32(cols), UInt32(m.packed), args.z, args.w)
                 enc.setBuffer(laneTable.map, offset: m.map, index: 4)
@@ -393,7 +397,7 @@ final class Engine {
         let prompt = "gemm_prompt\(tile)"
         let parallel = (pipes[prompt]?.maxTotalThreadsPerThreadgroup ?? 0) >= 512
         bind(parallel ? prompt : "gemm_\(tile)", [weight(matrix), x, y],
-             SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
+             SIMD4(UInt32(cols), output.rawValue, UInt32(arena.size / 4), UInt32(active.count)), token: 0)
         enc.dispatchThreadgroups(MTLSize(width: rows / tile, height: (active.count + 15) / 16, depth: 1),
                                  threadsPerThreadgroup: MTLSize(width: parallel ? 512 : 32, height: 1, depth: 1))
     }
@@ -498,12 +502,24 @@ final class Engine {
         } else if active.count > 1 {
             attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate ? xi[0] : nil)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
-            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil)
+            // Traces expose the original gate and attention vectors. Keep both materialized there.
+            let gateFold = overlapGate && onVisit == nil
+                && layout?.matrices[a + "gate_attn.weight"] != nil
+                && layout?.matrices[a + "wo_ud.weight"] != nil
+                && pipes["windowed_wo_gated"]?.threadExecutionWidth == 32
+                && (pipes["windowed_wo_gated"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 32
+            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil, gateSigmoid: gateFold)
             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
-                let data = (layout.compact,z.compact)
-                bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
-                     (UInt32(z.cols),p,UInt32(z.packed)), token:0)
-                enc.setBuffer(layout.map,offset:z.map,index:6)
+                let data = (layout.compact, z.compact)
+                let args = (UInt32(z.cols), p, UInt32(z.packed))
+                let taps = weight(L + "attn_sconv.weight")
+                if gateFold {
+                    bind("windowed_wo_gated", [data, at("attn"), at("gate"), hist(2), taps, slot(A)], args, token: 0)
+                    enc.setBuffer(layout.map, offset: z.map, index: 7)
+                } else {
+                    bind("windowed_wo", [data, at("attn"), hist(2), taps, slot(A)], args, token: 0)
+                    enc.setBuffer(layout.map, offset: z.map, index: 6)
+                }
                 enc.dispatchThreadgroups(MTLSize(width:H/2,height:1,depth:1),
                     threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
             } else {
@@ -531,7 +547,7 @@ final class Engine {
 
         // router and experts (L23-L26)
         let nv = l < 20, e = L + "mlp.experts."
-        gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, round: false)
+        gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, output: .full)
         quantise(nv, at("moe_x"), at("xq"), rows: 1, cols: H)
         then()
         acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)
@@ -578,7 +594,7 @@ final class Engine {
 
     /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
     /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
-    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil) {
+    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil, gateSigmoid: Bool = false) {
         let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
         let room = (cap + KVLayout.block - 1) / KVLayout.block
         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
@@ -603,8 +619,9 @@ final class Engine {
         }
         if let gateInput {
             precondition(owners.count == 1 && blocks(owners[0]) == 1 && active.count == 1)
-            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072)
+            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072, output: gateSigmoid ? .gate : .rounded)
             then()
+            if gateSigmoid { return }
             groups("apply_gate", [at("attn"), at("gate")], none, 24, by: 32)
             return then()
         }
@@ -751,11 +768,11 @@ final class Engine {
     private func fullHeads(after pos: Int) {
         if active.count > 1 {
             let rows = VOCAB / 16 * 16
-            gemv("unembed.weight", at("y"), at("logits"), rows: rows, round: false)
+            gemv("unembed.weight", at("y"), at("logits"), rows: rows, output: .full)
             groups("gemv", [weight("unembed.weight", rows * H * 2), at("y"), at("logits", rows)],
                    SIMD2<UInt32>(UInt32(H), 0), (VOCAB - rows) / 2, by: 32)
         } else {
-            gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, round: false)
+            gemv("unembed.weight", at("y"), at("logits"), rows: VOCAB, output: .full)
         }
         then()
         for t in active {

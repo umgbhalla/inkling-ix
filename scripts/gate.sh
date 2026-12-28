@@ -1,10 +1,16 @@
 #!/bin/bash
-# The full check of an engine build. About 4 minutes, all GPU work through ixprobe.
+# The check of an engine build before a merge. All GPU work through ixprobe.
+# Core, always: the recorded 128 tokens, the state in steps of 1, 8 and 256, and the neural drafter against plain.
+# EXTRA adds what the change touches, comma separated, or all:
+#   chunks   every step size (expert planner, chunk code)     far      4,865 tokens (attention)
+#   lanes    three texts at once                              copy     copy drafting
+#   kernels  matrix kernels against scalar sums
 #   scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]      BUILD_DIR holds ix and ix.metallib, default engine/build
 # With the third argument it also checks the neural drafter. For Instruct: BUILD_DIR engine/build-instruct.
 # REST=12 waits that many seconds before each run, so that the Mac stays cool.
 # It does not build. Run engine/build.sh first, or pass a private copy so that other agents' runs are not disturbed.
 set -u
+wants() { case ",${EXTRA:-}," in *,all,*|*,"$1",*) return 0;; esac; echo "skip  $1"; return 1; }
 cd "$(dirname "$0")/.." || exit 2
 [ $# -ge 1 ] || { echo "usage: scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]"; exit 2; }
 MODEL="$1"; BUILD="$(cd "${2:-engine/build}" && pwd)" || exit 2; DATA="$PWD/engine/tests/data"
@@ -24,19 +30,24 @@ say() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; bad=1; fi; 
 run X=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/short"
 [ "$(ids <"$TMP/short")" = "$(cat "$EXPECTED")" ]; say $? "128 tokens as recorded, $(rg -o '[\d.]+ tok/s' "$TMP/short" | head -1)"
 
-for c in 1 2 5 8 9 29 256; do
+steps="1 8 256"; wants chunks && steps="1 2 5 8 9 29 256"
+for c in $steps; do
   run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$DATA/wrap.ids" "$TMP/state.$c" >/dev/null
   [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,359 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
 done
 
+if wants far; then
 # Past 4,096 positions global attention works in blocks. 4,865 = 19 * 256 + 1, so one run ends with a single token.
 for f in wrap prompt wrap prompt; do cat "$DATA/$f.ids"; echo; done | tr -s '\n' ' ' | cut -d' ' -f1-4865 >"$TMP/far"
 for c in 256 61; do run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$TMP/far" "$TMP/far.$c" >/dev/null; done
 [ -s "$TMP/far.61" ] && cmp -s "$TMP/far.256" "$TMP/far.61"; say $? "state after 4,865 tokens: steps of 256, then 1, and of 61"
 rm -f "$TMP"/far.*
+fi
 
+if wants copy; then
 for d in 1 0; do run IX_DRAFT=$d -- "$BUILD/ix" generate "$MODEL" "$DATA/prompt.ids" 300 >"$TMP/draft.$d"; done
 [ -n "$(ids <"$TMP/draft.0")" ] && [ "$(ids <"$TMP/draft.0")" = "$(ids <"$TMP/draft.1")" ]; say $? "300 tokens with and without copy drafting"
+fi
 
 # The neural drafter on a chat question.
 if [ -n "${3:-}" ]; then
@@ -46,12 +57,16 @@ if [ -n "${3:-}" ]; then
   say $? "300 tokens with and without the neural drafter, $(rg -o '[\d.]+ tok/s' "$TMP/plain" | head -1) and $(rg -o '[\d.]+ tok/s' "$TMP/neural" | head -1)"
 fi
 
+if wants lanes; then
 # Several texts at once, on two places, so that the third text takes over a used one.
 printf '%s\n' "$DATA/short.ids" "$DATA/wrap.ids" "$DATA/prompt.ids" >"$TMP/list"
 for t in short wrap prompt; do run IX_DRAFT=0 -- "$BUILD/ix" generate "$MODEL" "$DATA/$t.ids" 64 | rg '^\d+( \d+){50}'; done >"$TMP/alone"
 run IX_LANES=2 -- "$BUILD/ix" together "$MODEL" "$TMP/list" 64 | rg '^\d+( \d+){50}' >"$TMP/together"
 [ "$(wc -l <"$TMP/alone")" -eq 3 ] && cmp -s "$TMP/alone" "$TMP/together"; say $? "three texts written together, each as if alone"
+fi
 
+if wants kernels; then
 (cd probes/chunk-mm && taskpolicy -b nice -n 19 swiftc -O -j 2 verify.swift -o "$TMP/verify" 2>"$TMP/swift.log") || cat "$TMP/swift.log"
 run X=1 -- "$TMP/verify" "$BUILD/ix.metallib" >"$TMP/v"; rg -q '\b0 mismatches' "$TMP/v"; say $? "kernels against scalar sums: $(tail -1 "$TMP/v")"
+fi
 exit $bad

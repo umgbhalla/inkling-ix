@@ -122,7 +122,7 @@ This was one text, and the reference has not been compared with another implemen
 
 ## Checking a change
 
-[scripts/gate.sh](scripts/gate.sh) compares recorded tokens, the saved state for steps of 1 to 256 tokens, guessing on and off, three texts together, and the kernels against plain sums.
+[scripts/gate.sh](scripts/gate.sh) compares recorded tokens, the saved state for steps of 1, 8 and 256 tokens, and guessing on and off. `EXTRA=all` adds more step sizes, a long text, three texts together, and the kernels against plain sums.
 
 ```sh
 bash scripts/gate.sh $MODEL/model-00001-of-00001.safetensors

@@ -49,10 +49,11 @@ data fails the report.
 ## Interpret the rows
 
 The lab reads timestamps at the existing waits and records numbers in
-reserved arrays. It emits text only after generation. CPU time spans entry
-to Drafter.start through the end of encoding, just before commit. It runs
-while the GPU can be idle and is already part of the check-to-draft gap.
-Do not add it to that gap.
+reserved arrays. It captures each completed draft before the next
+deferred draft replaces its command buffer. CPU start time includes
+committing a pending draft or starting a fresh one. It overlaps the
+check-to-draft gap. Do not add it to that gap. A prepared check can come
+from the position-free pool or a position-specific encoding.
 
 The neural table has one row per neural draft and its own check, including
 a choice of zero guesses. `k` is the number checked, `accepted` the matching
@@ -87,3 +88,36 @@ limit, close the item. At or above it the idea needs a separate experiment.
 
 A missing hit or miss population leaves the prepared-check comparison
 inconclusive. No timing here demonstrates an end-to-end speedup.
+
+## Long prompt
+
+Use the same Instruct weights and 10000-token prompt as the saved
+`FL-11k-plain` run [S]. After building the host, the GPU coordinator
+sets `PROMPT`, `MODEL` and `IX_DRAFTER` and runs [S]
+
+```sh
+for mode in long long-plain; do
+    bash probes/flame/gaps/long.sh "$mode" "$PROMPT" || break
+done
+```
+
+Both modes use capacity 11000 and IX_REST=3 [S]. The first pick is
+available at the end of Writer.read. The wall clock starts at entry to
+read, after loading weights and constructing the engine. The report
+subtracts the measured duration of the explicit rests for the second
+time-to-first-token figure. The final rest before decode belongs to
+neither figure. Prompt GPU time sums the completed prompt buffers.
+
+The long mode stops after 10 neural rounds [S]. It retains copy drafting
+and adaptive plain steps. Each row gives the anchor position, guesses
+checked, guesses accepted, and tokens kept including the correction.
+The generated count also includes the first pick and any intervening
+copy or plain outputs. Draft and check durations use GPU timestamps.
+The gap runs from draft completion to check start on the GPU. Wall time
+starts before submitting the draft and includes waiting, selection,
+check submission, acceptance and pace update. Prepared and deferred
+mark reuse of the check encoding and draft encoding respectively.
+
+The plain control requests the first pick and 10 more tokens [S]. Both
+modes compare the common prefix against the 48 reference IDs [S]. The
+report gives the compared length. Ignore timings from contaminated runs.

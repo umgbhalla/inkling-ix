@@ -1,0 +1,3 @@
+PAIR stay-controller width=1 today_ms=13.569 new_ms=14.365 AB_saved=-0.668 BA_saved=-0.710 faster=0/20 same_bits=1
+FULL median_ms=14.523
+STAGES 739 width=1 pos=1167 gpu_ms=913 answer_kept=1

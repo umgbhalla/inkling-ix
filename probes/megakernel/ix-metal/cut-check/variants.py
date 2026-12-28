@@ -1,9 +1,13 @@
-"""Candidate schedule for 2..8-token checks on pk/plain-step 929e40e.
+"""Candidate schedules for cut-check on main engine/.
 
-Called by build.sh on the disposable cut Engine.swift copy. The single variant
-`wo-conv-check` folds the output projection, static short conv, and history store
-into one kernel, removing conv_static's stage/barrier and save_history (which
-currently shares the next stage only after conv's barrier).
+Called by build.sh on the disposable cut Engine.swift copy. Adds the matrix-form
+5-bit head screen for checks of 4..8 tokens, with two candidate-capacity modes:
+  head-matrix      cap HEAD_CAP=16384; overflow falls back to the full head.
+  head-matrix-all  cap VOCAB (whole vocabulary); all survivors go through the
+                   exact BF16 gather; full fallback only on nonfinite/bad norm
+                   (or an empty candidate list). Certificate unchanged.
+Side-by-side reduce/compact/gather+fallback/pick use separate per-token buffers
+(four batched post-screen stages).
 """
 import sys
 
@@ -17,62 +21,6 @@ def sub(a, b, n=1):
     s = s.replace(a, b)
 
 
-sub(
-    'private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }',
-    'private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }\n'
-    'private struct ConvStepArgs { var cols, packedRows, stride, tokens, pos: UInt32 }',
-)
-
-old = '''        then()
-        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
-        then()
-        threads("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(7)],
-                (UInt32(pos), span, UInt32(n)), n * H, token: 0)
-        then()
-        saveHistory(at("wo"), hist(2), pos)'''
-new = '''        then()
-        let fusedWoConv = Cut.on("wo-conv-check") && n >= 2 && n <= 8
-        let convStride = UInt32(arena.size / 4)
-        if fusedWoConv, n >= 4, let laneTable, let m = laneTable.matrices[a + "wo_ud.weight"],
-           m.rows == H, m.cols == 3072, let lp = pipes["lane_step_wo_conv"],
-           lp.threadExecutionWidth == 32, lp.maxTotalThreadsPerThreadgroup >= 512 {
-            let args = ConvStepArgs(cols: 3072, packedRows: UInt32(m.packed),
-                                    stride: convStride, tokens: UInt32(n), pos: UInt32(pos))
-            bind("lane_step_wo_conv", [(laneTable.compact, m.compact), at("attn"), slot(7)],
-                 args, token: active.lowerBound)
-            enc.setBuffer(laneTable.map, offset: m.map, index: 4)
-            let h = hist(2); enc.setBuffer(h.0, offset: h.1, index: 5)
-            let w = weight(L + "attn_sconv.weight"); enc.setBuffer(w.0, offset: w.1, index: 6)
-            enc.dispatchThreadgroups(MTLSize(width: H / 16, height: 1, depth: 1),
-                                     threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
-            then()
-            return
-        }
-        if fusedWoConv, H % 16 == 0, let gp = pipes["gemm_step_wo_conv"],
-           gp.threadExecutionWidth == 32, gp.maxTotalThreadsPerThreadgroup >= 512 {
-            let args = ConvStepArgs(cols: 3072, packedRows: 1,
-                                    stride: convStride, tokens: UInt32(n), pos: UInt32(pos))
-            bind("gemm_step_wo_conv", [weight(a + "wo_ud.weight"), at("attn"), slot(7)],
-                 args, token: active.lowerBound)
-            let h = hist(2); enc.setBuffer(h.0, offset: h.1, index: 4)
-            let w = weight(L + "attn_sconv.weight"); enc.setBuffer(w.0, offset: w.1, index: 5)
-            enc.dispatchThreadgroups(MTLSize(width: H / 16, height: 1, depth: 1),
-                                     threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
-            then()
-            return
-        }
-        gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
-        then()
-        threads("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(7)],
-                (UInt32(pos), span, UInt32(n)), n * H, token: 0)
-        then()
-        saveHistory(at("wo"), hist(2), pos)'''
-sub(old, new)
-open(p, 'w').write(s)
-
-# ---------------------------------------------------------------------------
-# head-matrix: matrix-form 5-bit head screen for checks of 4..8 tokens, with
-# reduce/compact/gather+fallback/pick side by side (separate buffers per token).
 sub(
     'private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }',
     'private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }\n'
@@ -94,8 +42,8 @@ sub(
         let headFargsP = headFargs.contents().bindMemory(to: UInt32.self, capacity: 3)
         headFargsP[1] = 1; headFargsP[2] = 1''',
     '''        headPartial = make(128 * 4 * headBatch)
-        headIds = make(HEAD_CAP * 4 * headBatch)
-        headCand = make(HEAD_CAP * 4 * headBatch)
+        headIds = make(VOCAB * 4 * headBatch)
+        headCand = make(VOCAB * 4 * headBatch)
         headLogits = make(VOCAB * 4 * headBatch)
         headHnorm = make(4 * headBatch)
         headCtrl = make(20 * headBatch)
@@ -116,6 +64,8 @@ helper = '''
     /// Side-by-side reduce/compact/gather+fallback/pick use separate token buffers.
     private func matrixHeads(_ batch: Range<Int>, _ first: Int) {
         let n = batch.count
+        let capacity = Cut.on("head-matrix-all") ? VOCAB : HEAD_CAP
+        let capBytes = capacity * 4
         let yStride = UInt32(arena.size / 4)
         for (j, idx) in batch.enumerated() {
             group("head_hnorm", [at("y"), (headHnorm, j * 4), (headCtrl, j * 20)],
@@ -137,15 +87,15 @@ helper = '''
         then()
         for j in 0..<n {
             group("head_compact", [(headHigh, j * VOCAB * 4), (headPartial, j * 128 * 4),
-                                   (headIds, j * HEAD_CAP * 4), (headCtrl, j * 20),
+                                   (headIds, j * capBytes), (headCtrl, j * 20),
                                    (headLow, j * VOCAB * 4), (headFargs, j * 12)],
-                  HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP), ng: 128), 128, by: 256, token: 0)
+                  HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(capacity), ng: 128), 128, by: 256, token: 0)
         }
         then()
         for (j, idx) in batch.enumerated() {
             bind("head_gather", [weight("unembed.weight"), at("y"),
-                                 (headIds, j * HEAD_CAP * 4), (headCtrl, j * 20),
-                                 (headCand, j * HEAD_CAP * 4)],
+                                 (headIds, j * capBytes), (headCtrl, j * 20),
+                                 (headCand, j * capBytes)],
                  HeadGatherArgs(cols: UInt32(H)), token: idx)
             enc.dispatchThreadgroups(indirectBuffer: headCtrl, indirectBufferOffset: j * 20,
                                      threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
@@ -153,7 +103,7 @@ helper = '''
         for (j, idx) in batch.enumerated() {
             bind("head_full_fallback", [weight("unembed.weight"), at("y"),
                                         (headLogits, j * VOCAB * 4), (headCtrl, j * 20)],
-                 HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), token: idx)
+                 HeadFallbackArgs(cols: UInt32(H), cap: UInt32(capacity)), token: idx)
             enc.dispatchThreadgroups(indirectBuffer: headFargs, indirectBufferOffset: j * 12,
                                      threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
         }
@@ -162,10 +112,10 @@ helper = '''
             let home = owners?[idx].lane ?? lane
             let log = home * cap + (owners?[idx].pos ?? first + idx)
             let tok: Ref = j == n - 1 ? (token, home * 4) : (headHnorm, j * 4)
-            group("head_pick", [(headCand, j * HEAD_CAP * 4), (headIds, j * HEAD_CAP * 4),
+            group("head_pick", [(headCand, j * capBytes), (headIds, j * capBytes),
                                 (headLogits, j * VOCAB * 4), (headCtrl, j * 20),
                                 tok, (generated, log * 4)],
-                  HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256, token: 0)
+                  HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(capacity)), 1, by: 256, token: 0)
         }
     }
 '''
@@ -175,7 +125,8 @@ sub(
 )
 sub(
     '''                if screen { screenHeads(after: pos) } else { fullHeads(after: pos) }''',
-    '''                let useMatrix = Cut.on("head-matrix") && headAvailable && tiled && owners == nil
+    '''                let useMatrix = (Cut.on("head-matrix") || Cut.on("head-matrix-all"))
+                    && headAvailable && tiled && owners == nil
                     && count >= 4 && count <= headBatch && n == count && t == 0
                     && (pipes["head_screen_matrix"].map { $0.threadExecutionWidth == 32 && $0.maxTotalThreadsPerThreadgroup >= 512 } ?? false)
                 if useMatrix {
@@ -184,4 +135,116 @@ sub(
                 }
                 if screen { screenHeads(after: pos) } else { fullHeads(after: pos) }''',
 )
+
+# ---------------------------------------------------------------------------
+# stay-controller (lab): replace the controller stages of a bank visit with one
+# persistent kernel (4 groups x 768 threads, bounded grid barriers, sticky
+# failed flag). Plain one-token only; no engine edit.
+sub(
+    'private var cb: MTLCommandBuffer!\n    private var enc: Cut!',
+    'private var cb: MTLCommandBuffer!\n    private var enc: Cut!\n'
+    '    var stayState: MTLBuffer?',
+)
+sub(
+    'private struct ResArgs {',
+    'private struct StayArgs { var m0: ResArgs; var m1: ResArgs; var m2: ResArgs; var flags: UInt32; var spin: UInt32 }\n'
+    '    private struct ResArgs {',
+)
+sub(
+    '        cb = queue.makeCommandBuffer()!\n        open()',
+    '        cb = queue.makeCommandBuffer()!\n'
+    '        if Cut.on("stay-controller") {\n'
+    '            let b = device.makeBuffer(length: 64, options: .storageModeShared)!\n'
+    '            memset(b.contents(), 0, 64)\n'
+    '            stayState = b\n'
+    '        } else { stayState = nil }\n'
+    '        open()',
+)
+sub(
+    '    private func p32(_ x: Int) -> UInt32 { UInt32(x) }',
+    '    func stayCounters() -> (failed: Int, timeouts: Int, passed: Int, entered: Int) {\n'
+    '        guard let b = stayState else { return (0, 0, 0, 0) }\n'
+    '        let p = b.contents().bindMemory(to: UInt32.self, capacity: 16)\n'
+    '        return (Int(p[2]), Int(p[4]), Int(p[3]), Int(p[5]))\n'
+    '    }\n'
+    '    private func p32(_ x: Int) -> UInt32 { UInt32(x) }',
+)
+old_visit = '''        } else {
+            if !blocks.isEmpty {
+                attnRes(blocks + [partial], weight("attn_res.attn_queries.\\(l - 1)"), isGlobal ? 3 : 1,
+                        at("s"), pair: foldAttention ? 0 : nil)
+                if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
+            }
+            if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
+                let row = 2 * (l - 6) * H * 4
+                // The main query writes both message halves. Pair 1 survives until the MLP controller.
+                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"), pair: fold ? 0 : nil)
+                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H),
+                        pair: foldAttention ? 2 : nil)
+                then()
+                streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams, normed: foldAttention)
+            }
+            then()
+            if isGlobal || bank != nil {
+                for (i, n) in ["q", "k", "v"].enumerated() {
+                    norm(streams[i], L + (isGlobal ? "\\(n)_input_norm.weight" : "attn_norm.weight"), xi[i])
+                }
+            } else {
+                norm(streams[0], L + "attn_norm.weight", xi[0])
+            }
+        }'''
+new_visit = '''        } else if Cut.on("stay-controller"), let selectedBank = bank, owners == nil, active.count == 1,
+                  fold, let state = stayState, let sp = pipes["stay_controller"],
+                  sp.threadExecutionWidth == 32, sp.maxTotalThreadsPerThreadgroup >= 768 {
+            let row = 2 * (l - 6) * H * 4
+            let flags: UInt32 = (isGlobal ? 1 : 0) | (foldAttention ? 2 : 0)
+            let spin = UInt32(ProcessInfo.processInfo.environment["IX_SPIN_LIMIT"] ?? "") ?? 10000
+            let args = StayArgs(m0: ResArgs(blocks + [partial], nil, isGlobal ? 3 : 1),
+                                m1: ResArgs(selectedBank, nil, 2), m2: ResArgs(selectedBank, nil, 2),
+                                flags: flags, spin: spin)
+            bind("stay_controller", [(state, 0), at("R"), at("s"), at("msg"), at("pair"), at("ctl"),
+                                     at("mixed"), at("xi"),
+                                     weight("attn_res.attn_queries.\\(l - 1)"),
+                                     weight("middle_cycle_cross_pass_queries", row),
+                                     weight("middle_cycle_cross_pass_kv_queries", row),
+                                     weight(L + "controllers.attn.down_weight"),
+                                     weight(L + "controllers.k.down_weight"),
+                                     weight(L + "controllers.v.down_weight"),
+                                     weight(L + "controllers.attn.gain_weight"),
+                                     weight(L + "controllers.k.gain_weight"),
+                                     weight(L + "controllers.v.gain_weight"),
+                                     weight(L + "controllers.attn.forget_weight"),
+                                     weight(L + "controllers.k.forget_weight"),
+                                     weight(L + "controllers.v.forget_weight"),
+                                     weight(L + (isGlobal ? "q_input_norm.weight" : "attn_norm.weight")),
+                                     weight(L + (isGlobal ? "k_input_norm.weight" : "attn_norm.weight")),
+                                     weight(L + (isGlobal ? "v_input_norm.weight" : "attn_norm.weight"))],
+                 args, token: 0)
+            enc.dispatchThreadgroups(MTLSize(width: 4, height: 1, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 768, height: 1, depth: 1))
+        } else {
+            if !blocks.isEmpty {
+                attnRes(blocks + [partial], weight("attn_res.attn_queries.\\(l - 1)"), isGlobal ? 3 : 1,
+                        at("s"), pair: foldAttention ? 0 : nil)
+                if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
+            }
+            if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
+                let row = 2 * (l - 6) * H * 4
+                // The main query writes both message halves. Pair 1 survives until the MLP controller.
+                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"), pair: fold ? 0 : nil)
+                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H),
+                        pair: foldAttention ? 2 : nil)
+                then()
+                streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams, normed: foldAttention)
+            }
+            then()
+            if isGlobal || bank != nil {
+                for (i, n) in ["q", "k", "v"].enumerated() {
+                    norm(streams[i], L + (isGlobal ? "\\(n)_input_norm.weight" : "attn_norm.weight"), xi[i])
+                }
+            } else {
+                norm(streams[0], L + "attn_norm.weight", xi[0])
+            }
+        }'''
+sub(old_visit, new_visit)
 open(p, 'w').write(s)

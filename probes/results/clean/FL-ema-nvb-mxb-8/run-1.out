@@ -1,0 +1,7 @@
+[M] pipeline deltas expert_mxfp8_2=-8 expert_mxfp8_4=-8 expert_mxfp8_8=-8 expert_nvfp4_2=-88 expert_nvfp4_4=-88 expert_nvfp4_8=-88 lab_mx=8 lab_nv=88 mx_simd=-8 mxb_tile=16 nvb_tile=176 quant_nvfp4_chunk=-88
+[M] candidate_ms=68.27170867472887
+[M] experts changed_ids=0/8 changed_hidden_rows=8/8 kv_equal=false
+FULL median_ms=29.393
+PAIR plan,team3_24,down8,nvb,mxb width=8 today_ms=29.393 new_ms=67.550 AB_saved=-38.151 BA_saved=-38.149 faster=0/4 same_bits=0
+[M] total_gpu_ms=983.485
+STAGES 838 width=8 pos=57 gpu_ms=870 answer_kept=1

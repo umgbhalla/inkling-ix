@@ -106,6 +106,8 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Controller matrices of a check in groups of 8 rows instead of 16 | 0.04 to 0.15 ms faster at 8 tokens, 0.07 to 0.09 at 4, limit 0.08 in both orders [M] |
 | Encoding a check for every possible guess count ahead of time | At most 0.25 ms per round, limit 0.30 [M] |
 | Head screen in matrix form, with a full read for tokens that keep over 16,384 candidates | Saves 0.34 to 0.48 ms per check of 4 to 8. But 338 of 2,482 tokens of prompt text needed the full read, against 6 of 3,096 tokens written by the model. Held back until that read is gone [M] |
+| Experts on the matrix units, in half precision or as exact integers | 4.2 and 8.0 ms slower for one token, 12.5 and 38.1 ms slower for a check of 8 [M] |
+| One kernel that stays alive over the controller stages instead of waits between kernels | 0.65 to 0.72 ms slower per token at 26 and 1,168 tokens, same bits. A forced timeout is recovered by running the token again [M] |
 | Matrix units for the attention of checks | Only a check of 8 at 1,160 tokens gains, 1.03 ms. A check of 4 loses 0.48 to 0.90 ms, a check of 8 at 26 tokens 0.80 to 0.86, one token 0.10 to 0.76. Both ways of writing must use one order, so it stays out [M] |
 | Reading the experts of the next visit early, beside attention | The routes can be guessed (61 to 73% right), but one token takes 0.09 to 1.04 ms longer in both orders, for 256 KB or 1 MB per expert. Most runs had other CPU load [M] |
 | Matrix units for the attention of a single token, three forms | Same bits as the matrix form for chunks, but 0.27 to 1.25 ms slower per token. The chunk form itself takes 18.5 instead of 80.3 ms for 256 prompt tokens and changes bits [M] |

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds cut-check against the post-fold pk/plain-step worktree (929e40e) sources.
+# Builds cut-check against main engine/ sources.
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../../../.. && pwd)"
@@ -40,5 +40,5 @@ ln -sfn "$(cd "$e/build-instruct" && pwd)/packed" build/packed
 ln -sfn "$(cd "$e/build-instruct" && pwd)/head_table" build/head_table
 ln -sfn "$(cd "$e/build-instruct" && pwd)/lanes" build/lanes
 
-taskpolicy -b nice -n 19 swiftc -O -j 2 Cut.swift main.swift build/Engine.swift "$src"/{Weights,Profile,Table,Draft,Drafter}.swift -o build/cut
+taskpolicy -b nice -n 19 swiftc -O -j "${SWIFT_JOBS:-2}" Cut.swift main.swift build/Engine.swift "$src"/{Weights,Profile,Table,Draft,Drafter}.swift -o build/cut
 shasum -a 256 build/cut build/ix.metallib build/Engine.swift variants.py kernel_variants.py

@@ -1,0 +1,9 @@
+LEAVE windowed:wq_du.weight n=48 saved_ms=1.047 min=1.017 max=1.124 us_each=21.82
+LEAVE windowed:gate_attn.weight n=48 saved_ms=0.648 min=0.617 max=0.726 us_each=13.50
+LEAVE expert_nvfp4 n=88 saved_ms=3.907 min=3.749 max=4.086 us_each=44.40
+LEAVE attn_res_pair n=44 saved_ms=0.245 min=0.231 max=0.272 us_each=5.58
+LEAVE gemv:mlp.down_weight n=24 saved_ms=0.207 min=0.041 max=0.265 us_each=8.62
+LEAVE head_reduce_max n=1 saved_ms=0.010 min=-0.032 max=0.078 us_each=9.83
+FULL median_ms=12.767
+[M] total_gpu_ms=1621.254
+STAGES 739 width=1 pos=57 gpu_ms=1510 answer_kept=1

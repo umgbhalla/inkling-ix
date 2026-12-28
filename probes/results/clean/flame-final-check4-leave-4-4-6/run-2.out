@@ -1,0 +1,7 @@
+LEAVE gemm_thin4:attn_sink_proj.weight n=48 saved_ms=-0.010 min=-0.052 max=0.047 us_each=-0.21
+LEAVE expert_nvfp4_4 n=88 saved_ms=1.738 min=1.471 max=1.842 us_each=19.75
+LEAVE gemm_step8:attn.down_weight n=24 saved_ms=-0.001 min=-0.041 max=0.020 us_each=-0.05
+LEAVE head_reduce_max n=4 saved_ms=-0.006 min=-0.162 max=0.068 us_each=-1.60
+FULL median_ms=23.933
+[M] total_gpu_ms=1505.693
+STAGES 834 width=4 pos=1160 gpu_ms=1161 answer_kept=1

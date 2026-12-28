@@ -1,0 +1,6 @@
+LEAVE lane_step:wv_dv.weight n=48 saved_ms=0.341 min=0.300 max=0.364 us_each=7.11
+LEAVE expert_nvfp4_2 n=88 saved_ms=10.216 min=10.142 max=10.375 us_each=116.09
+LEAVE pair_norm_chunk n=12 saved_ms=-0.002 min=-0.030 max=0.099 us_each=-0.20
+FULL median_ms=34.308
+[M] total_gpu_ms=1589.109
+STAGES 834 width=8 pos=1160 gpu_ms=1240 answer_kept=1

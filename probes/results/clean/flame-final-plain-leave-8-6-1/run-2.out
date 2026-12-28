@@ -1,0 +1,9 @@
+LEAVE rms_norm n=110 saved_ms=0.148 min=-0.363 max=0.174 us_each=1.34
+LEAVE attention_ungated n=48 saved_ms=0.081 min=0.000 max=0.210 us_each=1.68
+LEAVE route n=48 saved_ms=0.271 min=0.190 max=0.784 us_each=5.65
+LEAVE gemv:v_sconv.weight_proj n=8 saved_ms=0.001 min=-0.026 max=0.159 us_each=0.12
+LEAVE controller_up n=96 saved_ms=0.286 min=0.251 max=0.439 us_each=2.98
+LEAVE head_screen5f n=1 saved_ms=0.623 min=0.472 max=0.724 us_each=623.25
+FULL median_ms=12.785
+[M] total_gpu_ms=1655.073
+STAGES 739 width=1 pos=57 gpu_ms=1547 answer_kept=1

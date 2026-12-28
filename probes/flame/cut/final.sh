@@ -4,6 +4,7 @@
 # Build first: engine/build.sh engine/build-instruct, then probes/flame/cut/build.sh. MODEL names another checkpoint.
 # REPS: pairs per kernel, even. PER: kernels per burst. Lower them if a burst says that its GPU budget is exceeded.
 # After a dirty burst run the same line again. It keeps every clean burst that is newer than the build.
+# CPU_LOAD=ok also takes runs whose only flaw is a busy CPU. Say so next to the numbers.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 case "${1:-}" in
@@ -14,6 +15,7 @@ case "${1:-}" in
 esac
 step=$1 reps=${REPS:-$reps} per=${PER:-$per}
 model=${MODEL:-$HOME/models/Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors}
+loaded=""; [ "${CPU_LOAD:-}" = ok ] && loaded='| clean=0 reasons= *other_cpu=[0-9.]+%$'
 lib=$PWD/engine/build-instruct/ix.metallib cut=probes/flame/cut/build/cut out=probes/flame/cut/build/final-$step
 [ -s "$model" ] || { echo "no model at $model, set MODEL" >&2; exit 2; }
 older() { local built=$1 f; shift; for f; do if [ ! -e "$built" ] || [ "$f" -nt "$built" ]; then return 0; fi; done; return 1; }
@@ -29,7 +31,7 @@ clean() {  # both runs of a burst are there, clean and newer than the build
   local k meta
   for k in 1 2; do
     meta=probes/results/clean/$1/run-$k.meta
-    [ "$meta" -nt "$cut" ] && [ "$meta" -nt "$lib" ] && rg -q ' clean=1 ' "$meta" || return 1
+    [ "$meta" -nt "$cut" ] && [ "$meta" -nt "$lib" ] && rg -q " clean=1 $loaded" "$meta" || return 1
   done
 }
 burst() {  # ID, then what cut does

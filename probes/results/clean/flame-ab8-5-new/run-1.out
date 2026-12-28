@@ -1,0 +1,4 @@
+LEAVE embed n=8 saved_ms=-0.047 min=-0.200 max=0.105 us_each=-5.93
+FULL median_ms=33.846
+[M] total_gpu_ms=799.590
+STAGES 834 width=8 pos=1150 gpu_ms=448 answer_kept=1

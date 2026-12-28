@@ -1,0 +1,7 @@
+LEAVE kv_store n=48 saved_ms=0.031 min=-0.038 max=0.081 us_each=0.65
+LEAVE expert_nvfp4_2 n=88 saved_ms=6.916 min=6.874 max=6.959 us_each=78.59
+LEAVE gemm_step8:k.down_weight n=24 saved_ms=0.013 min=0.004 max=0.751 us_each=0.53
+LEAVE head_compact n=4 saved_ms=0.061 min=-0.007 max=0.649 us_each=15.14
+FULL median_ms=23.882
+[M] total_gpu_ms=1490.162
+STAGES 834 width=4 pos=1160 gpu_ms=1140 answer_kept=1

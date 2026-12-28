@@ -1,0 +1,7 @@
+LEAVE lane_step:gate_attn.weight n=48 saved_ms=1.119 min=1.049 max=1.192 us_each=23.32
+LEAVE sum_experts_chunk n=48 saved_ms=0.001 min=-0.069 max=0.097 us_each=0.03
+LEAVE controller_up n=384 saved_ms=0.371 min=0.295 max=0.383 us_each=0.96
+LEAVE head_pick n=4 saved_ms=0.009 min=-0.048 max=0.070 us_each=2.28
+FULL median_ms=24.002
+[M] total_gpu_ms=1507.260
+STAGES 834 width=4 pos=1160 gpu_ms=1166 answer_kept=1

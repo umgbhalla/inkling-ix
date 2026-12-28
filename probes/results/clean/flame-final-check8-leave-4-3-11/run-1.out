@@ -1,0 +1,6 @@
+LEAVE attention_team_local n=40 saved_ms=2.991 min=2.904 max=3.063 us_each=74.76
+LEAVE attention_team_global n=8 saved_ms=0.711 min=-0.134 max=0.796 us_each=88.89
+LEAVE head_reduce_max n=8 saved_ms=0.002 min=-0.317 max=0.122 us_each=0.24
+FULL median_ms=34.208
+[M] total_gpu_ms=1620.892
+STAGES 834 width=8 pos=1160 gpu_ms=1271 answer_kept=1

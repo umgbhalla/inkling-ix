@@ -1,0 +1,7 @@
+LEAVE lane_step:wk_dv.weight n=48 saved_ms=0.404 min=0.367 max=0.427 us_each=8.41
+LEAVE gemm_step:gate.weight n=48 saved_ms=0.001 min=-0.061 max=0.101 us_each=0.02
+LEAVE attention_team_global n=8 saved_ms=0.363 min=0.317 max=0.489 us_each=45.39
+LEAVE expert_mxfp8_2 n=8 saved_ms=1.229 min=1.113 max=1.415 us_each=153.61
+FULL median_ms=23.783
+[M] total_gpu_ms=1500.894
+STAGES 834 width=4 pos=1160 gpu_ms=1155 answer_kept=1

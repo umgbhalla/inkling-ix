@@ -1,0 +1,9 @@
+LEAVE embed n=1 saved_ms=0.010 min=-0.347 max=0.282 us_each=9.75
+LEAVE gemv:attn_sink_proj.weight n=48 saved_ms=0.017 min=-0.028 max=0.042 us_each=0.35
+LEAVE quant_nvfp4 n=88 saved_ms=0.557 min=0.419 max=0.655 us_each=6.33
+LEAVE gemv:k_sconv.weight_proj n=8 saved_ms=0.000 min=-0.033 max=0.044 us_each=0.02
+LEAVE gemv:v.down_weight n=24 saved_ms=0.001 min=-0.032 max=0.032 us_each=0.05
+LEAVE head_hnorm n=1 saved_ms=-0.001 min=-0.244 max=0.348 us_each=-0.60
+FULL median_ms=12.746
+[M] total_gpu_ms=1672.387
+STAGES 739 width=1 pos=57 gpu_ms=1559 answer_kept=1

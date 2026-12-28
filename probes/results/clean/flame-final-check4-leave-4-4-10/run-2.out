@@ -1,0 +1,6 @@
+LEAVE save_history n=144 saved_ms=0.084 min=-0.023 max=0.121 us_each=0.59
+LEAVE residual n=48 saved_ms=0.194 min=0.104 max=0.815 us_each=4.04
+LEAVE gemm_step8:mlp.down_weight n=24 saved_ms=0.338 min=0.282 max=0.463 us_each=14.09
+FULL median_ms=23.940
+[M] total_gpu_ms=1262.712
+STAGES 834 width=4 pos=1160 gpu_ms=923 answer_kept=1

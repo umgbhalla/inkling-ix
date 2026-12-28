@@ -1,0 +1,7 @@
+LEAVE rms_norm_chunk n=110 saved_ms=0.276 min=0.188 max=0.463 us_each=2.50
+LEAVE lane_step_wo_conv n=48 saved_ms=1.350 min=1.316 max=1.391 us_each=28.13
+LEAVE gemm_step:k_sconv.weight_proj n=8 saved_ms=0.026 min=-0.049 max=0.235 us_each=3.29
+LEAVE mx_simd n=8 saved_ms=0.021 min=-0.030 max=0.147 us_each=2.64
+FULL median_ms=24.033
+[M] total_gpu_ms=1512.024
+STAGES 834 width=4 pos=1160 gpu_ms=1163 answer_kept=1

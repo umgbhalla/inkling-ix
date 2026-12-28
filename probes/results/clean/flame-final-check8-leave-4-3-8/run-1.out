@@ -1,0 +1,6 @@
+LEAVE query_chunk n=48 saved_ms=0.629 min=0.529 max=1.115 us_each=13.10
+LEAVE attn_res n=96 saved_ms=0.044 min=0.001 max=0.088 us_each=0.46
+LEAVE expert_mxfp8_2 n=8 saved_ms=1.667 min=1.642 max=1.757 us_each=208.43
+FULL median_ms=34.177
+[M] total_gpu_ms=1622.179
+STAGES 834 width=8 pos=1160 gpu_ms=1272 answer_kept=1

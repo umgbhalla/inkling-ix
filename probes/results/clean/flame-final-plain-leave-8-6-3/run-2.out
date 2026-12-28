@@ -1,0 +1,9 @@
+LEAVE windowed:wk_dv.weight n=48 saved_ms=0.344 min=0.310 max=0.379 us_each=7.17
+LEAVE windowed_wo_gated n=48 saved_ms=1.295 min=1.039 max=1.354 us_each=26.98
+LEAVE swiglu n=48 saved_ms=0.112 min=0.092 max=0.225 us_each=2.34
+LEAVE message_pair n=44 saved_ms=0.031 min=-0.206 max=0.103 us_each=0.70
+LEAVE pair_norm n=12 saved_ms=0.024 min=-0.132 max=0.095 us_each=2.00
+LEAVE head_compact n=1 saved_ms=0.045 min=-0.046 max=0.125 us_each=45.29
+FULL median_ms=12.763
+[M] total_gpu_ms=1646.468
+STAGES 739 width=1 pos=57 gpu_ms=1537 answer_kept=1

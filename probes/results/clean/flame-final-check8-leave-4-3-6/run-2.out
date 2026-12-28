@@ -1,0 +1,6 @@
+LEAVE gemm_thin8:attn_sink_proj.weight n=48 saved_ms=0.078 min=-0.045 max=0.197 us_each=1.62
+LEAVE sum_experts_chunk n=48 saved_ms=0.135 min=0.082 max=0.461 us_each=2.81
+LEAVE expert_mxfp8_8 n=8 saved_ms=0.045 min=0.016 max=0.185 us_each=5.63
+FULL median_ms=34.322
+[M] total_gpu_ms=1627.592
+STAGES 834 width=8 pos=1160 gpu_ms=1284 answer_kept=1

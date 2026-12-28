@@ -1,0 +1,6 @@
+LEAVE lane_step_wo_conv n=48 saved_ms=1.378 min=1.349 max=1.401 us_each=28.72
+LEAVE attn_res_pair n=352 saved_ms=0.192 min=0.015 max=0.203 us_each=0.54
+LEAVE head_compact n=8 saved_ms=0.146 min=0.088 max=0.221 us_each=18.21
+FULL median_ms=34.311
+[M] total_gpu_ms=1632.623
+STAGES 834 width=8 pos=1160 gpu_ms=1281 answer_kept=1

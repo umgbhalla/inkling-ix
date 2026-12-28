@@ -1,0 +1,7 @@
+LEAVE embed n=4 saved_ms=-0.004 min=-0.035 max=0.018 us_each=-1.03
+LEAVE attention_team_local n=40 saved_ms=1.665 min=1.661 max=1.877 us_each=41.63
+LEAVE attn_res n=48 saved_ms=0.003 min=-0.014 max=0.032 us_each=0.07
+LEAVE pair_norm_chunk n=12 saved_ms=-0.009 min=-0.188 max=0.071 us_each=-0.78
+FULL median_ms=23.817
+[M] total_gpu_ms=1501.738
+STAGES 834 width=4 pos=1160 gpu_ms=1156 answer_kept=1

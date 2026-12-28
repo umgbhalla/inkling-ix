@@ -1,0 +1,6 @@
+LEAVE attn_res_norm n=352 saved_ms=0.323 min=0.254 max=0.416 us_each=0.92
+LEAVE message_pair n=352 saved_ms=0.059 min=0.045 max=0.240 us_each=0.17
+LEAVE head_gather n=8 saved_ms=0.014 min=-0.015 max=0.136 us_each=1.76
+FULL median_ms=34.251
+[M] total_gpu_ms=1628.971
+STAGES 834 width=8 pos=1160 gpu_ms=1283 answer_kept=1

@@ -1,0 +1,6 @@
+LEAVE embed n=8 saved_ms=-0.153 min=-0.471 max=-0.029 us_each=-19.17
+LEAVE quant_nvfp4_chunk n=88 saved_ms=0.240 min=0.022 max=0.416 us_each=2.73
+LEAVE gemm_step8:k.down_weight n=24 saved_ms=0.056 min=-0.086 max=0.286 us_each=2.32
+FULL median_ms=34.392
+[M] total_gpu_ms=1632.733
+STAGES 834 width=8 pos=1160 gpu_ms=1286 answer_kept=1

@@ -1,0 +1,7 @@
+LEAVE query_chunk n=48 saved_ms=0.476 min=0.148 max=0.579 us_each=9.93
+LEAVE swiglu_chunk n=48 saved_ms=0.192 min=0.132 max=0.195 us_each=3.99
+LEAVE gemm_step8:v.down_weight n=24 saved_ms=0.020 min=-0.026 max=0.043 us_each=0.85
+LEAVE head_gather n=4 saved_ms=0.043 min=-0.007 max=0.128 us_each=10.70
+FULL median_ms=24.040
+[M] total_gpu_ms=1514.433
+STAGES 834 width=4 pos=1160 gpu_ms=1166 answer_kept=1

@@ -1,0 +1,6 @@
+LEAVE save_history n=144 saved_ms=0.119 min=0.020 max=0.171 us_each=0.83
+LEAVE gemm_step:v_sconv.weight_proj n=8 saved_ms=0.016 min=-0.020 max=0.131 us_each=2.00
+LEAVE head_screen_matrix n=1 saved_ms=1.457 min=1.409 max=1.702 us_each=1456.90
+FULL median_ms=34.208
+[M] total_gpu_ms=1622.354
+STAGES 834 width=8 pos=1160 gpu_ms=1273 answer_kept=1

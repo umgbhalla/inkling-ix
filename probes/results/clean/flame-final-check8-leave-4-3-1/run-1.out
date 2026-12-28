@@ -1,0 +1,6 @@
+LEAVE rms_norm_chunk n=110 saved_ms=0.299 min=0.106 max=0.597 us_each=2.72
+LEAVE route_short n=48 saved_ms=0.514 min=0.454 max=0.525 us_each=10.70
+LEAVE gemm_step8:v.down_weight n=24 saved_ms=0.035 min=0.003 max=0.069 us_each=1.44
+FULL median_ms=34.354
+[M] total_gpu_ms=1629.623
+STAGES 834 width=8 pos=1160 gpu_ms=1280 answer_kept=1

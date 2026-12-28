@@ -1,0 +1,7 @@
+LEAVE lane_step:wr_du.weight n=48 saved_ms=0.112 min=-0.305 max=0.161 us_each=2.33
+LEAVE route_short n=48 saved_ms=0.501 min=0.447 max=0.752 us_each=10.44
+LEAVE message_pair n=176 saved_ms=0.028 min=-0.098 max=0.119 us_each=0.16
+LEAVE head_screen_matrix n=1 saved_ms=1.459 min=1.407 max=1.699 us_each=1459.17
+FULL median_ms=24.026
+[M] total_gpu_ms=1512.092
+STAGES 834 width=4 pos=1160 gpu_ms=1162 answer_kept=1

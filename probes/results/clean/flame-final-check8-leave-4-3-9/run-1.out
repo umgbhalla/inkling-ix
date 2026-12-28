@@ -1,0 +1,6 @@
+LEAVE lane_step:gate_attn.weight n=48 saved_ms=1.007 min=0.940 max=1.722 us_each=20.97
+LEAVE gemm_step:k_sconv.weight_proj n=8 saved_ms=0.009 min=-0.027 max=0.138 us_each=1.10
+LEAVE head_hnorm n=8 saved_ms=0.029 min=-0.120 max=0.263 us_each=3.58
+FULL median_ms=34.389
+[M] total_gpu_ms=1624.317
+STAGES 834 width=8 pos=1160 gpu_ms=1279 answer_kept=1

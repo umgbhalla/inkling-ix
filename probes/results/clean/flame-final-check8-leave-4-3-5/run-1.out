@@ -1,0 +1,6 @@
+LEAVE lane_step:wr_du.weight n=48 saved_ms=0.058 min=-0.107 max=0.317 us_each=1.21
+LEAVE swiglu_chunk n=48 saved_ms=0.183 min=0.143 max=0.430 us_each=3.82
+LEAVE mx_simd n=8 saved_ms=0.022 min=-0.061 max=0.144 us_each=2.75
+FULL median_ms=34.182
+[M] total_gpu_ms=1621.086
+STAGES 834 width=8 pos=1160 gpu_ms=1276 answer_kept=1

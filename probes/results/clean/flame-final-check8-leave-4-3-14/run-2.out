@@ -1,0 +1,6 @@
+LEAVE gemm_step:gate.weight n=48 saved_ms=-0.048 min=-0.191 max=0.000 us_each=-0.99
+LEAVE gemm_step8:attn.down_weight n=24 saved_ms=0.019 min=-0.384 max=0.210 us_each=0.78
+LEAVE head_pick n=8 saved_ms=0.048 min=0.012 max=0.175 us_each=6.04
+FULL median_ms=34.288
+[M] total_gpu_ms=1637.953
+STAGES 834 width=8 pos=1160 gpu_ms=1288 answer_kept=1

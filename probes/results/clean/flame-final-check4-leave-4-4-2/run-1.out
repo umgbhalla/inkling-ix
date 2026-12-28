@@ -1,0 +1,7 @@
+LEAVE lane_step:wq_du.weight n=48 saved_ms=1.159 min=1.048 max=1.180 us_each=24.14
+LEAVE attn_res_norm n=176 saved_ms=0.364 min=0.347 max=0.522 us_each=2.07
+LEAVE gemm_step:v_sconv.weight_proj n=8 saved_ms=-0.037 min=-0.124 max=0.039 us_each=-4.57
+LEAVE expert_mxfp8_4 n=8 saved_ms=0.202 min=0.152 max=0.319 us_each=25.20
+FULL median_ms=23.837
+[M] total_gpu_ms=1500.633
+STAGES 834 width=4 pos=1160 gpu_ms=1153 answer_kept=1

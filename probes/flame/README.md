@@ -4,6 +4,8 @@ A step is one GPU program of 1,382 kernel calls (one token) or 3,663 (a check of
 
 [M] measured, [S] from the source, [E] estimated. All on the M4 Max, Instruct weights.
 
+**Final graphs and what is left: [RESULTS.md](RESULTS.md).** The costs below are the first ones.
+
 | Folder | What it does |
 |---|---|
 | [cut](cut/) | Runs the real step with one kind of kernel left out, or with a changed kernel against today's, in both orders, and compares all bytes. `flame.py` joins the costs with the bytes |

@@ -1,0 +1,9 @@
+LEAVE windowed:wv_dv.weight n=48 saved_ms=0.377 min=-0.097 max=0.468 us_each=7.85
+LEAVE attn_res_norm n=44 saved_ms=0.391 min=0.362 max=0.570 us_each=8.90
+LEAVE epilogue n=48 saved_ms=0.164 min=0.081 max=0.377 us_each=3.41
+LEAVE gemv:attn.down_weight n=24 saved_ms=0.004 min=-0.018 max=0.074 us_each=0.17
+LEAVE mx_simd n=8 saved_ms=0.004 min=-0.010 max=0.179 us_each=0.51
+LEAVE head_gather n=1 saved_ms=0.005 min=-0.024 max=0.066 us_each=5.19
+FULL median_ms=12.726
+[M] total_gpu_ms=1661.075
+STAGES 739 width=1 pos=57 gpu_ms=1553 answer_kept=1

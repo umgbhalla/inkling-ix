@@ -134,10 +134,8 @@ inline void finish_wo(float sum, threadgroup float *part, device float *hist, de
     float total = 0;
     for (uint i = 0; i < 16; i++) total += part[tid + i];
     float now = bf(total);
-    hist[(pos % PAST) * H + c] = now;
-    float dot = conv4(widen(taps[c]), hist[((pos - 3) % PAST) * H + c],
-                      hist[((pos - 2) % PAST) * H + c], hist[((pos - 1) % PAST) * H + c], now);
-    y[c] = bf((dot + now) / sqrt(5.0f));
+    finish_wo_channel(now, hist[((pos - 3) % PAST) * H + c], hist[((pos - 2) % PAST) * H + c],
+                      hist[((pos - 1) % PAST) * H + c], taps, hist, y, pos, c, 0, 0);
 }
 
 template <bool Packed>

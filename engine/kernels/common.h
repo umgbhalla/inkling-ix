@@ -26,6 +26,14 @@ inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
 inline float conv4(float4 w, float x3, float x2, float x1, float now) {
     return fma(w.w, now, fma(w.z, x1, fma(w.x, x3, w.y * x2)));
 }
+// Output projection conv epilogue, shared by single-token wo and short-check wo+conv.
+inline void finish_wo_channel(float now, float lag3, float lag2, float lag1,
+                              device const ushort4 *taps, device float *hist, device float *y,
+                              uint pos, uint c, uint stride, uint token) {
+    float dot = conv4(widen(taps[c]), lag3, lag2, lag1, now);
+    y[token * stride + c] = bf((dot + now) / sqrt(5.0f));
+    hist[(pos % PAST) * H + c] = now;
+}
 #define UNROLL _Pragma("clang loop unroll(full)")
 
 // Sum order of every weight matrix product (measured and explained in probes/chunk-mm):

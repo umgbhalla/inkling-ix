@@ -14,6 +14,8 @@ private struct HeadCompactArgs { var rows: UInt32; var cap: UInt32; var ng: UInt
 private struct HeadGatherArgs { var cols: UInt32 }
 private struct HeadFallbackArgs { var cols: UInt32; var cap: UInt32 }
 private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }
+private struct LaneConvArgs { var cols, packedRows, stride, tokens, pos: UInt32 }
+private struct GemmConvArgs { var cols, round, stride, tokens, pos: UInt32 }
 
 // The loop visits the same physical layer with separate KV state on each pass.
 private enum VisitPlan {
@@ -710,6 +712,35 @@ final class Engine {
             }
         }
         then()
+        let fuse = sampling == nil && onVisit == nil && n >= 2 && n <= 8
+        if fuse, n >= 4, let laneTable, let m = laneTable.matrices[a + "wo_ud.weight"],
+           m.rows == H, m.cols == 3072, let lp = pipes["lane_step_wo_conv"],
+           lp.threadExecutionWidth == 32, lp.maxTotalThreadsPerThreadgroup >= 512 {
+            let args = LaneConvArgs(cols: 3072, packedRows: UInt32(m.packed),
+                                    stride: span, tokens: UInt32(n), pos: UInt32(pos))
+            bind("lane_step_wo_conv", [(laneTable.compact, m.compact), at("attn"), slot(7)],
+                 args, token: active.lowerBound)
+            enc.setBuffer(laneTable.map, offset: m.map, index: 4)
+            let h = hist(2); enc.setBuffer(h.0, offset: h.1, index: 5)
+            let w = weight(L + "attn_sconv.weight"); enc.setBuffer(w.0, offset: w.1, index: 6)
+            enc.dispatchThreadgroups(MTLSize(width: H / 16, height: 1, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
+            return then()
+        }
+        if fuse, H % 16 == 0, let step = pipes["gemm_step"],
+           step.maxTotalThreadsPerThreadgroup >= 512,
+           let gp = pipes["gemm_step_wo_conv"], gp.threadExecutionWidth == 32,
+           gp.maxTotalThreadsPerThreadgroup >= 512 {
+            let args = GemmConvArgs(cols: 3072, round: 1, stride: span,
+                                    tokens: UInt32(n), pos: UInt32(pos))
+            bind("gemm_step_wo_conv", [weight(a + "wo_ud.weight"), at("attn"), slot(7)],
+                 args, token: active.lowerBound)
+            let h = hist(2); enc.setBuffer(h.0, offset: h.1, index: 4)
+            let w = weight(L + "attn_sconv.weight"); enc.setBuffer(w.0, offset: w.1, index: 5)
+            enc.dispatchThreadgroups(MTLSize(width: H / 16, height: 1, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
+            return then()
+        }
         gemv(a + "wo_ud.weight", at("attn"), at("wo"), rows: H, cols: 3072)
         then()
         threads("conv_static", [at("wo"), hist(2), weight(L + "attn_sconv.weight"), slot(7)],

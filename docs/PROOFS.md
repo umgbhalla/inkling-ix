@@ -50,7 +50,7 @@ flowchart TB
 | A 4-bit expert sum, before its two final factors, is an exact 64-bit integer, in any order of its blocks | proved, not used by a kernel yet | [ExactExpert](../lean/spec/IxSpec/ExactExpert.lean) |
 | Guessing ahead prints the plain text, for any drafter | proved, if many tokens equal one at a time, each token reads only its window, the GPU repeats itself, and a step's token numbers do not change before it ran | [DraftLoop](../lean/spec/IxSpec/DraftLoop.lean) |
 | Several texts at once: each ends as if it ran alone, whatever the schedule | proved, if each text has its own state | [Together](../lean/spec/IxSpec/Together.lean) |
-| Next turn of a chat on kept caches: the text is that of a full reread, whatever ran past the stop token | proved, with the assumptions of guessing ahead. Where the program cuts the text is tested | [Turns](../lean/spec/IxSpec/Turns.lean) |
+| Next turn of a chat on kept caches: the text is that of a full reread, whatever ran past the stop token | proved, with the assumptions of guessing ahead, so for `IX_EXACT=1` only: by default a reread adds up old answers in the order of prompts. Where the program cuts the text is tested | [Turns](../lean/spec/IxSpec/Turns.lean) |
 | Time of a drafting round, and the most that each idea can save | arithmetic proved. The time model is a fit to measured checks and is tested on three other runs, not proved | [Round](../lean/spec/IxSpec/Round.lean) |
 | Global attention in blocks: no change up to 4,096 positions, every position counted once beyond | proved | [Blocks](../lean/spec/IxSpec/Blocks.lean) |
 | 12-bit packing gives back every value of a row whose exponents span at most 16 values. Other rows stay unpacked | proved | [RowWindow](../lean/spec/IxSpec/RowWindow.lean) |

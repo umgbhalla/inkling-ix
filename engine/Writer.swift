@@ -51,7 +51,7 @@ final class Writer {
     }
 
     /// Add tokens to the text and run them. The last token of an answer may have run or not: it runs again, as the first.
-    /// Without new tokens the answer goes on where it was cut.
+    /// Without new tokens the answer goes on where it was cut, in the order of written tokens.
     func read(_ new: [Int]) {
         let from = max(text.tokens.count - 1, 0), input = text.tokens[from...] + new, end = from + input.count
         precondition(running.isEmpty && encoded.isEmpty && !input.isEmpty && end <= engine.cap)
@@ -65,7 +65,7 @@ final class Writer {
         for pos in stride(from: from, to: end, by: chunk) {
             let next = min(pos + chunk, end)
             if profiling && pos == from + chunk { engine.profile = Profile(engine.device) }
-            let cb = engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0, reading: true)
+            let cb = engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0, reading: !new.isEmpty)
             submit(cb)
             if running.count == 2 || profiling { retire() }
             if let rest {

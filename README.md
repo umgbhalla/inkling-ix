@@ -21,6 +21,7 @@ A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pay
 
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
+- **Long prompts:** 10,000 tokens take 13.3 s of GPU time, 17.2 s before prompts moved to the matrix units.
 - Instruct rows: up to 256 tokens per answer at temperature 0, without and with long thinking. [All 24 kinds, and the state of the Mac](probes/categories/RESULTS.md).
 - With a temperature, drawn tokens are harder to guess: 117 tokens/s at 0, 109 at 0.7 and 110 at 1 on the same questions. The engine itself is only 0.4% slower per step.
 - Sometimes macOS lowers the GPU clock for a while and everything runs slower. [What is known](probes/results/GPU-SLOW-PHASES.md). Such runs are left out.
@@ -85,7 +86,8 @@ Going faster means reading less, or sharing one read between several tokens.
 | **Share experts** | Tokens that need the same expert share one read of its weights |
 | **Small output head** | A 5-bit table rules out almost all of the 200,058 possible tokens. In the median only 5 are read in full |
 | **12-bit weights** | Dense weights packed without loss, 1.29 → 1.03 GB |
-| **One order of additions** | Single tokens, prompts and guesses all add up in the same order, so they give the same bits and can be compared |
+| **One order of additions** | Plain tokens and checked guesses add up in the same order, so they give the same bits and can be compared |
+| **Matrix units for prompts** | Attention over a prompt runs on the GPU's matrix units, in its own order of additions. `IX_EXACT=1` goes back to the one order for everything |
 
 One real round of guessing, on Python code:
 
@@ -102,7 +104,7 @@ This was a good round. The [full picture](docs/HOW-IT-WORKS.md#one-real-round-as
 
 106 theorems and lemmas, no `sorry`.
 
-- **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won, also when tokens are drawn with noise. A chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
+- **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won, also when tokens are drawn with noise. With `IX_EXACT=1`, a chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
 - **Shows limits before we build:** a time model of one guessing round caps what each idea can gain. The arithmetic is proved, the timings in it are measured.
 - **Found a real bug** that no test had hit.
 
@@ -118,7 +120,16 @@ The same 1,600 tokens on Base, scored by the engine and by the slow CPU referenc
 | Our own engine, adding in another order | −0.0039 ± 0.0066 | 94.1% |
 
 The engine is as far from the reference as from itself with another valid order of additions.
-This was one text, and the reference has not been compared with another implementation. [Full result](probes/results/LONG-ACCURACY.md).
+This was one text, read in the exact order. The reference has not been compared with another implementation.
+
+On Instruct, 11 chat prompts with 9,481 predictions:
+
+| Compared with the CPU reference | Loss difference | Same top token |
+|---|---:|---:|
+| Prompts on the matrix units (default) | −0.013 ± 0.035 | 83.7% |
+| Prompts in the exact order | −0.097 ± 0.040 | 83.0% |
+
+A lower loss is better. The default is as close to the reference as the exact order, but the exact order scores better than both here, and we do not know why. [Full result](probes/results/LONG-ACCURACY.md).
 
 ## Checking a change
 
@@ -132,7 +143,7 @@ Last pass: commit `96948b9`, 11 of 11 checks with Base and 12 of 12 with Instruc
 
 ## What is missing
 
-- **Instruct accuracy.** Guessing does not change its text, but its loss against the reference is not measured.
+- **Instruct accuracy on answers.** Measured on prompts only.
 - **Accuracy past 1,600 tokens.** Speed is measured there, quality is not.
 - **Top-p, top-k and min-p.** `ix` has a temperature and a seed.
 - **A link from Lean to the real code.**

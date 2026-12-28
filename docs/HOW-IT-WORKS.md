@@ -126,7 +126,7 @@ This reads 0.30 GB, not 0.93 GB. If too many rows survive, the engine reads the 
 ### 2. One order for every sum
 
 Rounded addition depends on order. If prompt chunks and single tokens added in different orders, they would give different bits.
-So one order is fixed. For dense layers, the 2,304 columns are cut into blocks of 16 and dealt out to 16 chains:
+So one order is fixed. The one exception is attention over prompts, which runs on the matrix units unless `IX_EXACT=1` is set. For dense layers, the 2,304 columns are cut into blocks of 16 and dealt out to 16 chains:
 
 ```text
               block of 16 columns

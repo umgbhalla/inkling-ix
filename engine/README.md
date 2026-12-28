@@ -122,7 +122,8 @@ the same query heads in the same order within each group.
 
 Prompts run in chunks of up to 256 [S] tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
 its own copy of the scratch regions. Chunk kernels (gemm_32, gemm_8, expert_*_16, expert_*_8) use Apple's 8x8 matrix instruction.
-One-token kernels add in the same order, which is written down in kernels/common.h and measured in probes/chunk-mm. So the chunk size must not change a single bit.
+One-token kernels add in the same order, which is written down in kernels/common.h and measured in probes/chunk-mm. Attention is the exception: prompts use the matrix units (attention_matrix.metal), for any chunk size, and written tokens use the order of common.h.
+So the chunk size must not change a single bit, but reading a token and writing it can differ in the last bits. `IX_EXACT=1` uses one order for both.
 Check that after touching any kernel:
 
 ~~~sh

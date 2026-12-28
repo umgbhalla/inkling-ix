@@ -1,16 +1,21 @@
 """A chat on kept caches writes what a full reread writes. Needs Instruct. Run under ixprobe:
 
-    chat.py MODEL.safetensors BUILD_DIR [CHAT ...] [-- --temp T --seed S]        IX_DRAFTER and IX_DRAFT as for ix
+    chat.py MODEL.safetensors BUILD_DIR [CHAT ...] [-- --temp T --seed S]        IX_DRAFTER, IX_DRAFT and IX_EXACT as for ix
+
+Rereads are compared in every turn with IX_EXACT=1. Without it a reread adds up old answers in the order of prompts,
+so only the first turn must be equal. The answer in pieces must be equal in both modes.
 
 Every answer is written three times: as the next turn of an open chat, by a new process that reads the whole text at once,
 and in pieces with `more`. Chats: data/chats.json (short, copy: repeats itself, wrap: past 1,280 tokens, far: past 4,096).
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
 
 STOP, ROOM, COUNT = 200006, 8192, 400
+exact = os.environ.get("IX_EXACT") == "1"
 given, options = sys.argv[1:], []
 if "--" in given:
     given, options = given[:given.index("--")], given[given.index("--") + 1:]
@@ -62,7 +67,10 @@ for name in names or chats:
         while end_c.startswith("done count") and len(c) < COUNT:
             more, end_c = pieces.ask("more", min(next(sizes), COUNT - len(c)))
             c += more
-        say(a == b and bool(a), f"{name}, turn {n}: {len(text)} tokens kept, {len(new)} new, {len(a)} written, {end}")
+        if exact or n == 1:
+            say(a == b and bool(a), f"{name}, turn {n}: {len(text)} tokens kept, {len(new)} new, {len(a)} written, {end}")
+        else:
+            print(f"      {name}, turn {n}: {'the same' if a == b else 'another text'} after a reread, both are valid without IX_EXACT=1")
         if a != b:
             at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
             print("      first difference at", at, a[at:at + 5], b[at:at + 5])

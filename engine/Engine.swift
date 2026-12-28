@@ -1230,8 +1230,8 @@ final class Engine {
                     then()
                 }
                 let matrixScreen = sampling == nil && headAvailable && tiled && owners == nil
-                    && batch.count >= 4 && batch.count <= headBatch
-                    && batch.lowerBound == 0 && heads == count
+                    && count >= 4 && count <= 8 && batch.count == count
+                    && batch.count <= headBatch && batch.lowerBound == 0 && heads == count
                     && (pipes["head_screen_matrix"].map { $0.threadExecutionWidth == 32 && $0.maxTotalThreadsPerThreadgroup >= 512 } ?? false)
                 if matrixScreen {
                     matrixHeads(after: pos)

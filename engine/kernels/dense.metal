@@ -133,6 +133,8 @@ kernel void gemm_chains(device const bfloat *W [[buffer(0)]], device const float
 }
 template [[host_name("gemm_step")]] kernel void gemm_chains<16, 8>(
     device const bfloat *, device const float *, device float *, constant GemmArgs &, uint2, uint, uint);
+template [[host_name("gemm_step8")]] kernel void gemm_chains<8, 8>(
+    device const bfloat *, device const float *, device float *, constant GemmArgs &, uint2, uint, uint);
 
 // gemm_step for the output projection plus its static short conv and history write.
 struct GemmConvArgs { uint cols, round, stride, tokens, pos; };

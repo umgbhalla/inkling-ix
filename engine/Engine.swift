@@ -128,7 +128,7 @@ final class Engine {
                 }
                 continue
             }
-            if name == "lane_step" || name == "windowed_wo_gated" || name == "route_short" {
+            if name == "lane_step" || name == "windowed_wo_gated" || name == "route_short" || name == "gemm_step8" {
                 if let fn = lib.makeFunction(name: name) {
                     pipes[name] = try? device.makeComputePipelineState(function: fn)
                 }
@@ -387,6 +387,11 @@ final class Engine {
                 enc.setBuffer(laneTable.map, offset: m.map, index: 4)
                 return group("lane_step", [(laneTable.compact, m.compact), x, y], laneArgs,
                              rows / 16, by: 512, token: active.lowerBound)
+            }
+            // A controller has only 64 rows. Split them across eight groups with the same dense chains.
+            if rows == 64, let small = pipes["gemm_step8"],
+               small.threadExecutionWidth == 32, small.maxTotalThreadsPerThreadgroup >= 512 {
+                return group("gemm_step8", [weight(matrix), x, y], args, 8, by: 512, token: active.lowerBound)
             }
             // Keep the thin kernel for the sink and smaller threadgroup limits.
             if rows % 16 == 0, let step = pipes["gemm_step"], step.maxTotalThreadsPerThreadgroup >= 512 {

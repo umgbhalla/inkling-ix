@@ -104,7 +104,7 @@ medians above were recorded before replacement and confirmed on the bus.
 ## Prompt comparison
 
 Build with `taskpolicy -b nice -n 19 bash probes/flame/row-lab/build.sh lift`.
-The baseline is the pair-only engine `a89efa8`. Both arms read 512 tokens
+The baseline is the pair-only engine `4ab6f73`. Both arms read 512 tokens
 per full step [S]. The candidate lifts only the NVFP4 rowpair scales for
 the 16- and 8-user grids [S]. The host checks that both alternate
 pipelines differ from stock and counts 176 substitutions per step [S].

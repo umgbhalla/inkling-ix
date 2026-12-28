@@ -8,6 +8,7 @@ final class Cut {
     static var limit = Int.max              // stages to keep
     static var log: [(stage: Int, name: String, groups: Int, pipeline: ObjectIdentifier)]? = nil
     static var pairing = false
+    static var numerical = false
     static var pinning = false
     static func enabled(_ name: String) -> Bool { !pairing || on(name) }
 

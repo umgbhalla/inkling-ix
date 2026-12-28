@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds build/cut from the engine sources, with every dispatch and barrier going through Cut.
 set -euo pipefail
-cd "$(dirname "$0")"; e=../../../engine; mkdir -p build
-python3 - "$e/Engine.swift" build/Engine.swift <<'PY'
+cd "$(dirname "$0")"; e=../../../engine; out=${CUT_OUT:-build}; mkdir -p "$out"
+python3 - "$e/Engine.swift" "$out/Engine.swift" <<'PY'
 import sys
 s = open(sys.argv[1]).read()
 def sub(a, b, n=1):
@@ -20,5 +20,5 @@ sub('acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), 
 s = s.replace('drafter.keep(enc,', 'drafter.keep(enc.real,').replace('drafter.read(enc,', 'drafter.read(enc.real,')
 open(sys.argv[2], 'w').write(s)
 PY
-python3 variants.py build/Engine.swift
-taskpolicy -b nice -n 19 swiftc -O -j 2 Cut.swift main.swift build/Engine.swift $e/{Weights,Profile,Table,Draft,Drafter}.swift -o build/cut
+python3 variants.py "$out/Engine.swift"
+taskpolicy -b nice -n 19 swiftc -O -j 2 Cut.swift main.swift "$out/Engine.swift" $e/{Weights,Profile,Table,Draft,Drafter}.swift -o "$out/cut"

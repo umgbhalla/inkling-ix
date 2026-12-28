@@ -13,7 +13,11 @@ if let on = ProcessInfo.processInfo.environment["CUT_ON"] { Cut.variant = Set(on
 let library = URL(fileURLWithPath: ProcessInfo.processInfo.environment["IX_LIB"]!).path
 let ids = try! String(contentsOfFile: args[2], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
 let width = Int(args[3])!, mode = args[4]
-Cut.pairing = mode == "pair"
+Cut.numerical = mode == "matrix"
+Cut.pairing = mode == "pair" || Cut.numerical
+if Cut.numerical {
+    guard [1,4,8].contains(width), ids.count < 4096, !Cut.on("matrix") else { fail("invalid matrix comparison") }
+}
 Cut.pinning = mode == "leave" || mode == "stop"
 let engine = Engine(model: args[1], library: library, cap: max(ids.count + 1, 64), chunk: min(256, ids.count), sampling: nil)
 let start = ids.count - width
@@ -46,7 +50,7 @@ func answer() -> [UInt32] { (0..<width).map { engine.generated.contents().load(f
 let truth = answer(), stages = listing.last!.stage + 1
 if mode == "list" { for d in listing { print(d.stage, d.name, d.groups) }; exit(0) }
 let reps = Int(args[5])!, part = Int(args[6])!, parts = Int(args[7])!
-if mode != "pair" {  // both arms use the expert picks of the full step
+if !Cut.pairing {  // both arms use the expert picks of the full step
     Cut.freeze = .record; let cb = encode(); cb.commit(); spent += finish(cb); Cut.freeze = .replay
 }
 for _ in 0..<(Cut.pairing ? 2 : 12) { let cb = encode(); cb.commit(); spent += finish(cb) }
@@ -62,9 +66,12 @@ func run(_ jobs: [() -> MTLCommandBuffer]) -> [Double] {
     }
     return out
 }
-if mode == "pair" {
+if Cut.pairing {
     // cut MODEL IDS_FILE WIDTH pair REPS 0 1 NAME[,NAME]   candidate against today, both orders, all lasting outputs compared
     let names = Set(args[8].split(separator: ",").map(String.init))
+    if Cut.numerical {
+        guard names == Cut.variant.union(["matrix"]) else { fail("only matrix may differ in numerical mode") }
+    } else if names.contains("matrix") { fail("use matrix mode for changed arithmetic") }
     func other() -> MTLCommandBuffer { let was = Cut.variant; Cut.variant = names; defer { Cut.variant = was }; return encode() }
     func state() -> [Data] {
         [engine.keys, engine.values, engine.history, engine.generated].map { Data(bytes: $0.contents(), count: $0.length) }
@@ -83,10 +90,29 @@ if mode == "pair" {
     for d in listing { changes[String(d.name.prefix { $0 != ":" }), default: 0] -= 1 }
     for d in chosen { changes[String(d.name.prefix { $0 != ":" }), default: 0] += 1 }
     print("[M] pipeline deltas", changes.keys.sorted().filter { changes[$0] != 0 }.map { "\($0)=\(changes[$0]!)" }.joined(separator: " "))
+    var reference = today
+    var sameBits = true
+    if Cut.numerical {
+        let calls = chosen.filter { $0.name == (width == 1 ? "matrix_ungated" : "attention_b2") }
+        guard calls.count == 48 else { fail("unexpected matrix dispatch count \(calls.count)") }
+    }
     for i in 0..<4 {
         let c = i == 0 ? trial : other()
         c.commit(); spent += finish(c)
-        guard state() == today else { fail("DIFFERENT outputs with \(args[8])", status: 1) }
+        let actual = state()
+        if Cut.numerical && i == 0 {
+            reference = actual
+            sameBits = today == actual
+            let tokens = zip(truth, answer()).filter { $0 != $1 }.count
+            let hidden = zip(today.dropFirst(4), actual.dropFirst(4)).filter { $0 != $1 }.count
+            print("[M] matrix changed_ids=\(tokens)/\(width) changed_hidden_rows=\(hidden)/\(width) kv_equal=\(today.prefix(2).elementsEqual(actual.prefix(2)))")
+        }
+        guard actual == reference else { fail("DIFFERENT outputs with \(args[8])", status: 1) }
+    }
+    if Cut.numerical {
+        let control = encode()
+        control.commit(); spent += finish(control)
+        guard state() == today else { fail("stock state changed after matrix replay", status: 1) }
     }
     var ab: [Double] = [], ba: [Double] = [], full: [Double] = [], new: [Double] = []
     var jobs: [() -> MTLCommandBuffer] = []
@@ -99,7 +125,7 @@ if mode == "pair" {
     }
     print(String(format: "FULL median_ms=%.3f", med(full)))
     let faster = zip(full, new).filter { $0 > $1 }.count
-    print(String(format: "PAIR %@ width=%d today_ms=%.3f new_ms=%.3f AB_saved=%.3f BA_saved=%.3f faster=%d/%d same_bits=1", args[8], width, med(full), med(new), med(ab), med(ba), faster, reps))
+    print(String(format: "PAIR %@ width=%d today_ms=%.3f new_ms=%.3f AB_saved=%.3f BA_saved=%.3f faster=%d/%d same_bits=%d", args[8], width, med(full), med(new), med(ab), med(ba), faster, reps, sameBits ? 1 : 0))
 } else if mode == "leave" {
     var keys: [String] = [], count: [String: Int] = [:]
     for d in listing {

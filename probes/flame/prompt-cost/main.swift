@@ -8,26 +8,37 @@ func fail(_ message: String) -> Never { print(message); exit(1) }
 final class Profile {
     static let span = 65536
     let plans: MTLBuffer
-    private let counters: MTLCounterSampleBuffer
+    // Each encoder needs two timestamps. A sample buffer holds at most 32 KiB.
+    private let perPage = 2048
+    private let device: MTLDevice
+    private var counters: [MTLCounterSampleBuffer] = []
     private var names: [String] = []
     var visit = 0
     var current: String? { names.last.flatMap { $0.isEmpty ? nil : $0 } }
 
     init(_ device: MTLDevice) {
+        self.device = device
         plans = device.makeBuffer(length: Self.span * 48, options: .storageModeShared)!
+    }
+
+    private func addPage() {
         let d = MTLCounterSampleBufferDescriptor()
-        d.counterSet = device.counterSets!.first { $0.name == MTLCommonCounterSet.timestamp.rawValue }!
-        d.sampleCount = 8192
+        guard let set = device.counterSets?.first(where: { $0.name == MTLCommonCounterSet.timestamp.rawValue })
+            else { fail("missing GPU timestamps") }
+        d.counterSet = set
+        d.sampleCount = 2 * perPage
         d.storageMode = .shared
-        counters = try! device.makeCounterSampleBuffer(descriptor: d)
+        do { counters.append(try device.makeCounterSampleBuffer(descriptor: d)) }
+        catch { fail("cannot allocate timestamp buffer: \(error)") }
     }
 
     func nextStage(_ pass: MTLComputePassDescriptor) {
-        guard names.count < 4096 else { fail("too many encoders") }
+        let offset = names.count % perPage
+        if offset == 0 { addPage() }
         let a = pass.sampleBufferAttachments[0]!
-        a.sampleBuffer = counters
-        a.startOfEncoderSampleIndex = names.count * 2
-        a.endOfEncoderSampleIndex = names.count * 2 + 1
+        a.sampleBuffer = counters[names.count / perPage]
+        a.startOfEncoderSampleIndex = offset * 2
+        a.endOfEncoderSampleIndex = offset * 2 + 1
         names.append("")
     }
 
@@ -37,8 +48,13 @@ final class Profile {
     }
 
     func report(_ pos: Int) {
-        let data = try! counters.resolveCounterRange(0..<names.count * 2)!
-        let t = data.withUnsafeBytes { Array($0.bindMemory(to: UInt64.self)) }
+        var t: [UInt64] = []
+        for (page, buffer) in counters.enumerated() {
+            let count = 2 * min(perPage, names.count - page * perPage)
+            guard let data = try? buffer.resolveCounterRange(0..<count), data.count == count * 8
+                else { fail("counter resolution failed") }
+            data.withUnsafeBytes { t.append(contentsOf: $0.bindMemory(to: UInt64.self)) }
+        }
         var totals: [String: Double] = [:]
         for (i, name) in names.enumerated() where !name.isEmpty {
             let start = t[2*i], end = t[2*i+1]

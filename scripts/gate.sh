@@ -4,7 +4,7 @@
 # EXTRA adds what the change touches, comma separated, or all:
 #   chunks   every step size (expert planner, chunk code)     far      4,865 tokens (attention)
 #   lanes    three texts at once                              copy     copy drafting
-#   kernels  matrix kernels against scalar sums
+#   kernels  matrix kernels against scalar sums            exact    the mode IX_EXACT=1
 #   scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]      BUILD_DIR holds ix and ix.metallib, default engine/build
 # With the third argument it also checks the neural drafter. For Instruct: BUILD_DIR engine/build-instruct.
 # REST=12 waits that many seconds before each run, so that the Mac stays cool.
@@ -27,8 +27,14 @@ run() {  # run ENV=VALUE... -- command: one leased run, its output on stdout
 ids() { rg '^\d+( \d+){50}' | head -1; }
 say() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; bad=1; fi; }
 
-run X=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/short"
+# Base was recorded in the exact mode only.
+exactly=1; case "$MODEL" in *Instruct*) exactly=0;; esac
+run IX_EXACT=$exactly -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/short"
 [ "$(ids <"$TMP/short")" = "$(cat "$EXPECTED")" ]; say $? "128 tokens as recorded, $(rg -o '[\d.]+ tok/s' "$TMP/short" | head -1)"
+if [ $exactly = 0 ] && wants exact; then
+run IX_EXACT=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/exact"
+[ "$(ids <"$TMP/exact")" = "$(cat "$DATA/short.instruct.exact.expected")" ]; say $? "128 tokens as recorded, prompt read in the exact order"
+fi
 
 steps="1 8 256"; wants chunks && steps="1 2 5 8 9 29 256"
 for c in $steps; do

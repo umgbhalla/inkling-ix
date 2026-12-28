@@ -80,6 +80,8 @@ class Prompt(Target):
             assert 0 <= tokens <= min(items, N) and items <= tiles * width
             family = "rowpair" if self.paired and width >= 8 else "expert"
             kernel = f"{family}_{'nvfp4' if nv else 'mxfp8'}_{width}"
+            if kernel == "rowpair_nvfp4_16" and kernel + "_scale" in self.measured:
+                kernel += "_scale"
             # One indirect record. Wide kernels load the padding slots too.
             meta = 12 + 8*tiles + 4*(tiles*width if width >= 8 else items)
             extra = (1024 + (4 if nv else 0)) if tiles else 0

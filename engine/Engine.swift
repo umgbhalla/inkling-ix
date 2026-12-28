@@ -68,6 +68,13 @@ final class Engine {
     let queue: MTLCommandQueue
     let w: Weights
     private let pairGrid: MTLBuffer
+    // The new tile has four SIMD groups instead of eight. Its distinct name
+    // keeps an older metallib from running with the wrong group size.
+    private static let sharedScale = "rowpair_nvfp4_16_scale"
+    private static let pairedThreads = [
+        "plan_rowpair": 128, sharedScale: 128, "rowpair_nvfp4_8": 256,
+        "rowpair_mxfp8_8": 256, "rowpair_mxfp8_16": 256,
+    ]
     private let pairedRowsAvailable: Bool
     private var usePairedRows: Bool { pairedRowsAvailable && active.count >= 32 }
     let cap: Int  // longest sequence
@@ -128,11 +135,6 @@ final class Engine {
         w = weights
         let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: library))
         // Keep the old planner and consumers together if any optional pipeline is absent.
-        let pairedKernels: Set<String> = [
-            "plan_rowpair",
-            "rowpair_nvfp4_8", "rowpair_nvfp4_16",
-            "rowpair_mxfp8_8", "rowpair_mxfp8_16",
-        ]
         for name in lib.functionNames {
             if name == "attn_res_pair" || name == "message_pair" || name == "mx_simd" {
                 if let fn = lib.makeFunction(name: name),
@@ -150,10 +152,11 @@ final class Engine {
                 continue
             }
             if name.hasPrefix("rowpair_") || name == "plan_rowpair" {
-                if pairedKernels.contains(name), let fn = lib.makeFunction(name: name),
+                if let threads = Self.pairedThreads[name], let fn = lib.makeFunction(name: name),
                    let p = try? device.makeComputePipelineState(function: fn),
                    p.threadExecutionWidth == 32,
-                   p.maxTotalThreadsPerThreadgroup >= (name == "plan_rowpair" ? 128 : 256) {
+                   p.maxTotalThreadsPerThreadgroup >= threads,
+                   p.staticThreadgroupMemoryLength <= device.maxThreadgroupMemoryLength {
                     pipes[name] = p
                 }
                 continue
@@ -190,7 +193,7 @@ final class Engine {
         history = make(Self.historyBytes * lanes)
         token = make(max(16, lanes * 4))
         generated = make(cap * 4 * lanes)
-        pairedRowsAvailable = pairedKernels.isSubset(of: pipes.keys)
+        pairedRowsAvailable = Set(Self.pairedThreads.keys).isSubset(of: pipes.keys)
         pairGrid = make(12 * 4)
         if pipes["windowed"] != nil && pipes["windowed_wo"] != nil {
             layout = DenseTable(library: library, model: model, original: weights, device: device)
@@ -889,10 +892,12 @@ final class Engine {
             for (i, width) in [16, 8, 4, 2].enumerated() where active.count > width / 2 {
                 let pair = usePairedRows && width >= 8
                 let prefix = pair ? "rowpair_" : "expert_"
+                let kernel = pair && nv && width == 16 ? Self.sharedScale : prefix + "\(nv ? "nvfp4" : "mxfp8")_\(width)"
+                let threads = pair ? Self.pairedThreads[kernel]! : 32
                 let grid = pair ? (pairGrid, i * 12) : at("grid", i * 3)
-                indirect(prefix + "\(nv ? "nvfp4" : "mxfp8")_\(width)",
+                indirect(kernel,
                          [weight(name), weight(name + "_scale")] + extra + [at("tiles", (i + 3) % 4 * Self.tileSpan * Self.tileWords), x, y],
-                         (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), grid, by: pair ? 256 : 32)
+                         (UInt32(cols), UInt32(perSlot ? 1 : 0), UInt32(arena.size / 4)), grid, by: threads)
             }
             return
         }

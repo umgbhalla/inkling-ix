@@ -334,7 +334,8 @@ kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *
 // Removes the kv_store/query->attention barrier and two kernel launches; arithmetic is
 // kept identical to the separate kernels (same simd reduction order, bf rounding, shared scores).
 struct AttentionAllArgs { uint pos, first, cap, dynamic; float tau; };
-kernel void attention_all(
+template <bool ApplyGate>
+kernel void attention_one(
     device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
     device const ushort *kw [[buffer(4)]], device const ushort *vw [[buffer(5)]],
@@ -502,8 +503,35 @@ kernel void attention_all(
     acc = float4(0.f);
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
+    if (!ApplyGate) {
+        out[head * 32 + lane] = acc / z * open;
+        return;
+    }
     float4 g = gate[head * 32 + lane], o = acc / z * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
 
+template [[host_name("attention_all")]] kernel void attention_one<true>(
+    device const float *, device const float *, device float *, device float *,
+    device const ushort *, device const ushort *, device const float *, device const float *,
+    device ushort *, device ushort *, device const float *, device const float *,
+    device const ushort *, device const ushort *, device const ushort *, device const float *,
+    device const float4 *, device float4 *, device float *, device float *,
+    constant AttentionAllArgs &, uint, uint, uint, uint);
+template [[host_name("attention_ungated")]] kernel void attention_one<false>(
+    device const float *, device const float *, device float *, device float *,
+    device const ushort *, device const ushort *, device const float *, device const float *,
+    device ushort *, device ushort *, device const float *, device const float *,
+    device const ushort *, device const ushort *, device const ushort *, device const float *,
+    device const float4 *, device float4 *, device float *, device float *,
+    constant AttentionAllArgs &, uint, uint, uint, uint);
+
+// L17 [S]. The intermediate stays float4 until the original BF16 conversion.
+kernel void apply_gate(device float4 *out [[buffer(0)]],
+                       device const float4 *gate [[buffer(1)]],
+                       uint i [[thread_position_in_grid]]) {
+    float4 o = out[i], g = gate[i];
+    out[i] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
+                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
+}

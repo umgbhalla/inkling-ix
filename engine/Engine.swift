@@ -428,7 +428,11 @@ final class Engine {
         gemv(a + "wk_dv.weight", xi[1], at("kraw"), rows: 1024)
         gemv(a + "wv_dv.weight", xi[2], at("vraw"), rows: 1024)
         gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
-        gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072)
+        // Only the packed, single-owner attention_all path can use this schedule.
+        // A long global visit joins blocks. A local visit always fits its ring.
+        let overlapGate = owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
+            && layout != nil && pipes["attention_ungated"] != nil && pipes["apply_gate"] != nil
+        if !overlapGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
         gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
         if isGlobal {
             gemv(a + "k_sconv.weight_proj", xi[1], at("ktap"), rows: 32)
@@ -442,7 +446,7 @@ final class Engine {
         } else if active.count > 1 {
             attentionChunk(l, v, pos: pos, hist: hist)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
-            attend(l, v, [(lane, pos)])
+            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil)
             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
                 let data = (layout.compact,z.compact)
                 bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
@@ -522,7 +526,7 @@ final class Engine {
 
     /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
     /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
-    private func attend(_ l: Int, _ v: Int, _ owners: [Owner]) {
+    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil) {
         let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
         let room = (cap + KVLayout.block - 1) / KVLayout.block
         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
@@ -534,14 +538,23 @@ final class Engine {
                         weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
                         at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
                         weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
-                        at("sink"), at("gate"), at("attn"), at("q"), at("score")]
+                        // The ungated specialization ignores this binding. Keep the gate output unbound.
+                        at("sink"), gateInput ?? at("gate"), at("attn"), at("q"), at("score")]
             if n > 1 {
                 group("attention_blocks", refs + parts, (UInt32(o.pos), UInt32(cap), UInt32(n), tau), 8 * n, by: 256, token: t)
             } else {
                 let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
-                group("attention_all", refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
+                let kernel = gateInput == nil ? "attention_all" : "attention_ungated"
+                group(kernel, refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
                       24, by: 256, token: t)
             }
+        }
+        if let gateInput {
+            precondition(owners.count == 1 && blocks(owners[0]) == 1 && active.count == 1)
+            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072)
+            then()
+            groups("apply_gate", [at("attn"), at("gate")], none, 24, by: 32)
+            return then()
         }
         then()
         guard owners.contains(where: { blocks($0) > 1 }) else { return }

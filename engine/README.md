@@ -18,7 +18,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/drafter.metal | kernels of the neural drafter |
 | kernels/sample_final.metal, drafter_final.metal, gumbel.h | the output head and the drafter's pick with a temperature and noise |
 | kernels/attention_far.metal | global attention of one token past 4,096 positions, in blocks |
-| kernels/attention_team.metal | attention of 2 to 5 tokens at once, with more threads per group |
+| kernels/attention_team.metal | attention of 2 to 8 tokens at once, with more threads per group |
 | kernels/lanes.metal | lane-packed attention projections for steps of 4 to 8 tokens [S] |
 | kernels/whole.metal | matrix products with the 12-bit dense weights |
 | kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |

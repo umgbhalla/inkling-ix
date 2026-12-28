@@ -679,9 +679,9 @@ final class Engine {
         if tokens >= 128 && pipes["attention_chunk_compact"] != nil {
             return ("attention_chunk_compact", 8 * tokens, 256)
         }
-        // Up to 5 tokens give one group or less to each of the 40 GPU cores. A larger group then ends sooner.
+        // Short checks share one KV head across three queries. Only scoring needs the wider team.
         let team = "attention_team_" + (isGlobal ? "global" : "local")
-        if tokens <= 5, (pipes[team]?.maxTotalThreadsPerThreadgroup ?? 0) >= 768 {
+        if tokens <= 8, let pipe = pipes[team], pipe.threadExecutionWidth == 32, pipe.maxTotalThreadsPerThreadgroup >= 768 {
             return (team, 8 * tokens, 768)
         }
         return ("attention_chunk", 24 * tokens, 256)

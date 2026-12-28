@@ -19,6 +19,9 @@ struct AttentionGrid {
         let starts = [KVLayout.window - 4, KVLayout.ring - 4, 8192 - 4, 9000]
         let ids = [97, 11, 29, 72, 13, 8, 53, 60, 217, 38, 3, 517, 98]
         try compare(args[1], args[2], ids, starts)
+        for n in 6...8 {
+            try compare(args[1], args[2], Array(ids.prefix(n)), [KVLayout.ring - 4])
+        }
         let long = (0..<128).map { (97 + 593 * $0) % VOCAB }
         try compare(args[1], args[2], long, [KVLayout.ring - 4])
         if args.count == 4 {
@@ -34,7 +37,8 @@ struct AttentionGrid {
         precondition((batch.pipes["attention_chunk_compact"] == nil) == legacy)
         for n in 1...KVLayout.chunk {
             let grid = batch.attentionGrid(n, false)
-            if n <= 5, batch.pipes["attention_team_local"] != nil {
+            if n <= 8, let pipe = batch.pipes["attention_team_local"],
+               pipe.threadExecutionWidth == 32, pipe.maxTotalThreadsPerThreadgroup >= 768 {
                 precondition(grid.kernel == "attention_team_local" && grid.groups == 8 * n && grid.threads == 768)
             } else if n >= 128 && !legacy {
                 precondition(grid.kernel == "attention_chunk_compact" && grid.groups == 8 * n)

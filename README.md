@@ -21,7 +21,7 @@ A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pay
 
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
-- **Long prompts:** 10,000 tokens take 12.8 s of GPU time, 17.2 s before prompts moved to the matrix units.
+- **Long prompts:** 10,000 tokens take 12.1 s of GPU time, 17.2 s before prompts moved to the matrix units.
 - Instruct rows: up to 256 tokens per answer at temperature 0, without and with long thinking. [All 24 kinds, and the state of the Mac](probes/categories/RESULTS.md).
 - With a temperature, drawn tokens are harder to guess: 117 tokens/s at 0, 109 at 0.7 and 110 at 1 on the same questions. The engine itself is only 0.4% slower per step.
 - Sometimes macOS lowers the GPU clock for a while and everything runs slower. [What is known](probes/results/GPU-SLOW-PHASES.md). Such runs are left out.
@@ -102,7 +102,7 @@ This was a good round. The [full picture](docs/HOW-IT-WORKS.md#one-real-round-as
 
 ## What Lean does here
 
-106 theorems and lemmas, no `sorry`.
+107 theorems and lemmas, no `sorry`.
 
 - **Allows shortcuts:** bad guesses can never change the text, and a skipped output token could not have won, also when tokens are drawn with noise. With `IX_EXACT=1`, a chat that keeps what it has read writes the same text as one that rereads everything. All this holds under assumptions that are written down and tested.
 - **Shows limits before we build:** a time model of one guessing round caps what each idea can gain. The arithmetic is proved, the timings in it are measured.

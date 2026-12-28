@@ -5,16 +5,26 @@ func fail(_ message: String) -> Never { print(message); exit(1) }
 
 let args = CommandLine.arguments
 guard args.count == 4 else { fail("usage: bench MODEL LIB IDS") }
-let ids = try String(contentsOfFile: args[3], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
+var ids = try String(contentsOfFile: args[3], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
 guard ids.count == 10000 else { fail("expected 10000 prompt IDs") }
 guard ProcessInfo.processInfo.environment["IX_EXACT"] != "1" else { fail("expected matrix prompt") }
+#if LIFT
+let n = 512
+let tail = try String(contentsOfFile: "engine/tests/data/prompt.ids", encoding: .utf8)
+ids += tail.split(whereSeparator: \.isWhitespace).prefix(240).map { Int($0)! }
+guard ids.count == 10240 else { fail("short last chunk") }
+#else
 let n = 256
+#endif
 let focus = ProcessInfo.processInfo.environment["WIDE_SCALE_POS"]
 guard focus == nil || focus == "0" || focus == "9728" else { fail("bad focus position") }
 let target = Int(focus ?? "9728")!
 let engine = Engine(model: args[1], library: args[2], cap: 11000, chunk: n, sampling: nil)
 guard engine.chunk == n else { fail("wrong chunk size") }
-#if JOIN
+#if LIFT
+guard focus != nil, engine.supports("lift") else { fail("missing position or lift pipelines") }
+let choices = ["lift"]
+#elseif JOIN
 guard focus != nil else { fail("set WIDE_SCALE_POS") }
 let choices = ["join"].filter { engine.supports($0) }
 #elseif NEXT
@@ -31,12 +41,12 @@ func rest() {
     burst = 0
 }
 
-func step(_ pos: Int, _ tag: String) -> Double {
+func step(_ pos: Int, _ tag: String, count: Int = n) -> Double {
     if burst >= 0.85 { rest() }
     engine.lab = tag
     engine.labCalls = 0
-    let cb = engine.step(pos: pos, prompt: ids[pos..<pos+n], heads: 0, reading: true)
-    let expected = ["stock": 0, "mx16": 8, "join": 48][tag] ?? 88
+    let cb = engine.step(pos: pos, prompt: ids[pos..<pos+count], heads: 0, reading: true)
+    let expected = ["stock": 0, "mx16": 8, "join": 48, "lift": 176][tag] ?? 88
     guard engine.labCalls == expected else { fail("inactive \(tag) \(engine.labCalls)") }
     cb.commit()
     cb.waitUntilCompleted()
@@ -60,7 +70,7 @@ func profile(_ pos: Int) {
         var users = [Int](repeating: 0, count: 128), picks = Set<UInt32>()
         for (c, width) in [16, 8, 4, 2].enumerated() {
             let tiles = Int(p[c*3+1])
-            guard tiles <= (c == 0 ? 184 : 128) else { fail("bad grid") }
+            guard tiles <= (c == 0 ? (n*8 + 128*7)/16 : 128) else { fail("bad grid") }
             emitted += tiles
             for j in 0..<tiles {
                 let offset = 64 + ((c+3)%4*128 + j)*18
@@ -70,11 +80,11 @@ func profile(_ pos: Int) {
                 if c == 0 { wide += 1; used += count }
                 for i in 0..<count {
                     let pick = p[offset+2+i]
-                    guard pick < 2048 && picks.insert(pick).inserted else { fail("bad pick") }
+                    guard pick < n*8 && picks.insert(pick).inserted else { fail("bad pick") }
                 }
             }
         }
-        guard picks.count == 2048 else { fail("incomplete routes") }
+        guard picks.count == n*8 else { fail("incomplete routes") }
         for u in users {
             counts[u, default: 0] += 1
             if u > 0 { active += 1 }
@@ -121,11 +131,15 @@ profile(target)
 let reference = regions.map { Data(bytes: $0.0, count: $0.1) }
 let finalRows = (0..<n).map { Data(bytes: engine.labResidual($0), count: H*4) }
 
+func restore() {
+    for (i, part) in regions.enumerated() {
+        initial[i].copyBytes(to: part.0.assumingMemoryBound(to: UInt8.self), count: part.1)
+    }
+}
+
 func replay(_ tag: String) -> Double {
     autoreleasepool {
-        for (i, part) in regions.enumerated() {
-            initial[i].copyBytes(to: part.0.assumingMemoryBound(to: UInt8.self), count: part.1)
-        }
+        restore()
         let ms = step(target, tag)
         guard matches(reference, finalRows) else { fail("DIFFERENT \(tag) at \(target)") }
         return ms
@@ -141,7 +155,13 @@ if focus == nil {
 for i in 0..<4 {
     for tag in i % 2 == 0 ? choices : Array(choices.reversed()) {
         rest()
+        #if LIFT
+        // Two full chunks need most of the burst budget. Warm with a shorter stock step.
+        restore()
+        let warm = step(target, "stock", count: 64)
+        #else
         let warm = replay("stock")
+        #endif
         guard burst < 0.55 else { fail("warmup too slow for a pair") }
         let ab = i == 0 || i == 3
         let x = replay(ab ? "stock" : tag)

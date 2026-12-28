@@ -9,6 +9,7 @@ case "${1:-base}" in
     base) rev=fbe0c22; out="$p/build"; extra=("$p/wide.metal"); flagsSwift=() ;;
     next) rev=062eb47; out="$p/build/next"; extra=("$tmp/share.metal"); flagsSwift=(-D NEXT) ;;
     join) rev=062eb47; out="$p/build/join"; extra=("$tmp/join.metal"); flagsSwift=(-D JOIN) ;;
+    lift) rev=a89efa8; out="$p/build/lift"; extra=("$tmp/lift.metal"); flagsSwift=(-D LIFT) ;;
     *) exit 2 ;;
 esac
 mkdir -p "$out"

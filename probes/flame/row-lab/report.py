@@ -25,7 +25,7 @@ def population(hist):
     # Each expert emits zero or more full tiles and at most one remainder.
     stats = Counter()
     for n, count in hist.items():
-        assert 0 <= n <= 256 and count > 0
+        assert 0 <= n <= 512 and count > 0
         wide = n//16 + int(n%16 > 8)
         stats["tiles"] += ((n+15)//16)*count
         stats["active"] += (n > 0)*count
@@ -51,8 +51,9 @@ def read(path):
     assert "[M] max_burst_s=" in path.read_text()
     assert set(routes) == set(hist) and set(hist) in ({0}, {0, 4608, 9728})
     assert pairs
+    chunk = 512 if "lift" in pairs else 256
     for pos, h in hist.items():
-        assert sum(h.values()) == 44*128 and sum(n*c for n, c in h.items()) == 44*256*8
+        assert max(h) <= chunk and sum(h.values()) == 44*128 and sum(n*c for n, c in h.items()) == 44*chunk*8
         assert dict(population(h)) == routes[pos]
     return hist, pairs
 
@@ -60,7 +61,7 @@ def read(path):
 def describe(pos, h):
     r = population(h)
     counts = [sum(c for n, c in h.items() if lo <= n <= hi)
-              for lo, hi in ((0, 0), (1, 8), (9, 16), (17, 24), (25, 31), (32, 63), (64, 256))]
+              for lo, hi in ((0, 0), (1, 8), (9, 16), (17, 24), (25, 31), (32, 63), (64, 512))]
     pct = 100 * (1 - r["wide_users"] / (16*r["wide"]))
     repeats = r["wide"] - r["wide_experts"]
     print(f'[M] pos={pos} populations {counts} p50={percentile(h,.5)} p90={percentile(h,.9)} '

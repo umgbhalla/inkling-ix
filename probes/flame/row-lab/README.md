@@ -250,3 +250,7 @@ bash probes/flame/row-lab/next.sh "$PROMPT" 9728 join
 
 The receipts are `FL-wide-join-0` and `FL-wide-join-9728` [S].
 Pass each receipt folder to `report.py`.
+
+## Small NVFP4 tiles in checks
+
+[Shared exponent study](THIN.md) covers the paired Cut checks and the CPU product test.

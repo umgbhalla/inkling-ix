@@ -269,6 +269,7 @@ inline void short_tile(device Tile &tile, uint e, uint count, thread uint2 &mask
     UNROLL for (uint i=2; i<8; i++) item[i] = uint2(d);
 }
 
+// The tiles of a step of at most 8 tokens, from the picks its router left in threadgroup memory. One thread per expert.
 inline void short_plan(threadgroup uint *picks, threadgroup uint *totals,
                        device Tile *tiles, device uint *grid, uint e, uint sg, uint lane) {
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -276,9 +277,9 @@ inline void short_plan(threadgroup uint *picks, threadgroup uint *totals,
     uint before = 0, users = 0;
     if (e < 128) {
         threadgroup const uint4 *v = reinterpret_cast<threadgroup const uint4 *>(picks);
-        UNROLL for (uint t=0;t<4;t++) {
-            mask.x |= matches(v[2*t], v[2*t+1], e) << (8*t);
-            mask.y |= matches(v[8+2*t], v[8+2*t+1], e) << (8*t);
+        UNROLL for (uint t = 0; t < 4; t++) {
+            mask.x |= matches(v[2 * t], v[2 * t + 1], e) << (8 * t);
+            mask.y |= matches(v[8 + 2 * t], v[9 + 2 * t], e) << (8 * t);
         }
         users = popcount(mask.x) + popcount(mask.y);
         // Pack the quad and pair counts in one prefix. Neither can exceed 64.
@@ -290,20 +291,21 @@ inline void short_plan(threadgroup uint *picks, threadgroup uint *totals,
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (e == 0) {
-        uint n = totals[0]+totals[1]+totals[2]+totals[3];
-        UNROLL for (uint k=0;k<4;k++) {
-            grid[3*k] = H / (k<2 ? 16 : THIN_ROWS);
-            grid[3*k+1] = k<2 ? 0 : k==2 ? n & 65535u : n >> 16;
-            grid[3*k+2] = 1;
+        uint n = totals[0] + totals[1] + totals[2] + totals[3];
+        UNROLL for (uint k = 0; k < 4; k++) {
+            grid[3 * k] = H / (k < 2 ? 16 : THIN_ROWS);
+            grid[3 * k + 1] = k < 2 ? 0 : k == 2 ? n & 65535u : n >> 16;
+            grid[3 * k + 2] = 1;
         }
     }
     if (users == 0) return;
-    UNROLL for (uint g=0;g<3;g++) if (g<sg) before += totals[g];
-    uint quad = SPAN + (before & 65535u), pair = 2*SPAN + (before >> 16);
-    short_tile(tiles[users > 2 ? quad : pair], e, min(4u,users), mask);
-    if (users > 4) short_tile(tiles[users > 6 ? quad+1 : pair], e, users-4, mask);
+    UNROLL for (uint g = 0; g < 3; g++) if (g < sg) before += totals[g];
+    uint quad = SPAN + (before & 65535u), pair = 2 * SPAN + (before >> 16);
+    short_tile(tiles[users > 2 ? quad : pair], e, min(4u, users), mask);
+    if (users > 4) short_tile(tiles[users > 6 ? quad + 1 : pair], e, users - 4, mask);
 }
 
+// Router and tile plan of a short step in one group. The first simdgroups route one token each.
 kernel void route_short(device const float *zeta [[buffer(0)]], device const float *bias [[buffer(1)]],
                         device uint *ids [[buffer(2)]], device float *gamma [[buffer(3)]],
                         device Tile *tiles [[buffer(4)]], device uint *grid [[buffer(5)]],
@@ -315,7 +317,7 @@ kernel void route_short(device const float *zeta [[buffer(0)]], device const flo
     if (tid >= a.x * 8 && tid < 64) picks[tid] = 128;
     if (sg < a.x) {
         uint off = sg * a.y;
-        route_row(zeta+off, bias, ids+off, gamma+off, lane, picks + sg * 8);
+        route_row(zeta + off, bias, ids + off, gamma + off, lane, picks + sg * 8);
     }
     short_plan(picks, totals, tiles, grid, tid, sg, lane);
 }

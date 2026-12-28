@@ -23,13 +23,12 @@ final class Writer {
     private var encoded: [(pos: Int, guesses: Int, step: Engine.PreparedStep)] = []
     /// Position-free checks for guess counts 1...7, refilled while a check runs.
     private var pool: [Int: Engine.PreparedStep] = [:]
-    private var poolSampling: (seed: UInt32, invT: Float)?
+    /// Temperature and seed inside the checks of the pool.
+    private var poolSampling = ""
     /// Single steps are submitted up to this position.
     private var issued = 0
     private var gpu = 0.0, copied = (steps: 0, guessed: 0, kept: 0)
     private var neural = (steps: 0, guessed: 0, kept: 0, prepared: 0, ms: 0.0)
-    private let countHeads = ProcessInfo.processInfo.environment["IX_HEADCOUNT"] == "1"
-    private var headCounts: [Int] = []
 
     init(_ engine: Engine, chunk: Int, drafting: Bool, stop: Int?) {
         (self.engine, self.chunk, self.drafting, self.stop) = (engine, chunk, drafting, stop)
@@ -88,16 +87,12 @@ final class Writer {
 
     /// Wait for a step that checked guesses. Keep those equal to the engine's own picks, plus the pick after them.
     private func check(_ cb: MTLCommandBuffer, _ guesses: [Int], _ prepared: Engine.PreparedStep? = nil,
-                       collectHeads: Bool = false, meanwhile: () -> Void = {}) -> Int {
+                       meanwhile: () -> Void = {}) -> Int {
         let pos = text.tokens.count - 1
         submit(cb)
         meanwhile()
         retire()
         prepared?.copyPicks(to: engine.generated, at: pos)
-        if collectHeads && countHeads,
-           let counts = engine.headCandidateCounts(guesses.count + 1) {
-            headCounts.append(contentsOf: counts)
-        }
         text.append(Int(ids[pos]))
         var n = 0
         while n < guesses.count, guesses[n] == Int(ids[pos + n]) {
@@ -108,57 +103,43 @@ final class Writer {
         engine.setToken(text.tokens[issued])
         return n
     }
-    private func encodeAhead(_ pos: Int, _ guesses: Int) {
+
+    /// Follow the time that encoding one step takes.
+    private func timed(_ encode: () -> Void) {
         let t = now()
-        encoded.append((pos, guesses, engine.prepare(pos: pos, count: guesses + 1)))
+        encode()
         pace.encode += 0.1 * (now() - t - pace.encode)
     }
-    private func samplingKey() -> (seed: UInt32, invT: Float)? {
-        guard let s = engine.sampling else { return nil }
-        return (s.seed, s.invT)
+
+    private func encodeAhead(_ pos: Int, _ guesses: Int) {
+        timed { encoded.append((pos, guesses, engine.prepare(pos: pos, count: guesses + 1))) }
     }
+
+    /// Empty the pool when the temperature or the seed changed.
     private func syncPoolSampling() {
-        let key = samplingKey()
-        let same: Bool
-        switch (poolSampling, key) {
-        case (nil, nil): same = true
-        case let (a?, b?): same = a.seed == b.seed && a.invT == b.invT
-        default: same = false
-        }
-        if !same {
-            pool = [:]
-            poolSampling = key
-        }
+        let key = engine.sampling.map { "\($0.seed) \($0.invT)" } ?? ""
+        if key != poolSampling { (pool, poolSampling) = ([:], key) }
     }
-    private func fillPool(while cb: MTLCommandBuffer? = nil, limit: Int = 7) {
+
+    /// Put a check of k guesses into the pool.
+    private func addCheck(_ k: Int) {
+        guard engine.supportsPositionFree else { return }
+        timed { pool[k] = engine.prepareAnyPosition(count: k + 1) }
+    }
+
+    /// Add the missing checks, the most used counts first, until the running step ends.
+    private func fillPool(while cb: MTLCommandBuffer) {
         guard engine.supportsPositionFree else { return }
         syncPoolSampling()
-        var made = 0
         for k in [7, 3, 5, 2, 1, 6, 4] where pool[k] == nil {
-            if let cb, cb.status == .completed { break }
-            let t = now()
-            if let step = engine.prepareAnyPosition(count: k + 1) {
-                pool[k] = step
-                pace.encode += 0.1 * (now() - t - pace.encode)
-                made += 1
-            }
-            if made >= limit { break }
-        }
-    }
-    private func refillPool(_ k: Int) {
-        guard k >= 1, k <= 7, engine.supportsPositionFree else { return }
-        pool.removeValue(forKey: k)
-        let t = now()
-        if let step = engine.prepareAnyPosition(count: k + 1) {
-            pool[k] = step
-            pace.encode += 0.1 * (now() - t - pace.encode)
+            if cb.status == .completed { break }
+            addCheck(k)
         }
     }
 
     /// Write at most `count` tokens after a read. `emit` gets them as soon as they are final.
     func write(_ count: Int, emit: (ArraySlice<Int>) -> Void = { _ in }) -> End {
         (gpu, copied, neural) = (0, (0, 0, 0), (0, 0, 0, 0, 0))
-        headCounts = []
         let start = text.tokens.count, total = start + count
         var end = total, looked = start
         /// Pass on the new tokens, up to the stop token.
@@ -214,10 +195,10 @@ final class Writer {
                 encoded = []
                 if hit { neural.prepared += 1 }
                 let cb = chosen.fill(at: pos, [anchor] + guesses)
-                let n = check(cb, guesses, chosen, collectHeads: true) {
+                let n = check(cb, guesses, chosen) {
                     // While the GPU checks, encode the next draft and refill the check pool.
                     drafter.startDeferred(at: pos)
-                    if k >= 1 { refillPool(k) }
+                    if k >= 1 { addCheck(k) }
                     fillPool(while: cb)
                 }
                 pace.learn(tokens: n + 1, ms: now() - t)
@@ -256,18 +237,6 @@ final class Writer {
         if neural.steps > 0 {
             out += String(format: " | %d neural steps kept %d of %d guesses, %d prepared, %.1f ms each, encoding %.1f ms", neural.steps, neural.kept,
                           neural.guessed, neural.prepared, neural.ms / Double(neural.steps), pace.encode)
-            if countHeads {
-                let sorted = headCounts.sorted()
-                if sorted.isEmpty {
-                    out += " | head counts n=0"
-                } else {
-                    let n = sorted.count, med: Double = n % 2 == 1 ? Double(sorted[n / 2])
-                        : Double(sorted[n / 2 - 1] + sorted[n / 2]) / 2
-                    let p90 = sorted[min(n - 1, Int(ceil(0.9 * Double(n))) - 1)]
-                    out += String(format: " | head counts n=%d min=%d median=%.1f p90=%d max=%d sum=%d",
-                                  n, sorted[0], med, p90, sorted[n - 1], sorted.reduce(0, +))
-                }
-            }
         }
         return out + "\n"
     }

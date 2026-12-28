@@ -268,8 +268,7 @@ final class Engine {
             headAvailable = false
             FileHandle.standardError.write("warning: head table missing; using full head\n".data(using: .utf8)!)
         }
-        // Only the norms, intervals and control words need separate slots.
-        // The shortlist, fallback and final pick run in token order.
+        // Every token of a check has its own slots, so all steps of the head run side by side.
         let batchKernels = [2, 3, 4, 8].allSatisfy { lib.functionNames.contains("head_screen_x\($0)") }
         headBatch = headAvailable && batchKernels ? 8 : 1
         headLow = make(VOCAB * 4 * headBatch)
@@ -956,11 +955,8 @@ final class Engine {
         then()
     }
 
-
-    /// Certified 5-bit head for a greedy check of 4 to 8 tokens. The matrix screen
-    /// scores all tokens together; reduce, compact, gather and pick run side by side
-    /// with one VOCAB-sized slot per token. Every survivor goes through the exact
-    /// BF16 gather; the full head fallback remains only for nonfinite values or bad norm.
+    /// The picks of a greedy check of 4 to 8 tokens. The matrix units screen all tokens together,
+    /// then every token that can still win gets its exact score. The full head runs only after a nonfinite value or norm.
     private func matrixHeads(after pos: Int) {
         let batch = active, n = batch.count, span = UInt32(arena.size / 4)
         for (j, t) in batch.enumerated() {
@@ -1011,14 +1007,6 @@ final class Engine {
                                 tok, (pooling ? pickOutput! : generated, log * 4)],
                   HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(VOCAB)), 1, by: 256, token: 0)
         }
-    }
-
-    /// Candidate counts from the last greedy screened check, one per input token.
-    /// Retire the check before reading them; the next command buffer has not run yet.
-    func headCandidateCounts(_ count: Int) -> [Int]? {
-        guard headAvailable, sampling == nil, count <= headBatch else { return nil }
-        let p = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5 * headBatch)
-        return (0..<count).map { Int(p[$0 * 5]) }
     }
 
     /// Encode a chunk of prompt tokens starting at position pos.
@@ -1229,11 +1217,8 @@ final class Engine {
                     attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
                     then()
                 }
-                let matrixScreen = sampling == nil && headAvailable && tiled && owners == nil
-                    && count >= 4 && count <= 8 && batch.count == count
-                    && batch.count <= headBatch && batch.lowerBound == 0 && heads == count
-                    && (pipes["head_screen_matrix"].map { $0.threadExecutionWidth == 32 && $0.maxTotalThreadsPerThreadgroup >= 512 } ?? false)
-                if matrixScreen {
+                if tiled, (4...8).contains(count), headBatch == 8, sampling == nil, owners == nil,
+                   let screen = pipes["head_screen_matrix"], screen.threadExecutionWidth == 32, screen.maxTotalThreadsPerThreadgroup >= 512 {
                     matrixHeads(after: pos)
                     break
                 }

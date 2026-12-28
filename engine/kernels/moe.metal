@@ -140,14 +140,8 @@ kernel void quant_mxfp8_chunk(device const float *x [[buffer(0)]], device float 
     quant_mxfp8_row(x + off, y + off, i.x);
 }
 
-// Two signed E2M1 nibbles occupy the low bits of adjacent 16-bit words.
-// Shifting the exponent and mantissa into a half gives exactly 2^-14
-// times their value. Restore the power of two after widening.
-inline float2 e2m1_pair(uint pair, bool lifted = false) {
-    uint bits = ((pair & 0x00070007u) << 9) | ((pair & 0x00080008u) << 12);
-    float2 raw = float2(as_type<half2>(bits));
-    return lifted ? raw : raw * 0x1p14f;
-}
+// Unit-scale decode for tests and probes.
+inline float2 e2m1_pair(uint pair) { return e2m1_raw(pair) * nvfp4_scale(1, 1); }
 
 // (Q1, Q3, Q6) NVFP4 expert rows, 4 rows per threadgroup, 8 chains per row, 8 weights per step.
 struct ExpertArgs { uint cols, perSlot; };  // perSlot: each slot has its own input row
@@ -167,10 +161,10 @@ kernel void expert_nvfp4(device const uint *codes [[buffer(0)]], device const uc
     #pragma clang loop unroll_count(6)
     for (uint i = lane; i < words; i += 8) {
         uint c = w[i];
-        float scale = fp8[s[i / 2]] * outer;
+        float scale = nvfp4_scale(fp8[s[i / 2]], outer);
         // At each shift, decode columns j and j+4 together.
-        float2 v0 = e2m1_pair(c), v1 = e2m1_pair(c >> 4);
-        float2 v2 = e2m1_pair(c >> 8), v3 = e2m1_pair(c >> 12);
+        float2 v0 = e2m1_raw(c), v1 = e2m1_raw(c >> 4);
+        float2 v2 = e2m1_raw(c >> 8), v3 = e2m1_raw(c >> 12);
         sum = chain(sum, in[i * 2], float4(v0.x, v1.x, v2.x, v3.x) * scale);
         sum = chain(sum, in[i * 2 + 1], float4(v0.y, v1.y, v2.y, v3.y) * scale);
     }
@@ -427,12 +421,9 @@ inline void thin_rows(device const uint *codes, device const uchar *scales,
             UNROLL for (uint t = 0; t < USERS; t++) { lo[t] = in[t][i * 2]; hi[t] = in[t][i * 2 + 1]; }
             UNROLL for (uint r = 0; r < R; r++) {
                 uint c = w[r][i];
-                float scale = fp8[s[r][i / 2]] * outer;
-                // For these scales 2^14 changes only the exponent, so lifting the scale gives the same product.
-                constexpr bool lift = USERS <= 2;
-                if (lift) scale *= 0x1p14f;
-                float2 v0 = e2m1_pair(c, lift), v1 = e2m1_pair(c >> 4, lift);
-                float2 v2 = e2m1_pair(c >> 8, lift), v3 = e2m1_pair(c >> 12, lift);
+                float scale = nvfp4_scale(fp8[s[r][i / 2]], outer);
+                float2 v0 = e2m1_raw(c), v1 = e2m1_raw(c >> 4);
+                float2 v2 = e2m1_raw(c >> 8), v3 = e2m1_raw(c >> 12);
                 float4 first = float4(v0.x, v1.x, v2.x, v3.x) * scale, second = float4(v0.y, v1.y, v2.y, v3.y) * scale;
                 UNROLL for (uint t = 0; t < USERS; t++) sum[r][t] = chain(chain(sum[r][t], lo[t], first), hi[t], second);
             }
@@ -517,7 +508,7 @@ kernel void expert_tile(device const uchar *codes [[buffer(0)]], device const uc
             UNROLL for (uint i = 0; i < 2; i++) {
                 if (NVFP4) {
                     uint code = w[i * 8 * rowBytes + c / 2];
-                    mine(v) = e2m1_pair(code | code << 12) * (fp8[s[i * 8 * rowScales + c / 16]] * outer);
+                    mine(v) = e2m1_raw(code | code << 12) * nvfp4_scale(fp8[s[i * 8 * rowScales + c / 16]], outer);
                 } else {
                     device const uchar *code = w + i * 8 * rowBytes + c;
                     mine(v) = float2(fp8[code[0]], fp8[code[1]]) * as_type<float>(uint(s[i * 8 * rowScales + c / 32]) << 23);

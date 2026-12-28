@@ -124,3 +124,24 @@ Before each arm, restore all the history and KV rows the step will write.
 Compare those bytes and every final residual row with stock. The two
 positions have local ring offsets 0 and 512 [S], so neither interval wraps.
 Use `report.py` on each `FL-wide-lift-*` directory.
+
+All prompt pairs matched the stock state and ran faster [M]. Both
+repetitions at each position had other CPU activity [M]. The receipts
+are `FL-wide-lift-0` and `FL-wide-lift-9728`.
+
+| Start [S] | Wide tiles [M] | First AB / BA saved ms [M] | Second AB / BA saved ms [M] | Faster [M] |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 10991 | 5.959 / 5.580 | 6.168 / 5.862 | 8/8 |
+| 9728 | 10980 | 6.036 / 6.987 | 6.602 / 6.053 | 8/8 |
+
+## Engine choice
+
+After the prompt comparison, the coordinator chose to share the same
+scale calculation across all NVFP4 expert kernels. The engine uses
+`e2m1_raw` and `nvfp4_scale` in the plain kernel, both thin grids, both
+fallback matrix grids and both rowpair grids. This removes the pair-only
+switch and a duplicate decoder. The unit-scale test and older probes
+still call `e2m1_pair`. The study did not time plain or fallback matrix
+kernels separately. The change to the quad kernel is for simplicity.
+MXFP8, activation quantization, accumulation and the exact-mode attention
+order are unchanged.

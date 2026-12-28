@@ -20,6 +20,16 @@ inline ushort bf_bits(float x) {  // nearest-even to bf16
 }
 inline float bf(float x) { return widen(bf_bits(x)); }
 inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
+
+// The low nibbles of two 16-bit words give halves scaled by 2^-14 [S].
+// Moving the compensating 2^14 to the rounded scale changes only its exponent
+// for the model's range, so the final product rounds to the same bits.
+inline float2 e2m1_raw(uint pair) {
+    uint bits = ((pair & 0x00070007u) << 9) | ((pair & 0x00080008u) << 12);
+    return float2(as_type<half2>(bits));
+}
+inline float nvfp4_scale(float block, float outer) { return (block * outer) * 0x1p14f; }
+
 // Every a * b + c in these kernels that chunk and one-token paths share is written fma(a, b, c). A plain a * b + c lets
 // the last compiler stage round once or twice as it likes, and nothing would make it choose alike in two kernels.
 // Four-tap short conv, oldest input first. The first product is fused, as the compiler did before this was pinned.

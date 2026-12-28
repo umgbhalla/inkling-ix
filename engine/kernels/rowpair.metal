@@ -1,8 +1,4 @@
 #include "common.h"
-inline float2 e2m1_pair(uint pair) {
-    uint bits = ((pair & 0x00070007u) << 9) | ((pair & 0x00080008u) << 12);
-    return float2(as_type<half2>(bits)) * 0x1p14f;
-}
 
 struct TileArgs { uint cols, perSlot, stride; };
 struct Tile { uint expert, count, item[16]; };
@@ -44,12 +40,12 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
                 mine(u[d][j]) = float2(in[j][0][c + d * 8], in[j][1][c + d * 8]);
             UNROLL for (uint i = 0; i < 4; i++) {
                 uchar scaleCode = s[i * 8 * rowScales + c / (2 * BLOCK)];
-                float scale = NVFP4 ? fp8[scaleCode] * outer : as_type<float>(uint(scaleCode) << 23);
+                float scale = NVFP4 ? nvfp4_scale(fp8[scaleCode], outer) : as_type<float>(uint(scaleCode) << 23);
                 UNROLL for (uint d = 0; d < CHAINS; d++) {
                     simdgroup_float8x8 v;
                     if (NVFP4) {
                         uint code = w[i * 8 * rowBytes + c / 2 + d * 4];
-                        mine(v) = e2m1_pair(code | code << 12) * scale;
+                        mine(v) = e2m1_raw(code | code << 12) * scale;
                     } else {
                         device const uchar *code = w + i * 8 * rowBytes + c;
                         mine(v) = float2(fp8[code[0]], fp8[code[1]]) * scale;

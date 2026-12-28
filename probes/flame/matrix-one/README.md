@@ -96,3 +96,55 @@ The scalar score chain has 128 dependent FMAs [S]. Adjacent scoring
 lanes read keys 2048 bytes apart [S]. The new kernel also uses 26224
 bytes of shared memory versus 14032 for the stock wide version [M].
 These are possible costs. This test did not isolate them.
+
+## Follow-up with matrix scores
+
+The `scalar` and `mma` variants both use matrix multiply-accumulate for
+the scores. Each SIMD group handles complete 8-key tiles, and only the
+first product row writes the probabilities [S]. The tile containing the
+latest token is assembled in shared memory. It holds the convolved current
+row, older rows from the cache and zeroes beyond the current position.
+This avoids any cross-group dependency on the latest cache write.
+
+For fewer than 128 visible rows the group has 256 threads and space for
+128 probabilities [S]. Otherwise it has 1024 threads, with room for
+1032 local or 4104 global probabilities [S]. The local allocation covers
+a window starting partway through a tile.
+
+The `scalar` version assigns one or four output dimensions to each lane.
+The `mma` version assigns one or four SIMD groups per chain. Each group
+covers all or one quarter of a head's value columns. Each variant keeps
+the same absolute chain assignment and reduction order. The byte check
+adds start position 0 [S] to the earlier cases.
+
+The limit stays at 0.10 ms [S] of additional time per token at either
+position, in either order of either clean run. Build with the same script
+and run the following through the GPU coordinator [S].
+
+```sh
+p=probes/flame/matrix-one/build/matrix
+for v in scalar mma; do
+  probes/harness/ixprobe FL-mteam-$v-proof --repeat 1 --timeout 60 --lease gpu,mem -- "$p" proof "$v" || break
+  rg -q B2_MATCH "probes/results/clean/FL-mteam-$v-proof/run-1.out" || break
+  probes/harness/ixprobe FL-mteam-$v-short --repeat 2 --timeout 60 --lease gpu,mem -- "$p" short "$v" || break
+done
+```
+
+Both variants matched all 128 B2 token replays each [M]. Both failed
+the latency limit. Every timing receipt was clean. The second long run
+also had a slower control for each variant. The first run alone exceeds
+the allowed loss in both orders for both variants.
+
+| Values | Position [S] | Run [M] | Main ms [M] | Candidate ms [M] | AB saved ms [M] | BA saved ms [M] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scalar | 25 | 1 | 1.394 | 1.963 | -0.571 | -0.574 |
+| Scalar | 25 | 2 | 1.361 | 1.959 | -0.580 | -0.590 |
+| Scalar | 1167 | 1 | 1.579 | 2.105 | -0.613 | -0.502 |
+| Scalar | 1167 | 2 | 2.289 | 3.282 | -1.021 | -0.922 |
+| Matrix | 25 | 1 | 1.257 | 2.180 | -0.885 | -0.876 |
+| Matrix | 25 | 2 | 1.343 | 2.295 | -0.968 | -0.926 |
+| Matrix | 1167 | 1 | 1.480 | 2.287 | -0.786 | -0.773 |
+| Matrix | 1167 | 2 | 2.230 | 3.493 | -1.252 | -1.217 |
+
+Close the one-token experiment. Applying this arithmetic only to prompt
+chunks could make the output depend on where a prompt is split.

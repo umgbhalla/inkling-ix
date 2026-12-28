@@ -7,7 +7,11 @@ let folder = URL(fileURLWithPath:CommandLine.arguments[0]).deletingLastPathCompo
 let lib = try gpu.makeLibrary(URL:folder.appendingPathComponent("matrix.metallib"))
 let mode = CommandLine.arguments[1]
 precondition(["proof","short","prompt"].contains(mode))
-let names = ["attention_ungated","attention_ungated_wide","attention_chunk_compact","matrix_all","matrix_ungated","apply_gate","attention_chunk","attention_b2","attention_all","save_history","kv_store","query_chunk"]
+let variant = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "original"
+precondition(["original", "scalar", "mma"].contains(variant))
+let teamNames = lib.functionNames.filter { $0.hasPrefix(variant + "_") }
+if variant != "original" { precondition(teamNames.count == 8) }
+let names = teamNames + ["attention_ungated","attention_ungated_wide","attention_chunk_compact","matrix_all","matrix_ungated","apply_gate","attention_chunk","attention_b2","attention_all","save_history","kv_store","query_chunk"]
 let pipes = try Dictionary(uniqueKeysWithValues:names.map {
     ($0,try gpu.makeComputePipelineState(function:lib.makeFunction(name:$0)!))
 })
@@ -16,6 +20,11 @@ for name in ["matrix_all", "matrix_ungated", "attention_ungated_wide"] {
     let p = pipes[name]!
     print("[M] kernel=\(name) max_threads=\(p.maxTotalThreadsPerThreadgroup) shared=\(p.staticThreadgroupMemoryLength)")
     precondition(p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= 1024)
+}
+for name in teamNames {
+    let p = pipes[name]!
+    print("[M] kernel=\(name) max_threads=\(p.maxTotalThreadsPerThreadgroup) shared=\(p.staticThreadgroupMemoryLength)")
+    precondition(p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= (name.hasSuffix("32") ? 1024 : 256))
 }
 let cap = 1536, visits = 6, h = 2304, record = 30720 + 24 * cap
 let slots = mode == "prompt" ? 256 : 8
@@ -98,8 +107,12 @@ func command(_ state:State,_ mode:Mode,_ pos:Int,_ n:Int,_ reps:Int, offset:Int=
                 let cfg=All(pos:p,first:global ? 0 : UInt32(max(0,pos+1-1024)),cap:c,dynamic:dyn,tau:tau)
                 let wide = pos + 1 >= 128
                 let stock = wide ? "attention_ungated_wide" : "attention_ungated"
-                let kernel = mode == .stock ? stock : mode == .gated ? "matrix_all" : "matrix_ungated"
-                launch(kernel,kv+query+[sink,gate,out,q,scores],cfg,24,mode == .stock && !wide ? 256 : 1024)
+                let path = mode == .gated ? "all" : "ungated"
+                let area = global ? "global" : "local"
+                let candidate = variant == "original" ? "matrix_" + path
+                    : variant + "_" + path + "_" + area + (wide ? "32" : "8")
+                let kernel = mode == .stock ? stock : candidate
+                launch(kernel,kv+query+[sink,gate,out,q,scores],cfg,24,(mode == .stock || variant != "original") && !wide ? 256 : 1024)
                 if mode == .late {
                     e.memoryBarrier(scope:.buffers)
                     launch("apply_gate",[out,gate],Optional<UInt32>.none,24,32)
@@ -229,7 +242,8 @@ func benchmark(_ pos:Int, _ n:Int) {
 
 switch mode {
 case "proof":
-    for pos in [25,1023,1167,1279,1280,4095,4096] {
+    let positions = [25,1023,1167,1279,1280,4095,4096]
+    for pos in (variant == "original" ? positions : [0] + positions) {
         for candidate in [Mode.gated, Mode.late] {
             autoreleasepool { crossWidth(pos,8,candidate) }
         }
@@ -238,7 +252,7 @@ case "proof":
 case "short":
     benchmark(25,1)
     benchmark(1167,1)
-    benchmark(1160,8)
+    if variant == "original" { benchmark(1160,8) }
 default:
     benchmark(1160,256)
 }

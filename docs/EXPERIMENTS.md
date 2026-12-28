@@ -102,6 +102,7 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Scores of the residual mix computed one stage earlier | 0.2 ms faster in one order, 0.3 to 0.5 slower in the other [M] |
 | Controller matrices of a check in groups of 8 rows instead of 16 | 0.04 to 0.15 ms faster at 8 tokens, 0.07 to 0.09 at 4, limit 0.08 in both orders [M] |
 | Encoding a check for every possible guess count ahead of time | At most 0.25 ms per round, limit 0.30 [M] |
+| Matrix units for the attention of a single token, three forms | Same bits as the matrix form for chunks, but 0.27 to 1.25 ms slower per token. The chunk form itself takes 18.5 instead of 80.3 ms for 256 prompt tokens and changes bits [M] |
 | One attention group for two neighbouring tokens, checks of 6 to 8 | 1.3 to 2.3 ms slower per check [M] |
 | Larger attention groups for a check of 8, four shapes | Best one 0.26 to 0.46 ms faster, under the limit of 0.40 in one order [M] |
 | Expert plan of a check in one kernel | 0.10 to 0.12 ms faster at 8 tokens, 0.097 in one order, limit 0.10. 0.04 to 0.05 at 4 [M] |

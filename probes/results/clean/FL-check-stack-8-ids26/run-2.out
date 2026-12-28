@@ -1,0 +1,3 @@
+PAIR lanes,query,gate width=8 today_ms=32.108 new_ms=30.687 AB_saved=1.400 BA_saved=1.411 faster=16/16 same_bits=1
+FULL median_ms=32.662
+STAGES 978 width=8 pos=18 gpu_ms=1729 answer_kept=1

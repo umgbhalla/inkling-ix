@@ -47,6 +47,7 @@ flowchart LR
 | 18 | In checks of up to 8 tokens, experts with 5 to 8 readers took 8.4 ms for 1.6 ms of reads | Two narrow jobs instead of one wide one, and the RedHatAI drafter | Python code 133 → 145, reasoning 112 → 126 tokens/s, same tokens |
 | 19 | Every chat turn ends in the same header, so the first copy guesses of an answer came from an old header and mostly failed | Only tokens of the answer count as a match | Five chats with several turns and short answers: 3,331 → 3,012 ms, about 11% faster, same tokens |
 | 20 | Attention for one token uses 24 of 40 cores, while the gate projection waited in the stage before it. [Evidence](../probes/megakernel/README.md) | Both run side by side, then a small kernel applies the gate | Writing 73.4 → 75.8 tokens/s, at 1,168 tokens 61 → 62.5, same bits. Steps that check guesses are unchanged |
+| 21 | Checks of guesses: attention weights lay in an order made for one token, position scores used 128 threads per head, and the gate projection waited beside other large reads. [Runs](../probes/results/clean/FL-check-stack-8-ids1168/run-1.out) | Weights packed per lane (1 GB more memory), 512 threads, and the gate beside the queries | At 1,160 tokens a check of 8 takes 36.3 → 33.7 ms and a check of 4 takes 28.2 → 25.6 ms, at 18 tokens a check of 8 takes 32.1 → 30.7 ms, same bits |
 
 All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
 
@@ -91,7 +92,6 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Top-p | Reading the full output head for it would make a plain step about 14% slower [E]. Min-p and top-k could be cheap if few draws need a second pick [E, that share is not measured]. None is built. [Plan](../packets/D-TOP-P.md) |
 | Encoding more checks ahead on the CPU | 86.5 → 86.7% of checks were ready in time: no gain [M] |
 | A smarter number of guesses | The rule we tried was about 2% slower. Perfect hindsight would give up to 22% more, but no rule is known that gets near it [E, replay] |
-
 | One token's attention split over all 40 cores | 6 to 25 µs slower per layer visit at every length tested [M]. [Report](../probes/megakernel/README.md) |
 | One kernel that does the work of several small ones | Changing kernels costs nothing measurable, and the combined kernel was slower [M]. [Report](../probes/megakernel/README.md) |
 | Residual mixing in 3 groups, rounding with all reads first, SwiGLU inside the expert kernel | 1.02 to 1.11 times faster, no gain, and about 0.05 ms per token [M, the last one E]. All below the limits set before the tests. [Report](../probes/megakernel/README.md) |

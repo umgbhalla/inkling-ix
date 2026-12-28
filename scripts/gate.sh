@@ -36,10 +36,12 @@ run IX_EXACT=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/exa
 [ "$(ids <"$TMP/exact")" = "$(cat "$DATA/short.instruct.exact.expected")" ]; say $? "128 tokens as recorded, prompt read in the exact order"
 fi
 
+# Longer than the ring of 1,536 rows, so that local attention wraps. 1,700 = 3 * 512 + 164.
+for f in wrap prompt; do cat "$DATA/$f.ids"; echo; done | tr -s '\n' ' ' | cut -d' ' -f1-1700 >"$TMP/long"
 steps="1 8 256 512"; wants chunks && steps="1 2 5 8 9 29 256 512"
 for c in $steps; do
-  run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$DATA/wrap.ids" "$TMP/state.$c" >/dev/null
-  [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,359 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
+  run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$TMP/long" "$TMP/state.$c" >/dev/null
+  [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,700 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
 done
 
 if wants far; then
@@ -65,8 +67,8 @@ fi
 
 if wants lanes; then
 # Several texts at once, on two places, so that the third text takes over a used one.
-printf '%s\n' "$DATA/short.ids" "$DATA/wrap.ids" "$DATA/prompt.ids" >"$TMP/list"
-for t in short wrap prompt; do run IX_DRAFT=0 -- "$BUILD/ix" generate "$MODEL" "$DATA/$t.ids" 64 | rg '^\d+( \d+){50}'; done >"$TMP/alone"
+printf '%s\n' "$DATA/short.ids" "$TMP/long" "$DATA/prompt.ids" >"$TMP/list"
+while read -r t; do run IX_DRAFT=0 -- "$BUILD/ix" generate "$MODEL" "$t" 64 </dev/null | rg '^\d+( \d+){50}'; done <"$TMP/list" >"$TMP/alone"
 run IX_LANES=2 -- "$BUILD/ix" together "$MODEL" "$TMP/list" 64 | rg '^\d+( \d+){50}' >"$TMP/together"
 [ "$(wc -l <"$TMP/alone")" -eq 3 ] && cmp -s "$TMP/alone" "$TMP/together"; say $? "three texts written together, each as if alone"
 fi

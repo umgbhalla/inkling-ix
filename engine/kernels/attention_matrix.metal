@@ -99,47 +99,34 @@ kernel void attention_matrix(device const float4 *q [[buffer(0)]],
     float z = zown;
     z += simd_shuffle_xor(z, 1);
     z += simd_shuffle_xor(z, 8);
-    // 3-level tree join of the 8 chains: distances 4, 2, 1 (6 barriers instead of 14).
-    threadgroup float sacc[4 * 1024];
-    threadgroup float sz[4 * 8];
+    // Keep the production sum tree, (0+4, 2+6) and (1+5, 3+7).
+    // Each lane reads and rewrites only its own slot until the second barrier.
+    threadgroup float2 partial[4][16][32];
+    threadgroup float norm[4][8];
     uint rep = ((mrow & 3) << 1) | ((mrow & 4) ? 16 : 0);
-    #pragma clang loop unroll(full)
-    for (uint round = 0; round < 3; round++) {
-        uint dist = 4u >> round;
-        if (sg >= dist && sg < 2 * dist) {
-            uint slot = sg - dist;
-            #pragma clang loop unroll(full)
-            for (uint ct = 0; ct < 16; ct++) {
-                thread float2 &e = mine(acc[ct]);
-                uint base = slot * 1024 + mrow * 128 + ct * 8;
-                sacc[base + col0] = e.x;
-                sacc[base + col1] = e.y;
-            }
-            if (lane == rep) sz[slot * 8 + mrow] = z;
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (sg < dist) {
-            uint slot = sg;
-            #pragma clang loop unroll(full)
-            for (uint ct = 0; ct < 16; ct++) {
-                thread float2 &e = mine(acc[ct]);
-                uint base = slot * 1024 + mrow * 128 + ct * 8;
-                e.x += sacc[base + col0];
-                e.y += sacc[base + col1];
-            }
-            z += sz[slot * 8 + mrow];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg >= 4) {
+        UNROLL for (uint c = 0; c < 16; c++) partial[sg-4][c][lane] = mine(acc[c]);
+        if (lane == rep) norm[sg-4][mrow] = z;
     }
-    if (sg != 0 || !rowValid) return;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg < 4) {
+        UNROLL for (uint c = 0; c < 16; c++) {
+            partial[sg][c][lane] = mine(acc[c]) + partial[sg][c][lane];
+        }
+        if (lane == rep) norm[sg][mrow] = z + norm[sg][mrow];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (!rowValid) return;
+    z = (norm[0][mrow] + norm[2][mrow]) + (norm[1][mrow] + norm[3][mrow]);
     float open = sigmoid(log(z) - sink[qt * a.stride + qhead]);
     device const float *gf = (device const float *)gate;
     device float *of = (device float *)out;
-    #pragma clang loop unroll(full)
-    for (uint ct = 0; ct < 16; ct++) {
-        thread float2 &e = mine(acc[ct]);
+    uint base = qt * a.stride + qhead * 128;
+    // Every SIMD group finishes two disjoint blocks of output columns.
+    UNROLL for (uint ct = sg; ct < 16; ct += 8) {
+        float2 e = (partial[0][ct][lane] + partial[2][ct][lane])
+                 + (partial[1][ct][lane] + partial[3][ct][lane]);
         uint d0 = ct * 8 + col0, d1 = ct * 8 + col1;
-        uint base = qt * a.stride + qhead * 128;
         float o0 = e.x / z * open;
         float o1 = e.y / z * open;
         of[base + d0] = bf(o0 * sigmoid(gf[base + d0]));

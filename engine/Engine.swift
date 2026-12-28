@@ -117,6 +117,15 @@ final class Engine {
             "rowpair_mxfp8_8", "rowpair_mxfp8_16",
         ]
         for name in lib.functionNames {
+            if name == "attn_res_pair" || name == "message_pair" || name == "mx_simd" {
+                if let fn = lib.makeFunction(name: name),
+                   let p = try? device.makeComputePipelineState(function: fn),
+                   p.threadExecutionWidth == 32,
+                   p.maxTotalThreadsPerThreadgroup >= (name == "mx_simd" ? 128 : 768) {
+                    pipes[name] = p
+                }
+                continue
+            }
             if name == "lane_step" {
                 if let fn = lib.makeFunction(name: name) {
                     pipes[name] = try? device.makeComputePipelineState(function: fn)
@@ -391,19 +400,33 @@ final class Engine {
     private func norm(_ x: Ref, _ gain: String, _ y: Ref) {
         acrossTokens("rms_norm", [x, weight(gain), y], 1, by: 256)
     }
-    private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref) {
-        struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
-        let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
-        let a = Args(nsrc: UInt32(sources.count), nq: UInt32(queries), add: Int32(plus ?? -1),
-                     src: (s[0], s[1], s[2], s[3], s[4], s[5]))
-        groups("attn_res", [at("R"), query, out], a, 1, by: 768)
+    private struct ResArgs {
+        var nsrc, nq: UInt32
+        var add: Int32
+        var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32)
+        init(_ sources: [Int], _ plus: Int?, _ queries: Int) {
+            let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
+            nsrc = UInt32(sources.count)
+            nq = UInt32(queries)
+            add = Int32(plus ?? -1)
+            src = (s[0], s[1], s[2], s[3], s[4], s[5])
+        }
+    }
+    private func attnRes(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ queries: Int, _ out: Ref,
+                         pair: Int? = nil) {
+        let args = ResArgs(sources, plus, queries)
+        guard let pair else {
+            return groups("attn_res", [at("R"), query, out], args, 1, by: 768)
+        }
+        // Controller pairs are [stream, message]. Each producer fills its own half.
+        if queries == 2 {
+            groups("message_pair", [at("R"), query, out, at("pair", (2 * pair + 1) * H)], args, 1, by: 768)
+        } else {
+            groups("attn_res_pair", [at("R"), query, out, at("pair")], (args, UInt32(pair)), 1, by: 768)
+        }
     }
     private func attnResNorm(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ gain: String, _ out: Ref) {
-        struct Args { var nsrc, nq: UInt32; var add: Int32; var src: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) }
-        let s = (sources + [0, 0, 0, 0, 0, 0]).map(UInt32.init)
-        let a = Args(nsrc: UInt32(sources.count), nq: 1, add: Int32(plus ?? -1),
-                     src: (s[0], s[1], s[2], s[3], s[4], s[5]))
-        groups("attn_res_norm", [at("R"), query, weight(gain), out], a, 1, by: 768)
+        groups("attn_res_norm", [at("R"), query, weight(gain), out], ResArgs(sources, plus, 1), 1, by: 768)
     }
 
     // MARK: the model
@@ -412,6 +435,10 @@ final class Engine {
     private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
         let p = UInt32(pos), A = 7
+        let fold = bank != nil && owners == nil && active.count == 1
+            && pipes["attn_res_pair"] != nil && pipes["message_pair"] != nil
+        // Only local attention shares one stream across its three controllers.
+        let foldAttention = fold && !isGlobal
         func hist(_ stream: Int) -> Ref { history(v, stream, lane) }
 
         // attention inputs (L1-L5)
@@ -423,15 +450,18 @@ final class Engine {
                         L + "attn_norm.weight", xi[0])
         } else {
             if !blocks.isEmpty {
-                attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1, at("s"))
+                attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1,
+                        at("s"), pair: foldAttention ? 0 : nil)
                 if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
             }
             if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
                 let row = 2 * (l - 6) * H * 4
-                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"))
-                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H))
+                // The main query writes both message halves. Pair 1 survives until the MLP controller.
+                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"), pair: fold ? 0 : nil)
+                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H),
+                        pair: foldAttention ? 2 : nil)
                 then()
-                streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams)
+                streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams, normed: foldAttention)
             }
             then()
             if isGlobal || bank != nil {
@@ -489,10 +519,10 @@ final class Engine {
             else { attnResNorm(blocks + [partial], plus: A, query, L + "mlp_norm.weight", at("moe_x")) }
             then()
         } else {
-            if boundary { attnRes(blocks + [partial, A], query, 1, at("u")) }
-            else { attnRes(blocks + [partial], plus: A, query, 1, at("u")) }
+            let sources = blocks + (boundary ? [partial, A] : [partial])
+            attnRes(sources, plus: boundary ? nil : A, query, 1, at("u"), pair: fold ? 1 : nil)
             then()
-            let u = control(L, [("mlp", 1)], [at("u")])[0]
+            let u = control(L, [("mlp", 1)], [at("u")], normed: fold)[0]
             then()
             norm(u, L + "mlp_norm.weight", at("moe_x"))
             then()
@@ -659,12 +689,14 @@ final class Engine {
     }
 
     /// (L4) Mix cross-pass messages into streams.
-    private func control(_ L: String, _ which: [(name: String, message: Int)], _ streams: [Ref]) -> [Ref] {
+    private func control(_ L: String, _ which: [(name: String, message: Int)], _ streams: [Ref], normed: Bool) -> [Ref] {
         let out = which.map { at("mixed", $0.message * H) }
-        for (i, c) in which.enumerated() {
-            acrossTokens("pair_norm", [streams[i], at("msg", c.message * H), at("pair", c.message * 2 * H)], 1, by: 256)
+        if !normed {
+            for (i, c) in which.enumerated() {
+                acrossTokens("pair_norm", [streams[i], at("msg", c.message * H), at("pair", c.message * 2 * H)], 1, by: 256)
+            }
+            then()
         }
-        then()
         for c in which {
             gemv(L + "controllers.\(c.name).down_weight", at("pair", c.message * 2 * H), at("ctl", c.message * 64),
                  rows: 64, cols: 2 * H)
@@ -678,8 +710,15 @@ final class Engine {
         return out
     }
     private func quantise(_ nv: Bool, _ x: Ref, _ y: Ref, rows: Int, cols: Int) {
-        if nv { acrossTokens("quant_nvfp4", [x, y], rows, by: cols / 16) }
-        else { acrossTokens("quant_mxfp8", [x, y], rows * cols / 32) }
+        if nv {
+            acrossTokens("quant_nvfp4", [x, y], rows, by: cols / 16)
+        } else if owners == nil && active.count <= 8 && pipes["mx_simd"] != nil {
+            bind("mx_simd", [x, y], UInt32(arena.size / 4), token: active.lowerBound)
+            enc.dispatchThreadgroups(MTLSize(width: rows * cols / 128, height: active.count, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
+        } else {
+            acrossTokens("quant_mxfp8", [x, y], rows * cols / 32)
+        }
     }
     private func expert(_ nv: Bool, _ name: String, _ x: Ref, _ y: Ref, cols: Int, perSlot: Bool) {
         let extra = nv ? [weight(name + "_amax"), weight(name + "_outer_scale_denominator")] : [at("ids"), at("ids")]

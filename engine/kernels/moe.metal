@@ -101,13 +101,28 @@ kernel void quant_nvfp4_chunk(device const float *x [[buffer(0)]], device float 
     quant_nvfp4_row(x + off, y + off, g.x, b.x, blocks.x, lane, group, groups, peaks);
 }
 
-// (X2) MXFP8 fake quantisation. One thread per block of 32.
+// (X2) Both MXFP8 paths derive the same power-of-two scale from a block maximum.
+inline int mx_exponent(float peak) {
+    int ex;
+    float m = frexp(peak / 448.0f, ex);
+    return clamp(m > 0.5f ? ex : ex - 1, -127, 127);
+}
+
+// (X2) One SIMD group covers one block. Only the maximum crosses lanes.
+kernel void mx_simd(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],
+                    constant uint &stride [[buffer(2)]], uint2 group [[threadgroup_position_in_grid]],
+                    uint2 size [[threads_per_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                    uint lane [[thread_index_in_simdgroup]]) {
+    uint i = group.y * stride + group.x * size.x + sg * 32 + lane;
+    float v = x[i];
+    int k = mx_exponent(simd_max(abs(v)));
+    y[i] = ldexp(e4m3(ldexp(v, -k)), k);
+}
+
 inline void quant_mxfp8_row(device const float *x, device float *y, uint b) {
     float peak = 0;
     for (uint i = 0; i < 32; i++) peak = max(peak, abs(x[b * 32 + i]));
-    int ex;
-    float m = frexp(peak / 448.0f, ex);
-    int k = clamp(m > 0.5f ? ex : ex - 1, -127, 127);
+    int k = mx_exponent(peak);
     for (uint i = 0; i < 32; i++) y[b * 32 + i] = ldexp(e4m3(ldexp(x[b * 32 + i], -k)), k);
 }
 kernel void quant_mxfp8(device const float *x [[buffer(0)]], device float *y [[buffer(1)]],

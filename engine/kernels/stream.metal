@@ -48,15 +48,21 @@ kernel void rms_norm_chunk(device const float *x [[buffer(0)]], device const ush
 
 // (A1-A6) Softmax over stored blocks, 1..3 queries at once (lanes of a float3). 768 threads, 3 values each.
 struct ResArgs { uint nsrc, nq; int add; uint src[6]; };
-kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
-                     device float *out [[buffer(2)]], constant ResArgs &a [[buffer(3)]],
-                     uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
+struct MixScratch {
+    float4 part[24][5], e[5], p[5];
+    float r[5];
+    float3 z;
+};
+
+template <bool Messages>
+inline void mix_sources(device const float *R, device const float *Q, device float *out, constant ResArgs &a,
+                        uint tid, uint sg, threadgroup MixScratch &shared, threadgroup float2 *messages) {
     uint3 c = tid + uint3(0, 768, 1536);
-    bool many = a.nq == 3, two = a.nq >= 2;
+    bool many = !Messages && a.nq == 3, two = Messages || a.nq >= 2;
     float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f, q1 = 0, q2 = 0;  // sqrt(2304) = 48
     if (two) q1 = float3(Q[H + c.x], Q[H + c.y], Q[H + c.z]) / 48.0f;
     if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]) / 48.0f;
-    threadgroup float4 part[24][5];
+    threadgroup auto &part = shared.part;
     float3 x0, x1, x2, x3, x4;
 #define LOADRES(N) \
     if ((N) < a.nsrc) { \
@@ -73,8 +79,8 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
     LOADRES(0) LOADRES(1) LOADRES(2) LOADRES(3) LOADRES(4)
 #undef LOADRES
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    threadgroup float rS[5];
-    threadgroup float4 eS[5];
+    threadgroup auto &rS = shared.r;
+    threadgroup auto &eS = shared.e;
     if (tid < a.nsrc) {
         float4 sum = 0;
         for (uint i = 0; i < 24; i++) sum += part[i][tid];
@@ -83,8 +89,8 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         eS[tid] = float4(sum.y, sum.z, sum.w, 0.0f) * r;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    threadgroup float4 pS[5];
-    threadgroup float3 zS;
+    threadgroup auto &pS = shared.p;
+    threadgroup auto &zS = shared.z;
     if (tid == 0) {
         if (many) {
             float3 e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
@@ -132,8 +138,10 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
         ACC2(0, x0) ACC2(1, x1) ACC2(2, x2) ACC2(3, x3) ACC2(4, x4)
 #undef ACC2
         for (uint i = 0; i < 3; i++) {
-            out[c[i]] = o0[i] / zS.x;
-            out[H + c[i]] = o1[i] / zS.y;
+            float2 v = float2(o0[i] / zS.x, o1[i] / zS.y);
+            out[c[i]] = v.x;
+            out[H + c[i]] = v.y;
+            if (Messages) messages[c[i]] = v;
         }
     } else {
         float3 o0 = 0;
@@ -142,6 +150,13 @@ kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q 
 #undef ACC1
         for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
     }
+}
+
+kernel void attn_res(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
+                     device float *out [[buffer(2)]], constant ResArgs &a [[buffer(3)]],
+                     uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup MixScratch shared;
+    mix_sources<false>(R, Q, out, a, tid, sg, shared, nullptr);
 }
 
 // (L4) [norm(d); norm(m)], the input of the controller's down matrix.
@@ -278,16 +293,18 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist 
     next[c] = a.boundary ? bf(A[c] + f) : bf(P[c] + A[c] + f);
 }
 
-// Fused attn_res (one query) + rms_norm. 768 threads compute the attn_res output into shared u,
-// then threads 0..255 reproduce rms_norm's exact sum order/product and write the bf16-rounded
-// normalized output. Saves one barrier + one norm kernel + global u write/read on no-bank visits.
-kernel void attn_res_norm(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
-                          device const ushort *w [[buffer(2)]], device float *out [[buffer(3)]],
-                          constant ResArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
-                          uint sg [[simdgroup_index_in_threadgroup]]) {
+// (A1-A6) One query. Keep the full precision mix for the following normalization.
+struct SingleScratch {
+    float4 part[24][6];
+    float r[5], z;
+    float2 e[5], p[5];
+};
+
+inline void mix_single(device const float *R, device const float *Q, constant ResArgs &a,
+                       uint tid, uint sg, threadgroup SingleScratch &shared, threadgroup float *uS) {
     uint3 c = tid + uint3(0, 768, 1536);
     float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f;
-    threadgroup float4 part[24][6];
+    threadgroup auto &part = shared.part;
     float3 x0, x1, x2, x3, x4;
 #define LOADN(N) \
     if ((N) < a.nsrc) { \
@@ -304,8 +321,8 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
     LOADN(0) LOADN(1) LOADN(2) LOADN(3) LOADN(4)
 #undef LOADN
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    threadgroup float rS[5];
-    threadgroup float2 eS[5];
+    threadgroup auto &rS = shared.r;
+    threadgroup auto &eS = shared.e;
     if (tid < a.nsrc) {
         float4 sum = 0;
         #pragma clang loop unroll(full)
@@ -315,8 +332,8 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         eS[tid] = float2(sum.y, 0.0f) * r;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    threadgroup float2 pS[5];
-    threadgroup float zS;
+    threadgroup auto &pS = shared.p;
+    threadgroup auto &zS = shared.z;
     if (tid == 0) {
         float e0, e1, e2, e3, e4, top = -INFINITY, z = 0;
 #define LOADEN(N, EN) if ((N) < a.nsrc) { EN = eS[N].x; top = max(top, EN); }
@@ -332,10 +349,18 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
 #define ACCN(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
     ACCN(0, x0) ACCN(1, x1) ACCN(2, x2) ACCN(3, x3) ACCN(4, x4)
 #undef ACCN
-    threadgroup float uS[H];
     uS[c.x] = o0.x / zS;
     uS[c.y] = o0.y / zS;
     uS[c.z] = o0.z / zS;
+}
+
+kernel void attn_res_norm(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
+                          device const ushort *w [[buffer(2)]], device float *out [[buffer(3)]],
+                          constant ResArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
+                          uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup SingleScratch shared;
+    threadgroup float uS[H];
+    mix_single(R, Q, a, tid, sg, shared, uS);
     threadgroup float partN[8];
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float uv[9], wv[9];
@@ -359,5 +384,76 @@ kernel void attn_res_norm(device const float *R [[buffer(0)]], device const floa
         float rst = 1.0f / sqrt(s / H + EPS);
         #pragma clang loop unroll(full)
         for (uint k = 0; k < 9; k++) out[tid + k * 256] = bf(uv[k] * rst * wv[k]);
+    }
+}
+
+// (L4) The halves of pair_norm are independent. The rounding witnesses
+// require a separate multiply and add here, unlike RMS norm's explicit FMA.
+template <typename T>
+inline void normalize_half(threadgroup const T *row, threadgroup T *part, thread T *values, uint tid, uint sg) {
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 256) {
+        #pragma clang fp contract(off)
+        T sum = 0;
+        UNROLL for (uint k = 0; k < 9; k++) {
+            T v = row[tid + k * 256];
+            values[k] = v;
+            sum += v * v;
+        }
+        sum = simd_sum(sum);
+        if (simd_is_first()) part[sg] = sum;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 256) {
+        T sum = 0;
+        for (uint i = 0; i < 8; i++) sum += part[i];
+        T gain = 1.0f / sqrt(sum / H + EPS);
+        UNROLL for (uint k = 0; k < 9; k++) values[k] *= gain;
+    }
+}
+
+// The up projection still needs the unnormalized stream. Local attention
+// shares it across attention, key and value controllers. MLP has its own.
+struct PairArgs { ResArgs mix; uint controller; };
+kernel void attn_res_pair(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
+                          device float *out [[buffer(2)]], device float *pair [[buffer(3)]],
+                          constant PairArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
+                          uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup SingleScratch shared;
+    threadgroup float row[H], part[8];
+    mix_single(R, Q, a.mix, tid, sg, shared, row);
+    for (uint c = tid; c < H; c += 768) out[c] = row[c];
+    float values[9];
+    normalize_half(row, part, values, tid, sg);
+    if (tid < 256) {
+        UNROLL for (uint k = 0; k < 9; k++) {
+            uint c = tid + k * 256;
+            float v = bf(values[k]);
+            pair[2 * a.controller * H + c] = v;
+            if (a.controller == 0) {
+                pair[4 * H + c] = v;
+                pair[6 * H + c] = v;
+            }
+        }
+    }
+}
+
+// The host binds pair at the first message half. The next message is
+// two rows later, past the next controller's stream half.
+kernel void message_pair(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],
+                         device float *out [[buffer(2)]], device float *pair [[buffer(3)]],
+                         constant ResArgs &a [[buffer(4)]], uint tid [[thread_position_in_threadgroup]],
+                         uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup MixScratch shared;
+    threadgroup float2 rows[H], part[8];
+    mix_sources<true>(R, Q, out, a, tid, sg, shared, rows);
+    float2 values[9];
+    normalize_half(rows, part, values, tid, sg);
+    if (tid < 256) {
+        UNROLL for (uint k = 0; k < 9; k++) {
+            uint c = tid + k * 256;
+            pair[c] = bf(values[k].x);
+            pair[2 * H + c] = bf(values[k].y);
+        }
     }
 }

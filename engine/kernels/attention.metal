@@ -94,11 +94,35 @@ kernel void query_chunk(device const float *qraw [[buffer(0)]], device const flo
                         device const ushort *proj [[buffer(4)]], device float *q [[buffer(5)]],
                         device float *bias [[buffer(6)]], constant QueryChunkArgs &a [[buffer(7)]],
                         constant float *tau [[buffer(8)]], uint group [[threadgroup_position_in_grid]],
-                        uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
+                        uint tid [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                        uint width [[threads_per_threadgroup]]) {
+    // Every distance is computed alone, so any number of threads from 128 on gives the same bits.
     threadgroup float part[4];
-    uint t = group / 24, head = group % 24, off = t * a.stride;
-    query_head(qraw + off, rel + off, qscale, rscale, proj, q + off, bias + off,
-               QueryArgs{tau[t], a.pos + t}, head, tid, sg, part);
+    uint t = group / 24, head = group % 24, off = t * a.stride, c = head * 128 + tid, last = min(a.pos + t, 1023u);
+    float scale = tau[t], x = 0;
+    if (tid < 128) {
+        x = qraw[off + c] * widen(qscale[c]);
+        float s = simd_sum(x * x);
+        if (simd_is_first()) part[sg] = s;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 128) {
+        float s = part[0] + part[1] + part[2] + part[3];
+        x = bf(x * clip_gain(s, QK_LIMIT));
+        q[off + c] = scale > 0 ? bf(x * scale) : x;
+    }
+    float r[16], s = 0;
+    UNROLL for (uint d = 0; d < 16; d++) {
+        r[d] = rel[off + head * 16 + d] * widen(rscale[head * 16 + d]);
+        s = fma(r[d], r[d], s);
+    }
+    float gain = clip_gain(s, REL_LIMIT);
+    UNROLL for (uint d = 0; d < 16; d++) { r[d] = bf(r[d] * gain); r[d] = scale > 0 ? bf(r[d] * scale) : r[d]; }
+    for (uint dist = tid; dist <= last; dist += width) {
+        float b = 0;
+        UNROLL for (uint d = 0; d < 16; d++) b = fma(r[d], widen(proj[d * 1024 + dist]), b);
+        bias[off + head * 1024 + dist] = bf(b);
+    }
 }
 
 // (L15-L17) One threadgroup per head, 8 simdgroups, each takes every 8th key.

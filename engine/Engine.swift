@@ -451,7 +451,9 @@ final class Engine {
         // A long global visit joins blocks. A local visit always fits its ring.
         let overlapGate = owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
             && layout != nil && pipes["attention_ungated"] != nil && pipes["apply_gate"] != nil
-        if !overlapGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
+        // A few tokens at once are checked guesses: their gate waits for the stage of the queries, which reads little memory.
+        let lateGate = owners == nil && active.count > 1 && active.count <= 8
+        if !overlapGate && !lateGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
         gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
         if isGlobal {
             gemv(a + "k_sconv.weight_proj", xi[1], at("ktap"), rows: 32)
@@ -463,7 +465,7 @@ final class Engine {
         if let owners {
             attentionTogether(l, v, owners)
         } else if active.count > 1 {
-            attentionChunk(l, v, pos: pos, hist: hist)
+            attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate ? xi[0] : nil)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
             attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil)
             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
@@ -610,7 +612,7 @@ final class Engine {
     }
 
     /// (L7-L19) for a chunk: all keys and values first, then every token attends to the cache.
-    private func attentionChunk(_ l: Int, _ v: Int, pos: Int, hist: (Int) -> Ref) {
+    private func attentionChunk(_ l: Int, _ v: Int, pos: Int, hist: (Int) -> Ref, gateInput: Ref? = nil) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), global = UInt32(isGlobal ? 1 : 0)
         let tap = isGlobal ? "static_w" : "weight", row = kv.starts[v] + lane * kv.bytes, n = active.count, span = UInt32(arena.size / 4)
         group("kv_store", [at("kraw"), at("vraw"), hist(0), hist(1), weight(a + "k_sconv." + tap),
@@ -619,14 +621,15 @@ final class Engine {
         let queryRefs = [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
                          weight(a + "rel_logits_proj.proj"), at("q"), at("bias")]
         func tau(_ t: Int) -> Float { isGlobal ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0 }
-        if pipes["query_chunk"] != nil {
+        if let query = pipes["query_chunk"] {
             bind("query_chunk", queryRefs, SIMD2(UInt32(pos), span), token: 0)
             active.map(tau).withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 8) }
             enc.dispatchThreadgroups(MTLSize(width: 24 * n, height: 1, depth: 1),
-                                     threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
+                                     threadsPerThreadgroup: MTLSize(width: min(512, query.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
         } else {
             for t in active { group("query", queryRefs, (tau(t), UInt32(pos + t)), 24, by: 128, token: t) }
         }
+        if let gateInput { gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072) }
         then()
         saveHistory(at("kraw"), hist(0), pos, width: 1024)
         saveHistory(at("vraw"), hist(1), pos, width: 1024)

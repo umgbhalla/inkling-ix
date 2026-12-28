@@ -1,0 +1,3 @@
+PAIR team-top width=8 today_ms=35.419 new_ms=35.272 AB_saved=0.129 BA_saved=-0.084 faster=5/8 same_bits=1
+FULL median_ms=36.110
+STAGES 834 width=8 pos=1200 gpu_ms=1662 answer_kept=1

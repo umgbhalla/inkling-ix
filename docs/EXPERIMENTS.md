@@ -58,6 +58,7 @@ flowchart LR
 | 29 | Reading prompts, the 4-bit expert kernels for 16 and 8 tokens looked up each weight scale twice, in two SIMD groups. [Lab](../probes/flame/row-lab/README.md) | One SIMD group keeps two sums and shares the scale. Half as many threads, same order of additions | 256 tokens 8.2 to 11.2 ms of 344 faster in paired steps. 10,000 tokens 13.4 → 12.8 s of GPU time, mean of 2 runs each. The form for 8 tokens came later: up to 3.2 ms more, 16 of 16 pairs faster. Same bits |
 | 30 | The eight parts of a matrix attention sum were joined in three rounds, the last by one SIMD group | Two rounds, and all eight groups finish the output. The same tree of additions, 13 lines less | 256 tokens at the start 0.1 to 3.1 ms of 292 faster, 8 of 8 pairs. No clear change at 9,728. Same bits |
 | 31 | A prompt step of 256 tokens reads each layer's weights once for 256 tokens. [Runs](../probes/results/clean/FL-c512-10k-1-new/run-1.out) | Steps of 512 tokens. The local ring grows to 1,536 rows, and the expert planner keeps one bit per token and expert. With little memory the step gets smaller by itself | 10,000 tokens 12.69 → 12.08 s of GPU time, same bits. Costs 0.73 GB more memory [S] |
+| 32 | The 4-bit weights were multiplied by 2^14 one pair at a time while decoding. [Lab](../probes/flame/row-lab/THIN.md) | The scale carries the 2^14 once. A power of two only moves the exponent, checked for all 20,971,520 products of the Instruct model | 512 prompt tokens 4.6 to 7.9 ms faster of 557 and 635, 16 of 16 pairs. Checks of 4 and 8 tokens 0.04 to 0.29 ms faster from the tiles of 2. Plain tokens unchanged. Same bits |
 
 All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
 
@@ -111,6 +112,7 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Controller matrices of a check in groups of 8 rows instead of 16 | 0.04 to 0.15 ms faster at 8 tokens, 0.07 to 0.09 at 4, limit 0.08 in both orders [M] |
 | Encoding a check for every possible guess count ahead of time | At most 0.25 ms per round, limit 0.30 [M] |
 | Head screen in matrix form, with a full read for tokens that keep over 16,384 candidates | Saves 0.34 to 0.48 ms per check of 4 to 8. But 338 of 2,482 tokens of prompt text needed the full read, against 6 of 3,096 tokens written by the model. Replaced by the form of row 28, which scores every survivor instead [M] |
+| Local attention in checks with fewer barriers, or one shared maximum | Faster in one order and slower in the other, twice each, same bits [M] |
 | Dense prompt layers in tiles of 64 tokens instead of 32 | 22 ms slower per 256 tokens, same bits. The group memory is full at 32 KB [M] |
 | The same shared scale for the 8-bit prompt experts | 10 of 16 pairs faster, −0.99 to +1.71 ms: noise [M] |
 | Prompt experts with 64 rows or 32 tokens per group | No gain, −2.6 to +0.5 ms of 344. 32 KB of group memory is the limit [M] |

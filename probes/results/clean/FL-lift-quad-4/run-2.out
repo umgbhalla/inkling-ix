@@ -1,0 +1,7 @@
+[M] pipeline deltas expert_nvfp4_4=-88 lift_nvfp4_4=88
+[M] NV tiles by actual users 1..4 576,180,84,55
+[M] NV tiles by actual users 1..4 576,180,84,55
+FULL median_ms=23.763
+PAIR plan,team3_24,down8,lift4 width=4 today_ms=23.763 new_ms=23.776 AB_saved=0.030 BA_saved=-0.025 faster=4/8 same_bits=1
+[M] total_gpu_ms=987.603
+STAGES 834 width=4 pos=1160 gpu_ms=648 answer_kept=1

@@ -26,7 +26,7 @@ private enum VisitPlan {
 
 /// Byte offsets in each of the key and value buffers.
 struct KVLayout {
-    static let window = 1024, chunk = 256
+    static let window = 1024, chunk = 512
     /// Rows of a local visit. A chunk writes its rows before the oldest token of the chunk has read its window.
     static let ring = window + chunk  // RING in kernels/common.h
     static let block = 4096  // positions that global attention adds up at a time (BLOCK_ROWS in kernels/common.h)
@@ -176,16 +176,31 @@ final class Engine {
             ("actq", 8 * 1152), ("rows", 8 * H), ("moe_out", H), ("F", H), ("y", H), ("logits", VOCAB), ("best", 512),
         ]
         for (name, n) in regions { arena.add(name, n) }
-        // Long contexts need more scratch per token. A smaller chunk gives the same bits.
-        let chunk = min(chunk, max(1, 1 << 30 / arena.size))
-        self.chunk = chunk
+        // 512 tokens need 1.366 GB of scratch at cap 11,000 [S]. Keep the
+        // working set bounded and fall back to a smaller chunk when memory is short.
+        let budget = min(2 << 30, max(64 << 20, Int(device.recommendedMaxWorkingSetSize) / 16))
+        var chosen = Self.fittingChunk(chunk, arena: arena.size, budget: budget)
         let gpu = device
+        var scratchBuffer: MTLBuffer?
+        while scratchBuffer == nil {
+            let rows = chosen == 1 ? 1 : (chosen + 15) / 16 * 16
+            if let b = gpu.makeBuffer(length: arena.size * rows, options: .storageModeShared) {
+                memset(b.contents(), 0, b.length)
+                scratchBuffer = b
+            } else if chosen > 1 {
+                chosen = chosen <= 16 ? 1 : max(16, (chosen / 2) / 16 * 16)
+            } else {
+                fatalError("cannot allocate scratch for one token")
+            }
+        }
+        self.chunk = chosen
+        scratch = scratchBuffer!
+        let chunk = chosen
         func make(_ bytes: Int) -> MTLBuffer {
             let b = gpu.makeBuffer(length: bytes, options: .storageModeShared)!
             memset(b.contents(), 0, bytes)
             return b
         }
-        scratch = make(arena.size * (chunk == 1 ? 1 : (chunk + 15) / 16 * 16))  // gemm works on 16 tokens at a time
         // The matrix form loads whole tiles of eight rows and masks the unused ones.
         kv = KVLayout(cap: matrixPrompt ? (cap + 7) / 8 * 8 : cap)
         keys = make(kv.bytes * lanes)
@@ -293,6 +308,14 @@ final class Engine {
             headFargsP[3 * i + 1] = 1
             headFargsP[3 * i + 2] = 1
         }
+    }
+
+    /// Largest requested chunk whose padded scratch fits the budget. The GEMM
+    /// kernels read and write whole groups of 16 tokens.
+    static func fittingChunk(_ requested: Int, arena: Int, budget: Int) -> Int {
+        guard requested > 1, arena > 0 else { return 1 }
+        let fit = max(1, budget / arena)
+        return fit < 16 ? 1 : max(1, min(requested, fit / 16 * 16))
     }
 
     /// A scratch region, moved on by some floats.

@@ -10,7 +10,7 @@ constant float EPS = 1e-6f;
 constant uint PAST = 32;
 constant uint BLOCK_ROWS = 4096;  // global attention adds up its positions in blocks of this many, then the blocks in order
 constant uint THIN_ROWS = 8;  // rows of one threadgroup of expert_thin; both planners size its grid with this
-constant uint RING = 1024 + 256;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
+constant uint RING = 1024 + 512;  // cache rows of a local visit: the window plus one prompt chunk (KVLayout.ring)
 
 inline float widen(ushort b) { return as_type<float>(uint(b) << 16); }
 inline float4 widen(ushort4 b) { return as_type<float4>(uint4(b) << 16); }

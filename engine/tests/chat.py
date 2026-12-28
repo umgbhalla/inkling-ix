@@ -6,7 +6,7 @@ Rereads are compared in every turn with IX_EXACT=1. Without it a reread adds up 
 so only the first turn must be equal. The answer in pieces must be equal in both modes.
 
 Every answer is written three times: as the next turn of an open chat, by a new process that reads the whole text at once,
-and in pieces with `more`. Chats: data/chats.json (short, copy: repeats itself, wrap: past 1,280 tokens, far: past 4,096).
+and in pieces with `more`. Chats: data/chats.json (short, copy: repeats itself, wrap: a long prompt, far: past 4,096).
 """
 import json
 import os

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The check of an engine build before a merge. All GPU work through ixprobe.
-# Core, always: the recorded 128 tokens, the state in steps of 1, 8 and 256, and the neural drafter against plain.
+# Core, always: the recorded 128 tokens, the state in steps of 1, 8, 256 and 512, and the neural drafter against plain.
 # EXTRA adds what the change touches, comma separated, or all:
 #   chunks   every step size (expert planner, chunk code)     far      4,865 tokens (attention)
 #   lanes    three texts at once                              copy     copy drafting
@@ -36,17 +36,17 @@ run IX_EXACT=1 -- "$BUILD/ix" generate "$MODEL" "$DATA/short.ids" 128 >"$TMP/exa
 [ "$(ids <"$TMP/exact")" = "$(cat "$DATA/short.instruct.exact.expected")" ]; say $? "128 tokens as recorded, prompt read in the exact order"
 fi
 
-steps="1 8 256"; wants chunks && steps="1 2 5 8 9 29 256"
+steps="1 8 256 512"; wants chunks && steps="1 2 5 8 9 29 256 512"
 for c in $steps; do
   run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$DATA/wrap.ids" "$TMP/state.$c" >/dev/null
   [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,359 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
 done
 
 if wants far; then
-# Past 4,096 positions global attention works in blocks. 4,865 = 19 * 256 + 1, so one run ends with a single token.
+# Past 4,096 positions global attention works in blocks. 4,865 = 9 * 512 + 257 = 19 * 256 + 1: the 256 run ends on one token.
 for f in wrap prompt wrap prompt; do cat "$DATA/$f.ids"; echo; done | tr -s '\n' ' ' | cut -d' ' -f1-4865 >"$TMP/far"
-for c in 256 61; do run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$TMP/far" "$TMP/far.$c" >/dev/null; done
-[ -s "$TMP/far.61" ] && cmp -s "$TMP/far.256" "$TMP/far.61"; say $? "state after 4,865 tokens: steps of 256, then 1, and of 61"
+for c in 512 256 61; do run IX_CHUNK=$c -- "$BUILD/ix" state "$MODEL" "$TMP/far" "$TMP/far.$c" >/dev/null; done
+[ -s "$TMP/far.61" ] && cmp -s "$TMP/far.61" "$TMP/far.512" && cmp -s "$TMP/far.61" "$TMP/far.256"; say $? "state after 4,865 tokens: steps of 512, 256 and 61"
 rm -f "$TMP"/far.*
 fi
 

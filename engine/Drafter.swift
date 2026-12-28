@@ -35,6 +35,7 @@ final class Drafter {
     }
     let shape: Shape
     var taps: [Int: Int] { shape.taps }
+    // FEATS is one maximum prompt chunk; the 16 extra feature rows hold gemm's padded tail.
     private static let featRows = 512, kvRows = 4096, buckets = 1024  // FEATS, ROWS, BUCKETS in kernels/drafter.metal
     private let rowFloats: Int  // a token's features, two hidden states, keys, values
     /// The engine's, so that both use the same noise.

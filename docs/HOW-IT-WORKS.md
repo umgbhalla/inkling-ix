@@ -10,7 +10,7 @@ Both use the same memory, so the weight file is mapped once and never copied.
 ```mermaid
 flowchart LR
   T["Text"] --> TK["Tokenizer<br/>ix.py"]
-  TK --> P["Read the prompt<br/>up to 256 tokens per step"]
+  TK --> P["Read the prompt<br/>up to 512 tokens per step"]
   P --> D["Write<br/>1 token, or up to 29 with guesses"]
   D --> O["Tokens to text"]
   D -->|"next token"| D
@@ -248,7 +248,7 @@ $$\text{look back }W,\ \text{step of }K,\ \text{ring of }N:\qquad W+K\le N$$
 | Ring | W | K | N |
 |---|---:|---:|---:|
 | Short conv inputs | 3 | 29 | 32 |
-| Local keys and values | 1,023 | 256 | 1,280 |
+| Local keys and values | 1,023 | 512 | 1,536 |
 
 ```text
 slot   0  1  2  3  4 | 5  6  7 | 8  9 10 11 ... 29 30 31

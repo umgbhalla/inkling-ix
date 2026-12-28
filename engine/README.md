@@ -37,7 +37,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 
 | Setting | Effect |
 |---|---|
-| `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
+| `IX_CHUNK=n` | Most prompt tokens per step, up to 512. Must not change a single bit |
 | `IX_EXACT=1` | Reads prompts with the exact attention order instead of the matrix units: slower, and other last bits. Written tokens always use the exact order |
 | `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
@@ -92,7 +92,7 @@ What is proved (Lean, lean/spec/IxSpec, models written by hand after the code) a
 | the engine computes the published model | tested against ref/, probes/results/LONG-ACCURACY.md |
 
 The serial engine keeps separate keys and values for each visit. The
-40 local visits [S] each attend to 1,024 positions [S] and keep up to 1,280 in a ring. The
+40 local visits [S] each attend to 1,024 positions [S] and keep up to 1,536 in a ring. The
 8 global visits [S] keep the full sequence. Only cache addresses wrap.
 Time order, relative distances, and the trace format stay the same.
 
@@ -120,7 +120,7 @@ for chunks of at least 128 [S] tokens when the compact entry point is available.
 Short chunks and older libraries keep the 24-group [S] layout. Both compute
 the same query heads in the same order within each group.
 
-Prompts run in chunks of up to 256 [S] tokens (fewer when a long context needs the scratch memory). Every stage serves the whole chunk before the next stage starts, and each token has
+Prompts run in chunks of up to 512 [S] tokens (fewer when a long context or less memory needs a smaller scratch buffer). Every stage serves the whole chunk before the next stage starts, and each token has
 its own copy of the scratch regions. Chunk kernels (gemm_32, gemm_8, expert_*_16, expert_*_8) use Apple's 8x8 matrix instruction.
 One-token kernels add in the same order, which is written down in kernels/common.h and measured in probes/chunk-mm. Attention is the exception: prompts use the matrix units (attention_matrix.metal), for any chunk size, and written tokens use the order of common.h.
 So the chunk size must not change a single bit, but reading a token and writing it can differ in the last bits. `IX_EXACT=1` uses one order for both.
@@ -128,9 +128,10 @@ Check that after touching any kernel:
 
 ~~~sh
 IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=256 build/ix state MODEL IDS b.bin && cmp a.bin b.bin
+IX_CHUNK=1 build/ix state MODEL IDS a.bin && IX_CHUNK=512 build/ix state MODEL IDS c.bin && cmp a.bin c.bin
 ~~~
 
-Use a prompt longer than 1,280 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
+Use a prompt longer than 1,536 tokens too, so the local ring wraps. This is also the condition the drafting proof needs
 (verify_eq_gen in lean/spec/IxSpec/NoLoss.lean). For the matrix products it is
 proved: lean/spec/IxSpec/SumOrder.lean shows that grouping columns by 4 or by 8 gives the same value whatever the rounding, given two
 measured facts (the matrix instruction is a left-to-right chain, the compiler keeps the written order). For experts it also needs

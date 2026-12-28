@@ -236,7 +236,7 @@ kernel void swiglu_chunk(device const float *h [[buffer(0)]], device const float
 // Up to 16 users of one expert. An item is token * 8 + slot. Empty places repeat the last item.
 struct Tile { uint expert, count, item[16]; };
 // Classes 1, 2 and 3 hold at most one tile per expert, so SPAN places each. Full tiles (class 0) come after them:
-// at most (2048 + 128 * 7) / 16 = 184 for a chunk of 256 tokens. Engine.swift computes the same bound.
+// at most (4096 + 128 * 7) / 16 = 312 for a chunk of 512 tokens. Engine.swift computes the same bound.
 constant uint SPAN = 128;
 
 // The short check has at most eight tokens, each with eight distinct picks.
@@ -329,27 +329,20 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
                          device uint *grid [[buffer(2)]], constant uint2 &a [[buffer(3)]],  // tokens, stride
                          uint group [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {
     uint e = group * 32 + lane;
-    // The router picks distinct experts for each token. Each (token, expert)
-    // therefore owns a nibble: a presence bit and the three-bit slot.
-    // Pack eight tokens per word, up to 256 tokens in a chunk.
-    threadgroup atomic_uint slots[32][128];
-    uint blocks = (a.x + 7) / 8;
-    for (uint b = 0; b < blocks; b++) atomic_store_explicit(&slots[b][e], 0, memory_order_relaxed);
+    // Presence bit per (token, expert): 512 tokens pack into 16 words per expert (8 KiB).
+    threadgroup atomic_uint bits[16][128];
+    uint blocks = (a.x + 31) / 32;
+    for (uint b = 0; b < blocks; b++) atomic_store_explicit(&bits[b][e], 0, memory_order_relaxed);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint i = e; i < a.x * 8; i += 128) {
         uint token = i / 8, slot = i % 8, expert = ids[token * a.y + slot];
-        if (expert < 128) {
-            uint bits = (8u | slot) << (4 * (token % 8));
-            atomic_fetch_or_explicit(&slots[token / 8][expert], bits, memory_order_relaxed);
-        }
+        if (expert < 128)
+            atomic_fetch_or_explicit(&bits[token / 32][expert], 1u << (token % 32), memory_order_relaxed);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-
     uint users = 0;
-    for (uint b = 0; b < blocks; b++) {
-        uint choices = atomic_load_explicit(&slots[b][e], memory_order_relaxed);
-        users += popcount(choices & 0x88888888u);
-    }
+    for (uint b = 0; b < blocks; b++)
+        users += popcount(atomic_load_explicit(&bits[b][e], memory_order_relaxed));
     uint left = users % 16, last = left > 8 ? 0 : left > 4 ? 1 : left > 2 ? 2 : 3;
     uint4 mine = uint4(users / 16, 0, 0, 0);
     // In a check of at most 8 tokens a tile for 8 users is slower than two narrow ones.
@@ -368,14 +361,15 @@ kernel void plan_experts(device const uint *ids [[buffer(0)]], device Tile *tile
         total += need[g];
     }
 
-    // Consume the lowest occupied nibble first to preserve token order.
+    // Consume the lowest token first to preserve token order.
     uint k = 0;
     for (uint b = 0; b < blocks; b++) {
-        uint choices = atomic_load_explicit(&slots[b][e], memory_order_relaxed);
+        uint choices = atomic_load_explicit(&bits[b][e], memory_order_relaxed);
         while (choices) {
-            uint shift = ctz(choices) & ~3u;
-            uint token = b * 8 + shift / 4, slot = (choices >> shift) & 7;
-            choices &= ~(15u << shift);
+            uint token = b * 32 + ctz(choices);
+            choices &= choices - 1;
+            uint slot = 0;
+            for (uint s = 0; s < 8; s++) if (ids[token * a.y + s] == e) { slot = s; break; }
             uint width = split ? 4 : 16, place = k % width;
             device Tile &t = tiles[split ? (k < 4 ? first[2] : left > 6 ? first[2] + 1 : first[3])
                                          : k / 16 < mine[0] ? first[0] + k / 16 : first[last]];

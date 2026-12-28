@@ -1,0 +1,30 @@
+830 stages, 12.77 ms for the whole step, 3 or more samples per stage
+     ms    n  mean us     +-  groups  stage
+  4.066   88     46.2    8.3    4608  expert_nvfp4
+  1.186   48     24.7   11.9    1152  windowed_wo
+  1.136   40     28.4   11.0    2764  wq_du wk_dv wv_dv wr_du attn_sink_proj
+  0.990   48     20.6    9.8    1560  attention_ungated gate_attn
+  0.936   44     21.3   14.7       1  attn_res_norm
+  0.841   48     17.5   10.2      27  controller_up
+  0.642    1    642.0    nan  200058  head_screen5f
+  0.602   48     12.5   11.0       9  epilogue
+  0.522    8     65.3    9.6    4608  expert_mxfp8
+  0.518    8     64.8   31.6    2796  wq_du wk_dv wv_dv wr_du attn_sink_proj k_sconv_proj v_sconv_proj
+  0.497   48     10.3    8.2      24  apply_gate
+  0.444   48      9.3    6.1       1  route
+  0.416   48      8.7    7.4       3  pair_norm
+  0.326   24     13.6    6.9      32  mlp.down
+  0.209   52      4.0   12.0       1  attn_res
+  0.154   48      3.2    9.6      36  swiglu
+  0.084    1     83.5    nan      -1  head_gather
+  0.073    4     18.2   10.9       2  quant_mxfp8
+  0.062    1     62.0    nan       1  head_hnorm
+  0.052   24      2.2   12.9      96  attn.down k.down v.down
+  0.026    1     26.3    nan     128  head_reduce_max
+  0.023    4      5.7   18.3      65  gate quant_mxfp8
+ -0.000    1     -0.2    nan       0  
+ -0.012   44     -0.3   14.0       8  quant_nvfp4
+ -0.029    1    -29.3    nan     128  head_compact
+ -0.044    1    -43.6    nan      -1  head_full_fallback
+ -0.417   44     -9.5   12.3      65  gate quant_nvfp4
+ -0.537   54     -9.9   10.1       1  rms_norm

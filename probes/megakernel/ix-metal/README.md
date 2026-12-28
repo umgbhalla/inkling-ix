@@ -1,5 +1,14 @@
 # attn_res / attn_res_norm multi-threadgroup probe
 
+## Recorded warm stay-alive result (ix-lean #1409)
+
+`probes/results/clean/MK-grid-barrier-warm`, two runs: 0 wrong values, 0 timeouts, all
+40 groups in at every barrier (1194/1194 per run). Warm real-stage delta at N=200 was
+0.82 and 0.27 us per stage; empty 0.76 and 0.46 us. The earlier not-faster result was a
+cold clock; the warm result is faster. 781 barriers times 0.27-0.82 us gives at most
+0.2-0.6 ms per token [E]. The stay-alive ceiling is 2-5% end-to-end [E], so this work is
+stopped; no engine code.
+
 Pre-check: `probes/results/ENGINE-ATTRES-BCAST.md` broadcast reductions/softmax inside
 one 768-thread group; `ENGINE-BANKRES.md` fused two bank queries and lost;
 `ENGINE-ATTN-NORM.md` fused attn_res+rms_norm into one group and gained 0.25 ms;
@@ -41,6 +50,25 @@ stages are 8.3 us (nvfp4) and 9.6 us (mxfp8) [M], while the hot-loop quantisers 
 2.4 and 6.0 us [M].
 
 ## Next probe: small-kernel chain cost
+
+## Grid-barrier persistent probe (awaiting loop review)
+
+`grid_barrier_probe.metal` / `grid_barrier_probe.swift`: one dispatch of 40
+threadgroups x 32 threads keeps 40 groups alive for N = 2, 20, 200 dependent stages.
+Barrier: monotonic per-run `count`/`generation` atomics (state indices 0..5), device
+fence (`atomic_thread_fence(mem_flags::mem_device, memory_order_seq_cst,
+thread_scope_device)`), bounded `for (spins=0; spins<spin_limit; spins++)` wait; on
+exhaustion sets `failed=1` and leaves. `threadgroup_barrier` brackets the grid barrier;
+only thread 0 touches atomic state and writes one threadgroup `keep_going` bool that all
+threads branch on. Kinds: empty neighbor-ring exchange, and real `sum_experts_row`
+arithmetic split over threads with per-stage group rotation. Separate-dispatch arm
+encodes the same 200 stages as 200 dispatches with `memoryBarrier(buffers)` in one
+concurrent encoder. Compare every stage history float bit pattern to the CPU sequence,
+report entered/passed/timeouts/failed and us/stage for both, with a 50 ms GPU-per-command
+-buffer guard. `warm_load.metal` reads 64 MiB per dispatch in its own command buffers,
+calibrated to ~30 ms, run before each paired round; persistent and separate alternate
+order per round, 6 rounds default. Defaults: rounds=6, spin_limit=10000. Run only after
+ix-lean approval.
 
 ## Small-kernel chain result: pipeline switching killed [M]
 
@@ -98,3 +126,73 @@ Run only after ix-lean grants the GPU slot:
 
     probes/megakernel/ix-metal/build/engine_like_probe \
         probes/megakernel/ix-metal/build/attn_res_split.metallib all
+
+## NVFP4 expert read-only control: result [M]
+
+Earlier receipt `MK-expert-read` is **INVALID**. The first build called `makeCheck` for
+both widths before either timing loop, and both calls wrote the shared `distinctBuf`,
+`tilesBuf` and `gridBuf`. Width 4 overwrote width 8's job list before width 8 ran, so
+the width-8 rows reported 8.6-9.0 ms and ~615-681 GB/s with 148,608 read rows and 73,728
+real rows zero. Do not use those numbers. ix-lean found and fixed this (#1434): the
+probe now fills the job buffers right before each width's own runs, and validation fails
+if any expected row is zero or non-finite.
+
+Valid receipts: `probes/results/clean/MK-expert-read-fixed`, 2 clean runs (`rounds=5`)
+[M]:
+
+| width | distinct total (mean) | tiles total (mean) | read GB | real GB | read ms run1/run2 | real ms run1/run2 | read GB/s run1/run2 | real GB/s run1/run2 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 1184 (26.91) | 1355 (30.80) | 5.303 | 6.069 | 10.878 / 10.974 | 15.264 / 15.275 | 487.5 / 483.2 | 397.6 / 397.3 |
+| 4 | 811 (18.43) | 811 (18.43) | 3.632 | 3.632 | 7.686 / 7.667 | 8.965 / 8.890 | 472.6 / 473.8 | 405.2 / 408.6 |
+
+Both runs reported `READ_CHECK zero=0 nonFinite=0` and `REAL_CHECK zero=0 nonFinite=0`
+at both widths [M]. Total GPU was 493.5 and 505.3 ms, under the 700 ms budget [M].
+Width-8 read median is about 10.9 ms, under the 12.5 ms kill rule; the measured read
+floor sits about 4.3 ms below the real expert kernels at width 8 and about 1.25 ms below
+at width 4 [M].
+
+Design of `expert_read_probe.metal` / `expert_read_probe.swift`: probe-only lower-bound
+control for the 44 NVFP4 layer visits of a check. It reads each distinct expert once per
+visit: w13 and w2 4-bit codes and E4M3 scales from the real Instruct checkpoint, using
+the same row grouping as today's thin kernels (`THIN_ROWS=8`, 288 groups of 32 threads
+per expert). Each load feeds a cheap XOR/sum stored to an output buffer so it cannot be
+removed. `read_w13` and `read_w2` run as separate stages in one concurrent encoder with
+a `memoryBarrier(scope: .buffers)` barrier between them and after the visit stage, like
+the engine's expert stages. The same arm runs today's real `expert_nvfp4_{8,4,2}` kernels
+on the same job list (engine tile layout `[16,8,4,2]` at `[3,0,1,2]*SPAN`, engine
+indirect grid, by the engine's `active.count > width/2` rules) with the exact scratch
+stride and offsets for cap 263 (`arenaBytes=1603584`, stride `400896` floats).
+
+Routes are the first 44 (`NVFP4`) visits of the recorded problem-0 check in
+`../inkling-ix-perf/drafters/narrow/raw/ixnv-stage-a2.out` (start 136, cap 263); the
+last 4 visits (layers 20-23) are MXFP8 and excluded. `routes8.txt` and `routes4.txt` have
+48 lines each; the probe uses lines 0..43 and checks layer order prelude 0-5, core
+6-17 x3, coda 18-19. Widths 8 and 4 run in the same process, alternating read/real order
+per round, with a 64 MiB calibrated warm load first and before each paired round.
+
+Max GPU budget is 0.7 s per run (all warm calibration, warm loads and timed arms are
+summed in `TOTAL_GPU_MS`; the probe exits nonzero if over 700 ms). Default 3 rounds; the
+valid receipts used 5 rounds. Kill rule: width-8 median read-only time > 12.5 ms prints
+`KILL_READ_OVER_12_5_MS`. Output checks require finite read sums, nonzero read sums and
+nonzero finite real rows; any zero expected row now fails the run.
+
+Build inside this folder only, low priority:
+
+    bash probes/megakernel/ix-metal/build.sh
+
+Run only after ix-lean grants the GPU slot (about 0.3-0.5 s GPU expected [E]):
+
+    probes/megakernel/ix-metal/build/expert_read_probe \
+        ~/models/Inkling-2-Mini-Instruct/model-00001-of-00001.safetensors \
+        engine/build-instruct/ix.metallib \
+        probes/megakernel/ix-metal/build/expert_read_probe.metallib \
+        probes/megakernel/ix-metal/routes8.txt \
+        probes/megakernel/ix-metal/routes4.txt 3
+
+SHA-256 (`[M]` at build after the fix):
+- `expert_read_probe.metal` `55f942bec61652a0b1d44455ec61a38ab9ae819dc29c6ba8f4efb93a60b5aeb0`
+- `expert_read_probe.swift` `49bc406a5352b926126773e4db28cdff699bb3ca9328ebf25f3bec22e707a086`
+- `routes8.txt` `feb52039f0ba4459bc6b4beef672a6ab20e6c50fffe2d241c872328ca162cde4`
+- `routes4.txt` `775d3a0a170466213936b68f861502a80e0a7805396cc3d4ea0b0b1bc0ceeff3`
+- `build/expert_read_probe.metallib` `965ee149da13eaf855d8f10aa6bbf43984d0ee9b30aec2a6065c91d8287620df`
+- `build/expert_read_probe` `72b0545455f3f32417a685cf4879381374142d66918bde31094e2f96936f72b5`

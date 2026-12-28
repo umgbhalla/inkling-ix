@@ -1,0 +1,46 @@
+check8 at 1150: 33.50 ms [M], 31.75 owned by one kernel, 1.75 shared
+11.59 GB [S], 346 GB/s of 510, floor 22.73 ms, lost 10.77 ms
+
+ cost ms  floor   lost  GB/s % of 510 calls  kernel
+   4.353   0.66   3.69    77       15    48  attention_chunk
+   6.735   3.86   2.87   293       57    88  expert_nvfp4_4
+   1.180   0.00   1.18     0        0    48  plan_experts
+   1.126   0.54   0.59   243       48     8  expert_mxfp8_4
+   0.538   0.10   0.44    92       18    48  query_chunk
+   0.480   0.09   0.39    96       19   800  attn_res
+   0.403   0.03   0.37    44        9    24  gemm_step:mlp.down
+   0.430   0.06   0.37    75       15    88  quant_nvfp4_chunk
+   0.384   0.04   0.34    55       11   352  attn_res_norm
+   1.428   1.10   0.33   394       77    48  lane_step:wo_ud
+   0.309   0.00   0.31     1        0    48  route_chunk
+   0.192   0.03   0.16    82       16    48  residual
+   0.194   0.04   0.15   105       21   192  save_history
+   0.208   0.06   0.15   136       27    96  pair_norm_chunk
+   1.226   1.07   0.15   447       88    48  lane_step:wq_du
+   0.112   0.02   0.09    83       16    48  conv_static
+   0.079   0.00   0.08     0        0     8  argmax_final
+   0.080   0.01   0.07    37        7     8  quant_mxfp8_chunk
+   1.886   1.82   0.07   492       97     1  gemm_step:unembed
+   0.418   0.36   0.05   445       87    48  lane_step:wv_dv
+   0.083   0.03   0.05   203       40   110  rms_norm_chunk
+   0.126   0.08   0.04   338       66    48  swiglu_chunk
+   0.398   0.36   0.03   467       92    48  lane_step:wk_dv
+   0.045   0.01   0.03   149       29    48  kv_store
+   0.167   0.15   0.02   449       88    48  lane_step:wr_du
+   0.018   0.00   0.01     -        -     8  gemm_step:k_sconv_proj
+   0.026   0.02   0.01   343       67    48  gemm_thin8:attn_sink_proj
+   0.039   0.03   0.00   456       89    24  gemm_step:k.down
+   0.007   0.00   0.00     -        -     8  gemm_step:v_sconv_proj
+   0.002   0.00   0.00     -        -     8  embed
+   0.000   0.00  -0.00     -        -     8  expert_mxfp8_8
+   0.000   0.00  -0.00     -        -    88  expert_nvfp4_8
+   0.000   0.00  -0.00     -        -     8  gemv
+   1.068   1.07  -0.01   513      101    48  lane_step:gate_attn
+   0.000   0.01  -0.01     -        -     8  argmax_part
+   0.000   0.03  -0.03     -        -    24  gemm_step:attn.down
+   0.000   0.03  -0.03     -        -    24  gemm_step:v.down
+   0.010   0.06  -0.05     -        -    48  sum_experts_chunk
+   0.000   0.06  -0.06     -        -    48  gemm_step:gate
+   0.614   0.93  -0.32   772      151   768  controller_up
+   0.866   1.75  -0.88  1028      202     8  expert_mxfp8_2
+   6.521   8.18  -1.66   640      125    88  expert_nvfp4_2

@@ -1,0 +1,165 @@
+--- a/engine/Engine.swift
++++ b/engine/Engine.swift
+@@ -360,17 +360,18 @@
+         enc = cb.makeComputeCommandEncoder(descriptor: pass)!
+     }
+ 
+-    private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true) {
++    private func gemv(_ matrix: String, _ x: Ref, _ y: Ref, rows: Int, cols: Int = H, round: Bool = true, gateSigmoid: Bool = false) {
+         profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
+         if active.count == 1 {
+             if let layout, let z = layout.matrices[matrix] {
+                 let data = (layout.compact,z.compact)
+-                bind("windowed", [data,x,y], (UInt32(cols),UInt32(round ? 1 : 0),UInt32(z.packed)), token: 0)
++                bind("windowed", [data,x,y], (UInt32(cols),UInt32(gateSigmoid ? 2 : (round ? 1 : 0)),UInt32(z.packed)), token: 0)
+                 enc.setBuffer(layout.map,offset:z.map,index:4)
+                 enc.dispatchThreadgroups(MTLSize(width:rows/2,height:1,depth:1),
+                     threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
+                 return
+             }
++            precondition(!gateSigmoid)
+             return groups("gemv", [weight(matrix), x, y], SIMD2<UInt32>(UInt32(cols), round ? 1 : 0), rows / 2, by: 32)
+         }
+         if active.count <= 8 {
+@@ -498,12 +499,22 @@
+         } else if active.count > 1 {
+             attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate ? xi[0] : nil)
+         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
+-            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil)
++            let gateFold = overlapGate && onVisit == nil
++                && layout?.matrices[a + "wo_ud.weight"] != nil
++                && pipes["windowed_wo_gated"] != nil && pipes["windowed"] != nil
++            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil, gateSigmoid: gateFold)
+             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
+                 let data = (layout.compact,z.compact)
+-                bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
+-                     (UInt32(z.cols),p,UInt32(z.packed)), token:0)
+-                enc.setBuffer(layout.map,offset:z.map,index:6)
++                if gateFold {
++                    bind("windowed_wo_gated",
++                         [data,at("attn"),at("gate"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
++                         (UInt32(z.cols),p,UInt32(z.packed)), token:0)
++                    enc.setBuffer(layout.map,offset:z.map,index:7)
++                } else {
++                    bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
++                         (UInt32(z.cols),p,UInt32(z.packed)), token:0)
++                    enc.setBuffer(layout.map,offset:z.map,index:6)
++                }
+                 enc.dispatchThreadgroups(MTLSize(width:H/2,height:1,depth:1),
+                     threadsPerThreadgroup:MTLSize(width:32,height:1,depth:1))
+             } else {
+@@ -578,7 +589,7 @@
+ 
+     /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
+     /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
+-    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil) {
++    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil, gateSigmoid: Bool = false) {
+         let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
+         let room = (cap + KVLayout.block - 1) / KVLayout.block
+         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
+@@ -603,8 +614,9 @@
+         }
+         if let gateInput {
+             precondition(owners.count == 1 && blocks(owners[0]) == 1 && active.count == 1)
+-            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072)
++            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072, gateSigmoid: gateSigmoid)
+             then()
++            if gateSigmoid { return }
+             groups("apply_gate", [at("attn"), at("gate")], none, 24, by: 32)
+             return then()
+         }
+--- a/engine/kernels/whole.metal
++++ b/engine/kernels/whole.metal
+@@ -68,7 +68,9 @@
+     if (lane == 0) {
+         float total = 0;
+         for (uint i = 0; i < 16; i++) total += part[tid + i];
+-        y[map[row].target] = args.round ? bf(total) : total;
++        if (args.round == 2) y[map[row].target] = sigmoid(bf(total));
++        else if (args.round == 1) y[map[row].target] = bf(total);
++        else y[map[row].target] = total;
+     }
+ }
+ 
+@@ -118,3 +120,81 @@
+ template [[host_name("windowed_wo")]] kernel void wo_window<true>(
+     device const ushort4 *, device const float4 *, device float *, device const ushort4 *,
+     device float *, constant WindowArgs &, device const Row *, uint, uint);
++
++
++// Gated wo_window: sg holds sigmoid(bf(total)) from the late gate projection.
++inline float4 gate_wo_x(float4 o, float4 g) {
++    return float4(bf(o.x * g.x), bf(o.y * g.y), bf(o.z * g.z), bf(o.w * g.w));
++}
++
++template <bool Packed>
++kernel void wo_window_gated(device const ushort4 *data [[buffer(0)]],
++                            device const float4 *x [[buffer(1)]],
++                            device const float4 *sg [[buffer(2)]],
++                            device float *hist [[buffer(3)]],
++                            device const ushort4 *taps [[buffer(4)]],
++                            device float *y [[buffer(5)]],
++                            constant WindowArgs &args [[buffer(6)]],
++                            device const Row *map [[buffer(7)]],
++                            uint group [[threadgroup_position_in_grid]],
++                            uint tid [[thread_index_in_simdgroup]]) {
++    uint lane = tid % 16, row = group * 2 + tid / 16;
++    uint hh = tid / 16;
++    threadgroup float part[32];
++    float s = 0;
++    if (Packed && row < args.packed) {
++        device const Block *blocks = reinterpret_cast<device const Block *>(data) + row * (args.cols / 16);
++        ushort base = ushort(map[row].base);
++        for (uint i = lane; i < args.cols / 16; i += 16) {
++            uint k = i * 4 + hh * 2;
++            float4 va = gate_wo_x(x[k], sg[k]);
++            float4 vb = gate_wo_x(x[k + 1], sg[k + 1]);
++            float4 oa = simd_shuffle_xor(va, ushort(16));
++            float4 ob = simd_shuffle_xor(vb, ushort(16));
++            float4 x0 = hh == 0 ? va : oa;
++            float4 x1 = hh == 0 ? vb : ob;
++            float4 x2 = hh == 0 ? oa : va;
++            float4 x3 = hh == 0 ? ob : vb;
++            Words v = decode(blocks[i], base);
++            s = chain(s, x0, widen(v.value[0]));
++            s = chain(s, x1, widen(v.value[1]));
++            s = chain(s, x2, widen(v.value[2]));
++            s = chain(s, x3, widen(v.value[3]));
++        }
++    } else {
++        uint offset = Packed ? raw_start(row, args) : row * (args.cols / 4);
++        device const ushort4 *w = data + offset + lane * 4;
++        for (uint bb = 0; bb < args.cols / 4; bb += 64) {
++            uint k = lane * 4 + bb + hh * 2;
++            float4 va = gate_wo_x(x[k], sg[k]);
++            float4 vb = gate_wo_x(x[k + 1], sg[k + 1]);
++            float4 oa = simd_shuffle_xor(va, ushort(16));
++            float4 ob = simd_shuffle_xor(vb, ushort(16));
++            float4 x0 = hh == 0 ? va : oa;
++            float4 x1 = hh == 0 ? vb : ob;
++            float4 x2 = hh == 0 ? oa : va;
++            float4 x3 = hh == 0 ? ob : vb;
++            s = chain(s, x0, widen(w[bb + 0]));
++            s = chain(s, x1, widen(w[bb + 1]));
++            s = chain(s, x2, widen(w[bb + 2]));
++            s = chain(s, x3, widen(w[bb + 3]));
++        }
++    }
++    part[tid] = s;
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (lane == 0) {
++        uint c = map[row].target;
++        float total = 0;
++        for (uint i = 0; i < 16; i++) total += part[tid + i];
++        float now = bf(total);
++        hist[(args.round % PAST) * H + c] = now;
++        float4 t = widen(taps[c]);
++        float dot = conv4(t, hist[((args.round - 3) % PAST) * H + c],
++                          hist[((args.round - 2) % PAST) * H + c],
++                          hist[((args.round - 1) % PAST) * H + c], now);
++        y[c] = bf((dot + now) / sqrt(5.0f));
++    }
++}
++template [[host_name("windowed_wo_gated")]] kernel void wo_window_gated<true>(
++    device const ushort4 *, device const float4 *, device const float4 *, device float *,
++    device const ushort4 *, device float *, constant WindowArgs &, device const Row *, uint, uint);

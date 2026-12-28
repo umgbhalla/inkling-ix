@@ -1,0 +1,40 @@
+plain at 57: 13.03 ms [M], 11.92 owned by one kernel, 1.11 shared
+4.45 GB [S], 341 GB/s of 510, floor 8.72 ms, lost 4.31 ms
+
+ cost ms  floor   lost  GB/s % of 510 calls  kernel
+   3.783   3.11   0.67   419       82    88  expert_nvfp4
+   0.541   0.01   0.53     7        1    88  quant_nvfp4
+   0.494   0.01   0.48    12        2   100  attn_res
+   0.400   0.01   0.39     7        1    44  attn_res_norm
+   0.268   0.00   0.27     0        0    48  route
+   1.287   1.09   0.20   433       85    48  windowed_wo
+   0.188   0.00   0.18    13        3   110  rms_norm
+   0.177   0.01   0.17    20        4    96  pair_norm
+   0.196   0.03   0.17    74       15    24  gemv:mlp.down
+   0.268   0.12   0.15   221       43    96  controller_up
+   0.161   0.02   0.14    52       10    48  epilogue
+   0.097   0.00   0.09    18        4    48  apply_gate
+   0.087   0.03   0.06   168       33    24  gemv:k.down
+   0.049   0.00   0.05     8        1     8  quant_mxfp8
+   0.036   0.00   0.04     0        0     1  head_pick
+   0.551   0.52   0.03   478       94     8  expert_mxfp8
+   0.015   0.00   0.01     -        -     1  head_reduce_max
+   1.070   1.06   0.01   505       99    48  windowed:wq_du
+   0.363   0.35   0.01   498       98    48  windowed:wk_dv
+   0.361   0.36   0.01   502       98    48  windowed:wv_dv
+   0.016   0.01   0.01     -        -    48  swiglu
+   0.000   0.00  -0.00     -        -     1  head_full_fallback
+   0.000   0.00  -0.00     -        -     1  head_hnorm
+   0.000   0.00  -0.00     -        -     1  embed
+   0.000   0.00  -0.00     -        -     1  head_gather
+   0.624   0.63  -0.00   512      100     1  head_screen5f
+   0.000   0.00  -0.00     -        -     8  gemv:k_sconv_proj
+   0.000   0.00  -0.00     -        -     8  gemv:v_sconv_proj
+   0.000   0.00  -0.00     -        -     1  head_compact
+   0.134   0.14  -0.00   528      104    48  windowed:wr_du
+   0.006   0.01  -0.01     -        -    48  gemv:attn_sink_proj
+   0.020   0.03  -0.01     -        -    24  gemv:attn.down
+   0.011   0.03  -0.02     -        -    24  gemv:v.down
+   0.000   0.03  -0.03     -        -    48  attention_ungated
+   0.014   0.06  -0.04     -        -    48  gemv:gate
+   0.698   1.06  -0.36   774      152    48  windowed:gate_attn

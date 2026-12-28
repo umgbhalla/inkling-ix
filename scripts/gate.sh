@@ -4,7 +4,7 @@
 # EXTRA adds what the change touches, comma separated, or all:
 #   chunks   every step size (expert planner, chunk code)     far      4,865 tokens (attention)
 #   lanes    three texts at once                              copy     copy drafting
-#   kernels  matrix kernels against scalar sums            exact    the mode IX_EXACT=1
+#   kernels  matrix kernels, expert planners               exact    the mode IX_EXACT=1
 #   scripts/gate.sh MODEL.safetensors [BUILD_DIR] [DFLASH2.safetensors]      BUILD_DIR holds ix and ix.metallib, default engine/build
 # With the third argument it also checks the neural drafter. For Instruct: BUILD_DIR engine/build-instruct.
 # REST=12 waits that many seconds before each run, so that the Mac stays cool.
@@ -76,5 +76,7 @@ fi
 if wants kernels; then
 (cd probes/chunk-mm && taskpolicy -b nice -n 19 swiftc -O -j 2 verify.swift -o "$TMP/verify" 2>"$TMP/swift.log") || cat "$TMP/swift.log"
 run X=1 -- "$TMP/verify" "$BUILD/ix.metallib" >"$TMP/v"; rg -q '\b0 mismatches' "$TMP/v"; say $? "kernels against scalar sums: $(tail -1 "$TMP/v")"
+(cd probes/chunk-mm && taskpolicy -b nice -n 19 swiftc -O -j 2 plan.swift -o "$TMP/plan" 2>"$TMP/swift.log") || cat "$TMP/swift.log"
+run X=1 -- "$TMP/plan" "$BUILD/ix.metallib" >"$TMP/p"; rg -q ' 0 failures' "$TMP/p"; say $? "expert planners against a plan made on the CPU: $(tail -1 "$TMP/p")"
 fi
 exit $bad

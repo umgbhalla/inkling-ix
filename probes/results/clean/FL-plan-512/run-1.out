@@ -1,0 +1,5 @@
+collision GPU counts [M] [136, 8, 0, 0] wrong records or dimensions [M] 0
+collision, rowpair GPU counts [M] [136, 8, 0, 0] wrong records or dimensions [M] 0
+maximum GPU counts [M] [312, 0, 0, 0] wrong records or dimensions [M] 0
+maximum, rowpair GPU counts [M] [312, 0, 0, 0] wrong records or dimensions [M] 0
+2132784 routed items, peak 312 wide records, 0 failures [M]

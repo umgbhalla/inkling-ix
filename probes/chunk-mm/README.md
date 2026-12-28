@@ -59,8 +59,9 @@ done
 - `verify.swift` checks the production library against independent scalar
   sums, including carries, rounding ties, both head paths and partial
   tiles. A close token decision catches an obsolete head reduction.
-- `plan.swift` checks the planner for all expert widths. The maximum case
-  fills 184 wide records [M]. A second case would overlap 8 records [M]
+- `plan.swift` checks both planners for all expert widths and every step
+  size from 2 to 512 tokens. The maximum case
+  fills 312 wide records [M]. A second case would overlap 8 records [M]
   if the smaller classes still started at slot 128 [S] after the wide class.
 
 ## Measurements

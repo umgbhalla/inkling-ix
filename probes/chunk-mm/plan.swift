@@ -1,4 +1,4 @@
-// Check the actual plan_experts kernel before letting an indirect dispatch consume its output.
+// Check the actual planners, plan_experts and plan_rowpair, before letting an indirect dispatch consume its output.
 // Run under ixprobe with the engine library built from the same revision.
 import Foundation
 import Metal
@@ -10,13 +10,15 @@ func fail(_ message: String) -> Never {
 guard CommandLine.arguments.count == 2 else { fail("usage: plan PATH/ix.metallib") }
 let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!
 let lib = try device.makeLibrary(URL: URL(fileURLWithPath: CommandLine.arguments[1]))
-guard let kernel = lib.makeFunction(name: "plan_experts") else { fail("missing plan_experts") }
-let pipe = try device.makeComputePipelineState(function: kernel)
+let planners = try ["plan_experts", "plan_rowpair"].map { name in
+    guard let kernel = lib.makeFunction(name: name) else { fail("missing \(name)") }
+    return (name: name, pipe: try device.makeComputePipelineState(function: kernel))
+}
 guard lib.functionNames.contains("expert_nvfp4_16") && lib.functionNames.contains("expert_nvfp4_2") else {
     fail("This library predates the four expert widths.")
 }
 
-let experts = 128, slots = 8, words = 18, pitch = 32, limit = 256
+let experts = 128, slots = 8, words = 18, pitch = 32, limit = 512
 let widths = [16, 8, 4, 2]
 // Same layout as Engine. Only the widest class can have multiple records per expert.
 let starts = [3 * experts, 0, experts, 2 * experts]
@@ -41,6 +43,9 @@ func shuffled(_ count: Int) -> [[Int]] {
 // record by repeating its final user. Compare payloads as well as grid counts.
 var bad = 0, checked = 0, peak = 0
 func check(_ name: String, _ tokens: [[Int]]) throws {
+    for planner in planners { try check(name, tokens, planner.pipe, pair: planner.name == "plan_rowpair") }
+}
+func check(_ name: String, _ tokens: [[Int]], _ pipe: MTLComputePipelineState, pair: Bool) throws {
     var ids = [UInt32](repeating: .max, count: tokens.count * pitch)
     var lists = [[UInt32]](repeating: [], count: experts)
     for (t, row) in tokens.enumerated() {
@@ -52,8 +57,8 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
     }
     var plan = [[[UInt32]]](repeating: [], count: widths.count)
     for (expert, items) in lists.enumerated() {
-        // Steps of at most 8 tokens cut 5 to 8 users into 4 and the rest.
-        let most = tokens.count <= 8 && items.count > 4 ? 4 : 16
+        // plan_experts cuts 5 to 8 users into 4 and the rest in steps of at most 8 tokens.
+        let most = !pair && tokens.count <= 8 && items.count > 4 ? 4 : 16
         for start in stride(from: 0, to: items.count, by: most) {
             let users = Array(items[start..<min(start + most, items.count)])
             let c = widths.lastIndex(where: { $0 >= users.count })!
@@ -63,11 +68,11 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
     }
     // Extra sentinel space lets a mismatched host and library report a failure safely.
     let tiles = buffer(Array(repeating: .max, count: words * 4 * 256))
-    let grid = buffer(Array(repeating: .max, count: 12))
+    let grid = buffer(Array(repeating: .max, count: 12)), pairGrid = buffer(Array(repeating: .max, count: 12))
     let cb = queue.makeCommandBuffer()!, enc = cb.makeComputeCommandEncoder()!
     enc.setComputePipelineState(pipe)
     let args = buffer([UInt32(tokens.count), UInt32(pitch)])
-    for (i, b) in [buffer(ids), tiles, grid, args].enumerated() { enc.setBuffer(b, offset: 0, index: i) }
+    for (i, b) in ([buffer(ids), tiles, grid] + (pair ? [pairGrid] : []) + [args]).enumerated() { enc.setBuffer(b, offset: 0, index: i) }
     enc.dispatchThreadgroups(MTLSize(width: 1, height: 1, depth: 1),
                              threadsPerThreadgroup: MTLSize(width: experts, height: 1, depth: 1))
     enc.endEncoding()
@@ -75,6 +80,7 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
     cb.waitUntilCompleted()
     if let error = cb.error { throw error }
     let header = grid.contents().assumingMemoryBound(to: UInt32.self)
+    let pairHeader = pairGrid.contents().assumingMemoryBound(to: UInt32.self)
     let records = tiles.contents().assumingMemoryBound(to: UInt32.self)
     var wrong = 0
     var used = Set<Int>()
@@ -84,6 +90,8 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
         }
         let shape = [2304 / (widths[c] >= 8 ? 16 : 8), group.count, 1]
         for i in 0..<3 where header[3 * c + i] != shape[i] { wrong += 1 }
+        let pairShape = [2304 / (widths[c] >= 8 ? 32 : 8), group.count, 1]
+        for i in 0..<3 where pair && pairHeader[3 * c + i] != pairShape[i] { wrong += 1 }
         for (j, tile) in group.enumerated() {
             let index = starts[c] + j
             guard index < reserved, used.insert(index).inserted else {
@@ -98,7 +106,7 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
         if (0..<words).contains(where: { records[index * words + $0] != .max }) { wrong += 1 }
     }
     if wrong > 0 || name == "collision" || name == "maximum" {
-        print("\(name) GPU counts [M]", widths.indices.map { header[3 * $0 + 1] },
+        print("\(name)\(pair ? ", rowpair" : "") GPU counts [M]", widths.indices.map { header[3 * $0 + 1] },
               "wrong records or dimensions [M]", wrong)
     }
     peak = max(peak, plan[0].count)
@@ -107,9 +115,9 @@ func check(_ name: String, _ tokens: [[Int]]) throws {
 }
 
 try check("collision", groups([25, 25, 9, 5] + Array(repeating: 16, count: 12)))
-try check("maximum", groups(Array(repeating: 25, count: 7) + Array(repeating: 9, count: 9)))
+try check("maximum", groups(Array(repeating: 41, count: 7) + Array(repeating: 25, count: 9)))
 try check("tails", groups(Array(1...16)))
-try check("concentrated", groups([256]))
+try check("concentrated", groups([limit]))
 // All tokens pick the same experts. This maximizes the width of each
 // selected tile and exercises both sides of every host dispatch cutoff.
 for n in 2...9 { try check("shared-\(n)", groups([n])) }

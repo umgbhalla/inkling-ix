@@ -1,0 +1,20 @@
+BYTE_MATCH res2 order=old_first true bytes=18432
+BYTE_MATCH res2 order=new_first true bytes=18432
+CASE res2 order=old_first old_us=26.053 new_us=24.178 speedup=1.078x
+CASE res2 order=new_first old_us=26.072 new_us=24.189 speedup=1.078x
+CASE res2 overall old_us=26.053 new_us=24.189 speedup=1.077x
+BYTE_MATCH res3 order=old_first true bytes=27648
+BYTE_MATCH res3 order=new_first true bytes=27648
+CASE res3 order=old_first old_us=29.965 new_us=26.843 speedup=1.116x
+CASE res3 order=new_first old_us=29.919 new_us=26.940 speedup=1.111x
+CASE res3 overall old_us=29.949 new_us=26.892 speedup=1.114x
+BYTE_MATCH norm_add order=old_first true bytes=9216
+BYTE_MATCH norm_add order=new_first true bytes=9216
+CASE norm_add order=old_first old_us=21.896 new_us=21.474 speedup=1.020x
+CASE norm_add order=new_first old_us=21.796 new_us=21.535 speedup=1.012x
+CASE norm_add overall old_us=21.845 new_us=21.481 speedup=1.017x
+BYTE_MATCH norm_noadd order=old_first true bytes=9216
+BYTE_MATCH norm_noadd order=new_first true bytes=9216
+CASE norm_noadd order=old_first old_us=21.696 new_us=21.279 speedup=1.020x
+CASE norm_noadd order=new_first old_us=21.624 new_us=21.356 speedup=1.013x
+CASE norm_noadd overall old_us=21.691 new_us=21.306 speedup=1.018x

@@ -1,0 +1,8 @@
+probe=MK-stage-chain run=1 clean=1 reasons=none
+cmd=probes/megakernel/ix-metal/build/stage_chain_probe probes/megakernel/ix-metal/build/attn_res_split.metallib probes/megakernel/ix-metal/build/quant_probe.metallib probes/megakernel/ix-metal/build/stage_chain.metallib
+wall_s=0.589
+pre_load=1.96 pre_gpu=0 post_load=1.96 post_gpu=0 max_other_cpu=34.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=290988144 after=290987976
+leases=gpu,mem
+gpu_clock=

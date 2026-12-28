@@ -11,6 +11,11 @@ __pycache__/
 *.dSYM/
 *.gputrace/
 probes/.bin/
+/probes/megakernel/**/build/
+/probes/megakernel/ix-astra/gate
+/probes/megakernel/ix-astra/chains/chains
+/probes/megakernel/ix-astra/swiglu/pair
+/probes/megakernel/ix-astra/pairnorm/norm
 /probes/bw
 /probes/device
 

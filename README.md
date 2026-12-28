@@ -7,7 +7,7 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 
 ## Results
 
-**The engine itself writes about 72 tokens/s, whatever the text is about.** On top of that, a small draft model guesses the next tokens and one step checks them all.
+**The engine itself writes about 75 tokens/s on short text, whatever the text is about** (the table was measured before the last gain, at about 72). On top of that, a small draft model guesses the next tokens and one step checks them all.
 A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pays off when enough guesses are right. How many are right depends on the text: math is easier to guess than an essay, so more tokens come out per step.
 
 | | Without guessing | With guessing or sharing | llama.cpp, same Mac |

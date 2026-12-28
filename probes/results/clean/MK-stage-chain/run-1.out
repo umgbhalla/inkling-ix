@@ -1,0 +1,16 @@
+ALONE rms per_stage_us=8.389
+ALONE pair per_stage_us=4.454
+ALONE route per_stage_us=3.094
+ALONE attn_norm per_stage_us=8.381
+ALONE quant_nv per_stage_us=3.484
+ALONE quant_mx per_stage_us=8.816
+ALONE heavy per_stage_us=26.983
+CHAIN AAAA stages=96 measured_us=283.6 pred_sum_us=805.3 delta_us=-521.7 delta_per_stage_us=-5.434
+CHAIN BBBB stages=96 measured_us=360.8 pred_sum_us=427.6 delta_us=-66.9 delta_per_stage_us=-0.697
+CHAIN ABAB stages=96 measured_us=295.0 pred_sum_us=616.5 delta_us=-321.5 delta_per_stage_us=-3.349
+CHAIN SIX stages=96 measured_us=539.7 pred_sum_us=585.9 delta_us=-46.2 delta_per_stage_us=-0.481
+CHAIN HEAVY_A stages=24 measured_us=320.7 pred_sum_us=424.5 delta_us=-103.7 delta_per_stage_us=-4.321
+CHAIN FRESH_ABAB stages=96 measured_us=310.2 pred_sum_us=616.5 delta_us=-306.2 delta_per_stage_us=-3.190
+REMEDY switch_rms_us=3.549 switch_pair_us=4.186
+CHAIN ABAB_SWITCH stages=96 measured_us=339.0 pred_sum_us=371.3 delta_us=-32.4 delta_per_stage_us=-0.337
+REMEDY_BYTES rms=true pair=true

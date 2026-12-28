@@ -1,0 +1,8 @@
+probe=MK-quant-loadfirst run=1 clean=0 reasons= other_cpu=100%
+cmd=probes/megakernel/ix-metal/build/quant_load_probe probes/megakernel/ix-metal/build/quant_probe.metallib all
+wall_s=0.723
+pre_load=1.73 pre_gpu=0 post_load=1.73 post_gpu=0 max_other_cpu=100
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=291020960 after=291020848
+leases=gpu,mem
+gpu_clock=

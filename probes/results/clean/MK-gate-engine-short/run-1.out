@@ -1,0 +1,12 @@
+R 1 26 base prompt 26 tokens in 0.23 s | decode 99 tokens: 73.2 tok/s, 13.65 ms wall, 13.56 ms GPU per token
+R 1 26 gate prompt 26 tokens in 0.22 s | decode 99 tokens: 75.7 tok/s, 13.21 ms wall, 13.12 ms GPU per token
+R 2 26 gate prompt 26 tokens in 0.23 s | decode 99 tokens: 75.4 tok/s, 13.26 ms wall, 13.19 ms GPU per token
+R 2 26 base prompt 26 tokens in 0.22 s | decode 99 tokens: 73.6 tok/s, 13.59 ms wall, 13.50 ms GPU per token
+R 3 26 base prompt 26 tokens in 0.23 s | decode 99 tokens: 73.4 tok/s, 13.63 ms wall, 13.54 ms GPU per token
+R 3 26 gate prompt 26 tokens in 0.23 s | decode 99 tokens: 75.9 tok/s, 13.18 ms wall, 13.09 ms GPU per token
+R 4 26 gate prompt 26 tokens in 0.22 s | decode 99 tokens: 75.8 tok/s, 13.19 ms wall, 13.11 ms GPU per token
+R 4 26 base prompt 26 tokens in 0.22 s | decode 99 tokens: 73.1 tok/s, 13.68 ms wall, 13.59 ms GPU per token
+R 5 26 base prompt 26 tokens in 0.23 s | decode 99 tokens: 73.6 tok/s, 13.58 ms wall, 13.49 ms GPU per token
+R 5 26 gate prompt 26 tokens in 0.23 s | decode 99 tokens: 76.1 tok/s, 13.14 ms wall, 13.04 ms GPU per token
+R 6 26 gate prompt 26 tokens in 0.22 s | decode 99 tokens: 75.2 tok/s, 13.30 ms wall, 13.21 ms GPU per token
+R 6 26 base prompt 26 tokens in 0.22 s | decode 99 tokens: 73.3 tok/s, 13.65 ms wall, 13.58 ms GPU per token

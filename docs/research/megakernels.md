@@ -22,6 +22,11 @@ the CPU reference. Neither comparison transfers to the Base engine. The
 slow its tested single-request workloads. Use committed tokens per wall
 second on the actual prompts, including proposal, verification and recovery.
 
+## Our own tests
+
+On 2026-12-28 we tested six ideas on the Instruct engine. One is in the engine: the gate projection beside attention.
+Results and the two open tests: [probes/megakernel](../../probes/megakernel/README.md).
+
 ## What we measured on Hyperion
 
 On M4 Max, macOS build 25F84 [M], we reran the

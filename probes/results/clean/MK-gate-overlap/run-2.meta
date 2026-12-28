@@ -1,0 +1,8 @@
+probe=MK-gate-overlap run=2 clean=0 reasons= other_cpu=100%
+cmd=probes/megakernel/ix-astra/gate
+wall_s=0.689
+pre_load=2.29 pre_gpu=0 post_load=2.29 post_gpu=0 max_other_cpu=100
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=290589428 after=290593292
+leases=gpu,mem
+gpu_clock=

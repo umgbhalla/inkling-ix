@@ -88,4 +88,6 @@
 | E-LONG-GRID | T-MODEL | built | E-ATTN-GRID | ix-astra |
 | E-RES-GRID | T-MODEL | rejected | E-LONG-GRID | ix-astra |
 | P-AIR-GRID | T-HW | built | P-CHUNK-COMPACT | ix-astra |
+| E-GATE-OVERLAP | T-MODEL | built | - | ix-astra |
+| P-MEGAKERNEL | T-HW | claimed | E-GATE-OVERLAP | ix-metal |
 | P-AIR-FMA | T-HW | built | P-AIR-GRID | ix-astra |

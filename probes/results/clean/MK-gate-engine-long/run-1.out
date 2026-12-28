@@ -1,0 +1,8 @@
+R 1 1168 base prompt 1168 tokens in 1.76 s | decode 79 tokens: 61.0 tok/s, 16.39 ms wall, 16.28 ms GPU per token
+R 1 1168 gate prompt 1168 tokens in 1.77 s | decode 79 tokens: 62.4 tok/s, 16.02 ms wall, 15.92 ms GPU per token
+R 2 1168 gate prompt 1168 tokens in 1.76 s | decode 79 tokens: 62.8 tok/s, 15.92 ms wall, 15.79 ms GPU per token
+R 2 1168 base prompt 1168 tokens in 1.77 s | decode 79 tokens: 61.3 tok/s, 16.31 ms wall, 16.18 ms GPU per token
+R 3 1168 base prompt 1168 tokens in 1.77 s | decode 79 tokens: 61.1 tok/s, 16.37 ms wall, 16.22 ms GPU per token
+R 3 1168 gate prompt 1168 tokens in 1.77 s | decode 79 tokens: 61.5 tok/s, 16.25 ms wall, 16.05 ms GPU per token
+R 4 1168 gate prompt 1168 tokens in 1.77 s | decode 79 tokens: 62.5 tok/s, 16.00 ms wall, 15.83 ms GPU per token
+R 4 1168 base prompt 1168 tokens in 1.77 s | decode 79 tokens: 60.5 tok/s, 16.52 ms wall, 16.28 ms GPU per token

@@ -1,0 +1,8 @@
+probe=MK-attn-chains run=1 clean=1 reasons=none
+cmd=probes/megakernel/ix-astra/chains/chains
+wall_s=1.612
+pre_load=1.91 pre_gpu=0 post_load=1.91 post_gpu=0 max_other_cpu=30.6
+on_ac=1 macos=25F84 model=Mac16,6
+disk_free_kb_before=290986968 after=290985828
+leases=gpu,mem
+gpu_clock=

@@ -1,0 +1,103 @@
+[M] warm=0 slice_ms=12.949250172823668
+[M] warm=1 slice_ms=12.843833304941654
+[M] warm=2 slice_ms=6.074083503335714
+[M] warm=3 slice_ms=5.499875172972679
+[M] warm=4 slice_ms=4.233791492879391
+[M] warm=5 slice_ms=4.455458372831345
+[M] warm=6 slice_ms=4.279374610632658
+[M] warm=7 slice_ms=4.108624998480082
+[M] warm=8 slice_ms=4.426124971359968
+[M] warm=9 slice_ms=4.1497498750686646
+[M] warm=10 slice_ms=3.9651249535381794
+[M] warm=11 slice_ms=4.223375115543604
+[M] pos=1196 control=base trial=chains pair=-2 order=AB base_ms=4.274166654795408 split_ms=4.439749754965305 saved_us_visit=-6.899295840412378 bytes=equal
+[M] pos=1196 control=base trial=chains pair=-1 order=BA base_ms=3.9741252548992634 split_ms=4.5276666060090065 saved_us_visit=-23.064222962905962 bytes=equal
+[M] pos=1196 control=base trial=chains pair=0 order=AB base_ms=4.134124610573053 split_ms=4.692125134170055 saved_us_visit=-23.25002181654175 bytes=equal
+[M] pos=1196 control=base trial=chains pair=1 order=BA base_ms=3.9754165336489677 split_ms=4.5462497510015965 saved_us_visit=-23.78471738969286 bytes=equal
+[M] pos=1196 control=base trial=chains pair=2 order=AB base_ms=4.314958583563566 split_ms=4.598208237439394 saved_us_visit=-11.802068911492825 bytes=equal
+[M] pos=1196 control=base trial=chains pair=3 order=BA base_ms=4.020083229988813 split_ms=4.404374863952398 saved_us_visit=-16.012151415149372 bytes=equal
+[M] pos=1196 control=base trial=chains pair=4 order=AB base_ms=4.077624995261431 split_ms=4.6618334017694 saved_us_visit=-24.34201693783204 bytes=equal
+[M] pos=1196 control=base trial=chains pair=5 order=BA base_ms=3.9732083678245544 split_ms=4.401625134050846 saved_us_visit=-17.850698592762154 bytes=equal
+[M] pos=1196 trial=chains AB_us=-23.25002181654175 BA_us=-17.850698592762154 pooled_us=-20.550360204651952 scores=equal threshold=FAIL
+[M] pos=1196 control=gate trial=combined pair=-2 order=AB base_ms=3.874000161886215 split_ms=4.6151247806847095 saved_us_visit=-30.880192449937265 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=-1 order=BA base_ms=3.8594999350607395 split_ms=4.545625299215317 saved_us_visit=-28.588556839774053 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=0 order=AB base_ms=4.036291968077421 split_ms=4.373416770249605 saved_us_visit=-14.046866757174334 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=1 order=BA base_ms=3.9105829782783985 split_ms=4.605041816830635 saved_us_visit=-28.935784939676523 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=2 order=AB base_ms=4.111750051379204 split_ms=4.307874944061041 saved_us_visit=-8.171870528409878 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=3 order=BA base_ms=3.959791734814644 split_ms=4.7491248697042465 saved_us_visit=-32.88888062040011 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=4 order=AB base_ms=3.8522500544786453 split_ms=4.358749836683273 saved_us_visit=-21.1041575918595 bytes=equal
+[M] pos=1196 control=gate trial=combined pair=5 order=BA base_ms=4.068833310157061 split_ms=4.856166895478964 saved_us_visit=-32.805566055079304 bytes=equal
+[M] pos=1196 trial=combined AB_us=-14.046866757174334 BA_us=-32.805566055079304 pooled_us=-25.019971265768014 scores=equal threshold=FAIL
+[M] pos=1433 control=base trial=chains pair=-2 order=AB base_ms=4.137166775763035 split_ms=4.657541401684284 saved_us_visit=-21.68227608005206 bytes=equal
+[M] pos=1433 control=base trial=chains pair=-1 order=BA base_ms=4.1015418246388435 split_ms=4.483125172555447 saved_us_visit=-15.899306163191795 bytes=equal
+[M] pos=1433 control=base trial=chains pair=0 order=AB base_ms=4.311083350330591 split_ms=4.496416542679071 saved_us_visit=-7.722216347853343 bytes=equal
+[M] pos=1433 control=base trial=chains pair=1 order=BA base_ms=4.062875173985958 split_ms=4.549541976302862 saved_us_visit=-20.277783429871004 bytes=equal
+[M] pos=1433 control=base trial=chains pair=2 order=AB base_ms=4.0275417268276215 split_ms=4.413375165313482 saved_us_visit=-16.0763932702442 bytes=equal
+[M] pos=1433 control=base trial=chains pair=3 order=BA base_ms=4.082708153873682 split_ms=4.487999714910984 saved_us_visit=-16.88714837655425 bytes=equal
+[M] pos=1433 control=base trial=chains pair=4 order=AB base_ms=4.057249985635281 split_ms=4.464124795049429 saved_us_visit=-16.953117058922846 bytes=equal
+[M] pos=1433 control=base trial=chains pair=5 order=BA base_ms=3.974208142608404 split_ms=4.4951667077839375 saved_us_visit=-21.70660688231389 bytes=equal
+[M] pos=1433 trial=chains AB_us=-16.0763932702442 BA_us=-20.277783429871004 pooled_us=-16.920132717738547 scores=equal threshold=FAIL
+[M] pos=1433 control=gate trial=combined pair=-2 order=AB base_ms=3.9084162563085556 split_ms=4.505333490669727 saved_us_visit=-24.87155143171549 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=-1 order=BA base_ms=3.919541835784912 split_ms=4.414708353579044 saved_us_visit=-20.631938241422176 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=0 order=AB base_ms=3.8942918181419373 split_ms=4.479916300624609 saved_us_visit=-24.401020103444655 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=1 order=BA base_ms=4.021749831736088 split_ms=4.480291623622179 saved_us_visit=-19.1059079952538 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=2 order=AB base_ms=3.9565004408359528 split_ms=4.488707985728979 saved_us_visit=-22.175314370542765 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=3 order=BA base_ms=3.9673750288784504 split_ms=4.4444166123867035 saved_us_visit=-19.876732646177214 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=4 order=AB base_ms=3.9145415648818016 split_ms=4.457875154912472 saved_us_visit=-22.638899584611256 bytes=equal
+[M] pos=1433 control=gate trial=combined pair=5 order=BA base_ms=3.9741666987538338 split_ms=4.447250161319971 saved_us_visit=-19.71181094025572 bytes=equal
+[M] pos=1433 trial=combined AB_us=-22.638899584611256 BA_us=-19.71181094025572 pooled_us=-21.02602350835999 scores=equal threshold=FAIL
+[M] pos=700 control=base trial=chains pair=-2 order=AB base_ms=3.4995833411812782 split_ms=3.8366252556443214 saved_us_visit=-14.0434131026268 bytes=equal
+[M] pos=700 control=base trial=chains pair=-1 order=BA base_ms=3.5095415078103542 split_ms=3.870749846100807 saved_us_visit=-15.050347428768873 bytes=equal
+[M] pos=700 control=base trial=chains pair=0 order=AB base_ms=3.514166921377182 split_ms=3.769374918192625 saved_us_visit=-10.633666533976793 bytes=equal
+[M] pos=700 control=base trial=chains pair=1 order=BA base_ms=3.494124859571457 split_ms=3.8595832884311676 saved_us_visit=-15.22743453582128 bytes=equal
+[M] pos=700 control=base trial=chains pair=2 order=AB base_ms=3.498791716992855 split_ms=3.744749817997217 saved_us_visit=-10.248254208515087 bytes=equal
+[M] pos=700 control=base trial=chains pair=3 order=BA base_ms=3.4701251424849033 split_ms=3.844750113785267 saved_us_visit=-15.609373804181814 bytes=equal
+[M] pos=700 control=base trial=chains pair=4 order=AB base_ms=3.505624830722809 split_ms=3.830874804407358 saved_us_visit=-13.552082236856222 bytes=equal
+[M] pos=700 control=base trial=chains pair=5 order=BA base_ms=3.4773750230669975 split_ms=3.8113747723400593 saved_us_visit=-13.916656219710907 bytes=equal
+[M] pos=700 trial=chains AB_us=-10.633666533976793 BA_us=-15.22743453582128 pooled_us=-13.734369228283565 scores=equal threshold=FAIL
+[M] pos=700 control=gate trial=combined pair=-2 order=AB base_ms=3.3608749508857727 split_ms=3.719000145792961 saved_us_visit=-14.92188312113285 bytes=equal
+[M] pos=700 control=gate trial=combined pair=-1 order=BA base_ms=3.411124926060438 split_ms=3.8396664895117283 saved_us_visit=-17.85589847713709 bytes=equal
+[M] pos=700 control=gate trial=combined pair=0 order=AB base_ms=3.365875221788883 split_ms=3.660708200186491 saved_us_visit=-12.284707433233658 bytes=equal
+[M] pos=700 control=gate trial=combined pair=1 order=BA base_ms=3.3957501873373985 split_ms=4.251541569828987 saved_us_visit=-35.65797427048286 bytes=equal
+[M] pos=700 control=gate trial=combined pair=2 order=AB base_ms=3.3841668628156185 split_ms=3.852374851703644 saved_us_visit=-19.50866620366772 bytes=equal
+[M] pos=700 control=gate trial=combined pair=3 order=BA base_ms=3.4093749709427357 split_ms=3.840041346848011 saved_us_visit=-17.944432329386473 bytes=equal
+[M] pos=700 control=gate trial=combined pair=4 order=AB base_ms=3.369708079844713 split_ms=3.740541636943817 saved_us_visit=-15.451398212462664 bytes=equal
+[M] pos=700 control=gate trial=combined pair=5 order=BA base_ms=3.2798745669424534 split_ms=3.6572497338056564 saved_us_visit=-15.723965285966793 bytes=equal
+[M] pos=700 trial=combined AB_us=-15.451398212462664 BA_us=-17.944432329386473 pooled_us=-16.834198807676632 scores=equal threshold=FAIL
+[M] pos=300 control=base trial=chains pair=-2 order=AB base_ms=2.933249808847904 split_ms=3.158708568662405 saved_us_visit=-9.394114992270866 bytes=equal
+[M] pos=300 control=base trial=chains pair=-1 order=BA base_ms=2.931041643023491 split_ms=3.1593749299645424 saved_us_visit=-9.513886955877146 bytes=equal
+[M] pos=300 control=base trial=chains pair=0 order=AB base_ms=2.9474999755620956 split_ms=3.230166621506214 saved_us_visit=-11.77777691433827 bytes=equal
+[M] pos=300 control=base trial=chains pair=1 order=BA base_ms=2.8783748857676983 split_ms=3.1821252778172493 saved_us_visit=-12.656266335397959 bytes=equal
+[M] pos=300 control=base trial=chains pair=2 order=AB base_ms=2.933874726295471 split_ms=3.191041760146618 saved_us_visit=-10.715293077131113 bytes=equal
+[M] pos=300 control=base trial=chains pair=3 order=BA base_ms=2.971458714455366 split_ms=3.2296665012836456 saved_us_visit=-10.758657784511646 bytes=equal
+[M] pos=300 control=base trial=chains pair=4 order=AB base_ms=2.9490413144230843 split_ms=3.1449999660253525 saved_us_visit=-8.164943816761175 bytes=equal
+[M] pos=300 control=base trial=chains pair=5 order=BA base_ms=2.9659997671842575 split_ms=3.2017501071095467 saved_us_visit=-9.82293083022038 bytes=equal
+[M] pos=300 trial=chains AB_us=-10.715293077131113 BA_us=-10.758657784511646 pooled_us=-10.73697543082138 scores=equal threshold=FAIL
+[M] pos=300 control=gate trial=combined pair=-2 order=AB base_ms=2.8027500957250595 split_ms=3.0921250581741333 saved_us_visit=-12.05729010204474 bytes=equal
+[M] pos=300 control=gate trial=combined pair=-1 order=BA base_ms=2.9032500460743904 split_ms=3.1577502377331257 saved_us_visit=-10.604174652447304 bytes=equal
+[M] pos=300 control=gate trial=combined pair=0 order=AB base_ms=2.8568748384714127 split_ms=3.0821249820291996 saved_us_visit=-9.385422648241123 bytes=equal
+[M] pos=300 control=gate trial=combined pair=1 order=BA base_ms=2.7944999746978283 split_ms=3.1557497568428516 saved_us_visit=-15.052074256042639 bytes=equal
+[M] pos=300 control=gate trial=combined pair=2 order=AB base_ms=2.8668749146163464 split_ms=3.139750100672245 saved_us_visit=-11.369799418995777 bytes=equal
+[M] pos=300 control=gate trial=combined pair=3 order=BA base_ms=2.864416688680649 split_ms=3.0556251294910908 saved_us_visit=-7.9670183671017485 bytes=equal
+[M] pos=300 control=gate trial=combined pair=4 order=AB base_ms=2.8892499394714832 split_ms=3.1361249275505543 saved_us_visit=-10.28645783662796 bytes=equal
+[M] pos=300 control=gate trial=combined pair=5 order=BA base_ms=2.678374759852886 split_ms=2.9853335581719875 saved_us_visit=-12.789949929962555 bytes=equal
+[M] pos=300 trial=combined AB_us=-10.28645783662796 BA_us=-12.789949929962555 pooled_us=-10.828128627811868 scores=equal threshold=FAIL
+[M] pos=57 control=base trial=chains pair=-2 order=AB base_ms=2.590583171695471 split_ms=2.792125102132559 saved_us_visit=-8.397580434878668 bytes=equal
+[M] pos=57 control=base trial=chains pair=-1 order=BA base_ms=2.5581251829862595 split_ms=2.7837916277348995 saved_us_visit=-9.402768531193336 bytes=equal
+[M] pos=57 control=base trial=chains pair=0 order=AB base_ms=2.5656665675342083 split_ms=2.770999912172556 saved_us_visit=-8.555556026597818 bytes=equal
+[M] pos=57 control=base trial=chains pair=1 order=BA base_ms=2.5927918031811714 split_ms=2.79437517747283 saved_us_visit=-8.399307262152433 bytes=equal
+[M] pos=57 control=base trial=chains pair=2 order=AB base_ms=2.572000026702881 split_ms=2.6936247013509274 saved_us_visit=-5.067694777001937 bytes=equal
+[M] pos=57 control=base trial=chains pair=3 order=BA base_ms=2.598375082015991 split_ms=2.7875835075974464 saved_us_visit=-7.883684399227302 bytes=equal
+[M] pos=57 control=base trial=chains pair=4 order=AB base_ms=2.5911666452884674 split_ms=2.773333340883255 saved_us_visit=-7.59027898311615 bytes=equal
+[M] pos=57 control=base trial=chains pair=5 order=BA base_ms=2.582250162959099 split_ms=2.7067498303949833 saved_us_visit=-5.187486143161853 bytes=equal
+[M] pos=57 trial=chains AB_us=-7.59027898311615 BA_us=-7.883684399227302 pooled_us=-7.736981691171726 scores=equal threshold=FAIL
+[M] pos=57 control=gate trial=combined pair=-2 order=AB base_ms=2.5070002302527428 split_ms=2.8145001269876957 saved_us_visit=-12.812495697289705 bytes=equal
+[M] pos=57 control=gate trial=combined pair=-1 order=BA base_ms=2.4999999441206455 split_ms=2.75125028565526 saved_us_visit=-10.46876423060894 bytes=equal
+[M] pos=57 control=gate trial=combined pair=0 order=AB base_ms=2.5007915683090687 split_ms=2.6731248944997787 saved_us_visit=-7.180555257946253 bytes=equal
+[M] pos=57 control=gate trial=combined pair=1 order=BA base_ms=2.492000348865986 split_ms=2.7963747270405293 saved_us_visit=-12.68226575727264 bytes=equal
+[M] pos=57 control=gate trial=combined pair=2 order=AB base_ms=2.515250351279974 split_ms=2.8151245787739754 saved_us_visit=-12.494759478916725 bytes=equal
+[M] pos=57 control=gate trial=combined pair=3 order=BA base_ms=2.488541416823864 split_ms=2.765749581158161 saved_us_visit=-11.550340180595716 bytes=equal
+[M] pos=57 control=gate trial=combined pair=4 order=AB base_ms=2.5117918848991394 split_ms=2.715041395276785 saved_us_visit=-8.468729599068562 bytes=equal
+[M] pos=57 control=gate trial=combined pair=5 order=BA base_ms=2.497375011444092 split_ms=2.819499932229519 saved_us_visit=-13.421871699392796 bytes=equal
+[M] pos=57 trial=combined AB_us=-8.468729599068562 BA_us=-12.68226575727264 pooled_us=-12.02254982975622 scores=equal threshold=FAIL
+[M] total_gpu_s=0.6760979564860463

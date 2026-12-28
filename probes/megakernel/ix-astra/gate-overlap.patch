@@ -1,0 +1,107 @@
+--- a/engine/Engine.swift
++++ b/engine/Engine.swift
+@@ -428,7 +428,11 @@
+         gemv(a + "wk_dv.weight", xi[1], at("kraw"), rows: 1024)
+         gemv(a + "wv_dv.weight", xi[2], at("vraw"), rows: 1024)
+         gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
+-        gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072)
++        // Only the packed, single-owner attention_all path can use this schedule.
++        // A long global visit joins blocks. A local visit always fits its ring.
++        let overlapGate = owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
++            && layout != nil && pipes["attention_ungated"] != nil && pipes["apply_gate"] != nil
++        if !overlapGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
+         gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
+         if isGlobal {
+             gemv(a + "k_sconv.weight_proj", xi[1], at("ktap"), rows: 32)
+@@ -442,7 +446,7 @@
+         } else if active.count > 1 {
+             attentionChunk(l, v, pos: pos, hist: hist)
+         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
+-            attend(l, v, [(lane, pos)])
++            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil)
+             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
+                 let data = (layout.compact,z.compact)
+                 bind("windowed_wo",[data,at("attn"),hist(2),weight(L+"attn_sconv.weight"),slot(A)],
+@@ -522,7 +526,7 @@
+ 
+     /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
+     /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
+-    private func attend(_ l: Int, _ v: Int, _ owners: [Owner]) {
++    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil) {
+         let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
+         let room = (cap + KVLayout.block - 1) / KVLayout.block
+         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
+@@ -534,14 +538,23 @@
+                         weight(a + "v_sconv." + tap), at("ktap"), at("vtap"), (keys, row), (values, row),
+                         at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"),
+                         weight(a + "rel_l2_clip.scale"), weight(a + "rel_logits_proj.proj"),
+-                        at("sink"), at("gate"), at("attn"), at("q"), at("score")]
++                        // The ungated specialization ignores this binding. Keep the gate output unbound.
++                        at("sink"), gateInput ?? at("gate"), at("attn"), at("q"), at("score")]
+             if n > 1 {
+                 group("attention_blocks", refs + parts, (UInt32(o.pos), UInt32(cap), UInt32(n), tau), 8 * n, by: 256, token: t)
+             } else {
+                 let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
+-                group("attention_all", refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
++                let kernel = gateInput == nil ? "attention_all" : "attention_ungated"
++                group(kernel, refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
+                       24, by: 256, token: t)
+             }
++        }
++        if let gateInput {
++            precondition(owners.count == 1 && blocks(owners[0]) == 1 && active.count == 1)
++            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072)
++            then()
++            groups("apply_gate", [at("attn"), at("gate")], none, 24, by: 32)
++            return then()
+         }
+         then()
+         guard owners.contains(where: { blocks($0) > 1 }) else { return }
+--- a/engine/kernels/attention.metal
++++ b/engine/kernels/attention.metal
+@@ -334,7 +334,8 @@
+ // Removes the kv_store/query->attention barrier and two kernel launches; arithmetic is
+ // kept identical to the separate kernels (same simd reduction order, bf rounding, shared scores).
+ struct AttentionAllArgs { uint pos, first, cap, dynamic; float tau; };
+-kernel void attention_all(
++template <bool ApplyGate>
++kernel void attention_one(
+     device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
+     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
+     device const ushort *kw [[buffer(4)]], device const ushort *vw [[buffer(5)]],
+@@ -502,8 +503,35 @@
+     acc = float4(0.f);
+     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
+     float open = sigmoid(top + log(z) - sink[head]);
++    if (!ApplyGate) {
++        out[head * 32 + lane] = acc / z * open;
++        return;
++    }
+     float4 g = gate[head * 32 + lane], o = acc / z * open;
+     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
+                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
+ }
+ 
++template [[host_name("attention_all")]] kernel void attention_one<true>(
++    device const float *, device const float *, device float *, device float *,
++    device const ushort *, device const ushort *, device const float *, device const float *,
++    device ushort *, device ushort *, device const float *, device const float *,
++    device const ushort *, device const ushort *, device const ushort *, device const float *,
++    device const float4 *, device float4 *, device float *, device float *,
++    constant AttentionAllArgs &, uint, uint, uint, uint);
++template [[host_name("attention_ungated")]] kernel void attention_one<false>(
++    device const float *, device const float *, device float *, device float *,
++    device const ushort *, device const ushort *, device const float *, device const float *,
++    device ushort *, device ushort *, device const float *, device const float *,
++    device const ushort *, device const ushort *, device const ushort *, device const float *,
++    device const float4 *, device float4 *, device float *, device float *,
++    constant AttentionAllArgs &, uint, uint, uint, uint);
++
++// L17 [S]. The intermediate stays float4 until the original BF16 conversion.
++kernel void apply_gate(device float4 *out [[buffer(0)]],
++                       device const float4 *gate [[buffer(1)]],
++                       uint i [[thread_position_in_grid]]) {
++    float4 o = out[i], g = gate[i];
++    out[i] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
++                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
++}

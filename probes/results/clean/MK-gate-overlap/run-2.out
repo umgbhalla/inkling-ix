@@ -1,0 +1,23 @@
+[M] pos=57 pair=-2 order=AB base_ms=11.284457985311747 split_ms=10.872750077396631 saved_ms=0.41170790791511536 bytes=equal
+[M] pos=57 pair=-1 order=BA base_ms=5.575249902904034 split_ms=10.464541614055634 saved_ms=-4.8892917111516 bytes=equal
+[M] pos=57 pair=0 order=AB base_ms=5.506833549588919 split_ms=5.044875200837851 saved_ms=0.4619583487510681 bytes=equal
+[M] pos=57 pair=1 order=BA base_ms=5.24091674014926 split_ms=4.921375308185816 saved_ms=0.31954143196344376 bytes=equal
+[M] pos=57 pair=2 order=AB base_ms=5.218791775405407 split_ms=4.863332957029343 saved_ms=0.3554588183760643 bytes=equal
+[M] pos=57 pair=3 order=BA base_ms=5.162500310689211 split_ms=4.902041517198086 saved_ms=0.2604587934911251 bytes=equal
+[M] pos=57 pair=4 order=AB base_ms=5.198499653488398 split_ms=4.869875032454729 saved_ms=0.3286246210336685 bytes=equal
+[M] pos=57 pair=5 order=BA base_ms=5.155625287443399 split_ms=4.88829193636775 saved_ms=0.26733335107564926 bytes=equal
+[M] pos=57 pair=6 order=AB base_ms=5.217000376433134 split_ms=4.878374747931957 saved_ms=0.33862562850117683 bytes=equal
+[M] pos=57 pair=7 order=BA base_ms=5.1781670190393925 split_ms=4.880375228822231 saved_ms=0.2977917902171612 bytes=equal
+[M] pos=57 AB_median_saved_ms=0.34704222343862057 BA_median_saved_ms=0.2825625706464052 pooled_saved_ms=0.32408302649855614 result=KEEP
+[M] pos=1199 pair=-2 order=AB base_ms=8.020125329494476 split_ms=7.666833233088255 saved_ms=0.3532920964062214 bytes=equal
+[M] pos=1199 pair=-1 order=BA base_ms=7.94408330693841 split_ms=7.6522501185536385 saved_ms=0.29183318838477135 bytes=equal
+[M] pos=1199 pair=0 order=AB base_ms=7.976416498422623 split_ms=7.636792026460171 saved_ms=0.33962447196245193 bytes=equal
+[M] pos=1199 pair=1 order=BA base_ms=8.054499980062246 split_ms=7.73662468418479 saved_ms=0.31787529587745667 bytes=equal
+[M] pos=1199 pair=2 order=AB base_ms=8.115583565086126 split_ms=7.930750027298927 saved_ms=0.18483353778719902 bytes=equal
+[M] pos=1199 pair=3 order=BA base_ms=8.084291592240334 split_ms=7.966500241309404 saved_ms=0.11779135093092918 bytes=equal
+[M] pos=1199 pair=4 order=AB base_ms=8.138750214129686 split_ms=7.765624672174454 saved_ms=0.3731255419552326 bytes=equal
+[M] pos=1199 pair=5 order=BA base_ms=8.022875059396029 split_ms=7.778999861329794 saved_ms=0.2438751980662346 bytes=equal
+[M] pos=1199 pair=6 order=AB base_ms=8.055958431214094 split_ms=7.7078333124518394 saved_ms=0.3481251187622547 bytes=equal
+[M] pos=1199 pair=7 order=BA base_ms=8.073625154793262 split_ms=7.815166842192411 saved_ms=0.25845831260085106 bytes=equal
+[M] pos=1199 AB_median_saved_ms=0.3438747953623533 BA_median_saved_ms=0.2511667553335428 pooled_saved_ms=0.28816680423915386 result=KEEP
+[M] total_gpu_s=0.2774674603715539

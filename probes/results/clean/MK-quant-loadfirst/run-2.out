@@ -1,0 +1,13 @@
+BYTE_MATCH quant_nvfp4 order=old_first true bytes=147456
+BYTE_MATCH quant_nvfp4 order=new_first true bytes=147456
+BYTE_MATCH quant_mxfp8 order=old_first true bytes=147456
+BYTE_MATCH quant_mxfp8 order=new_first true bytes=147456
+QUANT quant_nvfp4 order=old_first old_us=2.393 new_us=2.364 speedup=1.012x saved_us=0.029
+QUANT quant_nvfp4 order=new_first old_us=2.399 new_us=2.369 speedup=1.013x saved_us=0.030
+QUANT quant_nvfp4 overall old_us=2.393 new_us=2.365 speedup=1.012x saved_us=0.028
+STAGE quant_nvfp4 router_alone_us=3.083 old_together_us=4.160 new_together_us=4.092
+QUANT quant_mxfp8 order=old_first old_us=5.979 new_us=8.314 speedup=0.719x saved_us=-2.336
+QUANT quant_mxfp8 order=new_first old_us=5.962 new_us=8.288 speedup=0.719x saved_us=-2.326
+QUANT quant_mxfp8 overall old_us=5.970 new_us=8.298 speedup=0.720x saved_us=-2.327
+STAGE quant_mxfp8 router_alone_us=3.086 old_together_us=7.080 new_together_us=9.499
+STAGE router_alone_us=3.073

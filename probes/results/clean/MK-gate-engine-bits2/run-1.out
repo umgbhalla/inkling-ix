@@ -1,0 +1,31 @@
+== base
+prompt 26 tokens in 0.23 s | decode 7 tokens: 66.9 tok/s, 14.96 ms wall, 13.62 ms GPU per token
+  2.671 ms  40 x    66.8 us  wq_du.weight windowed wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight gemv
+  1.296 ms  48 x    27.0 us  windowed_wo
+  0.760 ms  48 x    15.8 us  attention_all
+  0.533 ms   8 x    66.6 us  wq_du.weight windowed wk_dv.weight wv_dv.weight wr_du.weight gate_attn.weight attn_sink_proj.weight gemv k_scon
+== gate
+prompt 26 tokens in 0.23 s | decode 7 tokens: 70.2 tok/s, 14.24 ms wall, 13.21 ms GPU per token
+  1.801 ms  40 x    45.0 us  wq_du.weight windowed wk_dv.weight wv_dv.weight wr_du.weight attn_sink_proj.weight gemv
+  1.344 ms  48 x    28.0 us  attention_ungated gate_attn.weight windowed
+  1.293 ms  48 x    26.9 us  windowed_wo
+  0.358 ms   8 x    44.8 us  wq_du.weight windowed wk_dv.weight wv_dv.weight wr_du.weight attn_sink_proj.weight gemv k_sconv.weight_proj v_s
+  0.157 ms  48 x     3.3 us  apply_gate
+state 26 base exit 0
+state 26 gate exit 0
+STATE_EQUAL 26  19670020
+gen 26 draft=0 base exit 0 prompt 26 tokens in 0.22 s | decode 299 tokens: 44.7 tok/s, 22.39 ms wall, 22.36 ms GPU per token
+gen 26 draft=0 gate exit 0 prompt 26 tokens in 0.24 s | decode 299 tokens: 39.7 tok/s, 25.18 ms wall, 25.15 ms GPU per token
+TEXT_EQUAL 26 draft=0      300
+gen 26 draft=1 base exit 0 prompt 26 tokens in 0.26 s | decode 299 tokens: 39.5 tok/s, 25.35 ms wall, 24.74 ms GPU per token | 1 copy steps kept 2 
+gen 26 draft=1 gate exit 0 prompt 26 tokens in 0.28 s | decode 299 tokens: 39.2 tok/s, 25.49 ms wall, 24.90 ms GPU per token | 1 copy steps kept 2 
+TEXT_EQUAL 26 draft=1      300
+state 1168 base exit 0
+state 1168 gate exit 0
+STATE_EQUAL 1168  236725252
+gen 1168 draft=0 base exit 0 prompt 1168 tokens in 3.97 s | decode 299 tokens: 33.6 tok/s, 29.76 ms wall, 29.69 ms GPU per token
+gen 1168 draft=0 gate exit 0 prompt 1168 tokens in 4.07 s | decode 299 tokens: 34.7 tok/s, 28.83 ms wall, 28.74 ms GPU per token
+TEXT_EQUAL 1168 draft=0      300
+gen 1168 draft=1 base exit 0 prompt 1168 tokens in 3.98 s | decode 299 tokens: 63.7 tok/s, 15.69 ms wall, 15.26 ms GPU per token | 17 copy steps kept
+gen 1168 draft=1 gate exit 0 prompt 1168 tokens in 3.86 s | decode 299 tokens: 62.8 tok/s, 15.93 ms wall, 15.54 ms GPU per token | 16 copy steps kept
+TEXT_EQUAL 1168 draft=1      300

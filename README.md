@@ -42,7 +42,7 @@ bash engine/setup_instruct.sh $CHAT $DRAFTER
 IX_DRAFTER=$DRAFTER uv run --with tokenizers==0.23.1 python engine/ix.py --chat $CHAT "How does a hash map handle collisions?"
 ```
 
-Leave the question out to open a conversation. The engine then stays open and reads only each new message, so later answers start sooner. It holds about 20 GB of memory while it is open.
+Leave the question out to open a conversation. The engine then stays open and reads only each new message, so later answers start sooner. It holds about 21 GB of memory while it is open.
 By default `ix` takes the most likely token. `--temp 1` draws tokens instead, lower values vary less, and `--seed 1` makes an answer repeatable.
 The Instruct files set [temperature 1.0](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/generation_config.json) and name no top-p, top-k or min-p. HF Transformers then adds [its own default, top-k 50](https://github.com/huggingface/transformers/blob/v5.24.1/src/transformers/generation/configuration_utils.py#L618). `ix` draws from the whole vocabulary.
 

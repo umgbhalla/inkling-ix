@@ -75,15 +75,15 @@ func loadRoutes(_ p: String) -> [UInt32] {
             guard let f = lib.makeFunction(name: name) else { die("missing \(name)") }
             return try! device.makeComputePipelineState(function: f)
         }
-        let sharedScale = "rowpair_nvfp4_16_scale"
-        let nv16 = lib.functionNames.contains(sharedScale) ? sharedScale : "rowpair_nvfp4_16"
-        let names = [nv16, "rowpair_nvfp4_8", "rowpair_mxfp8_16", "rowpair_mxfp8_8",
+        let symbols = Set(lib.functionNames)
+        func actual(_ name: String) -> String { symbols.contains(name + "_scale") ? name + "_scale" : name }
+        let names = ["rowpair_nvfp4_16", "rowpair_nvfp4_8", "rowpair_mxfp8_16", "rowpair_mxfp8_8",
                      "expert_nvfp4_4", "expert_nvfp4_2", "expert_mxfp8_4", "expert_mxfp8_2",
                      "diag_unpack_rowpair_nvfp4_16", "diag_unpack_rowpair_nvfp4_8",
                      "diag_arith_rowpair_nvfp4_16", "diag_arith_rowpair_nvfp4_8",
                      "diag_arith_rowpair_mxfp8_16", "diag_arith_rowpair_mxfp8_8",
                      "diag_unpack_expert_nvfp4_4", "diag_unpack_expert_nvfp4_2"]
-        let pipes: [String: MTLComputePipelineState] = Dictionary(uniqueKeysWithValues: names.map { ($0, pipe($0)) })
+        let pipes: [String: MTLComputePipelineState] = Dictionary(uniqueKeysWithValues: names.map { ($0, pipe(actual($0))) })
         let w = Weights(model, device)
         let stride = WSLOTS * WH
         func make(_ floats: Int) -> MTLBuffer { device.makeBuffer(length: floats * 4, options: .storageModeShared)! }
@@ -208,7 +208,6 @@ func loadRoutes(_ p: String) -> [UInt32] {
                 } else if !pair && arm == "unpack" && nv {
                     kname = "diag_unpack_expert_nvfp4_\(width)"
                 }
-                if kname == "rowpair_nvfp4_16" { kname = nv16 }
                 let ps = pipes[kname]!
                 enc.setComputePipelineState(ps)
                 enc.setBuffer(w.buffer, offset: w[p + wName], index: 0)
@@ -228,7 +227,7 @@ func loadRoutes(_ p: String) -> [UInt32] {
                 withUnsafeBytes(of: &args) { enc.setBytes($0.baseAddress!, length: 12, index: 7) }
                 enc.setBuffer(fp8, offset: 0, index: 8)
                 let grid = MTLSize(width: WH / (pair ? 32 : 8), height: tiles.count, depth: 1)
-                let threads = kname == sharedScale ? 128 : (pair ? 256 : 32)
+                let threads = actual(kname).hasSuffix("_scale") ? 128 : (pair ? 256 : 32)
                 enc.dispatchThreadgroups(grid, threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
             }
         }

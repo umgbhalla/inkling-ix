@@ -68,11 +68,11 @@ final class Engine {
     let queue: MTLCommandQueue
     let w: Weights
     private let pairGrid: MTLBuffer
-    // The new tile has four SIMD groups instead of eight. Its distinct name
-    // keeps an older metallib from running with the wrong group size.
-    private static let sharedScale = "rowpair_nvfp4_16_scale"
+    // NVFP4 uses four SIMD groups. Distinct names keep older libraries
+    // from running with the wrong group size.
     private static let pairedThreads = [
-        "plan_rowpair": 128, sharedScale: 128, "rowpair_nvfp4_8": 256,
+        "plan_rowpair": 128,
+        "rowpair_nvfp4_8_scale": 128, "rowpair_nvfp4_16_scale": 128,
         "rowpair_mxfp8_8": 256, "rowpair_mxfp8_16": 256,
     ]
     private let pairedRowsAvailable: Bool
@@ -892,7 +892,7 @@ final class Engine {
             for (i, width) in [16, 8, 4, 2].enumerated() where active.count > width / 2 {
                 let pair = usePairedRows && width >= 8
                 let prefix = pair ? "rowpair_" : "expert_"
-                let kernel = pair && nv && width == 16 ? Self.sharedScale : prefix + "\(nv ? "nvfp4" : "mxfp8")_\(width)"
+                let kernel = prefix + "\(nv ? "nvfp4" : "mxfp8")_\(width)" + (pair && nv ? "_scale" : "")
                 let threads = pair ? Self.pairedThreads[kernel]! : 32
                 let grid = pair ? (pairGrid, i * 12) : at("grid", i * 3)
                 indirect(kernel,

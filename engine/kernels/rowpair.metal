@@ -16,9 +16,9 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
                         device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
                         uint lane [[thread_index_in_simdgroup]], uint p [[simdgroup_index_in_threadgroup]]) {
     device const Tile &tile = tiles[group.y];
-    // Adjacent NVFP4 chains share a scale for 16 columns. For a full
-    // tile each SIMD group keeps two independent sums for those chains.
-    const uint CHAINS = NVFP4 && USERS == 16 ? 2 : 1;
+    // Adjacent NVFP4 chains share a scale for 16 columns. Each SIMD
+    // group keeps two independent sums for those chains.
+    const uint CHAINS = NVFP4 ? 2 : 1;
     const uint U = USERS / 8, BLOCK = NVFP4 ? 8 : 16;
     uint r = lane % 8 / 2 + lane / 16 * 4, k = lane % 2 * 2 + lane / 8 % 2 * 4;
     uint first = group.x * 32 + r, rowBytes = NVFP4 ? a.cols / 2 : a.cols, rowScales = a.cols / (NVFP4 ? 16 : 32);
@@ -85,7 +85,7 @@ template [[host_name("rowpair_mxfp8_16")]] kernel void rowpair<16, false>(
     device const Tile *, device const float *, device float *, constant TileArgs &,
     device const float *, uint2, uint, uint);
 
-template [[host_name("rowpair_nvfp4_8")]] kernel void rowpair<8, true>(
+template [[host_name("rowpair_nvfp4_8_scale")]] kernel void rowpair<8, true>(
     device const uchar *, device const uchar *, device const float *, device const float *,
     device const Tile *, device const float *, device float *, constant TileArgs &,
     device const float *, uint2, uint, uint);

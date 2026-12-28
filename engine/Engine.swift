@@ -435,7 +435,8 @@ final class Engine {
     private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
         let p = UInt32(pos), A = 7
-        let fold = bank != nil && owners == nil && active.count == 1
+        // Short checks already dispatch one residual mix per token with disjoint scratch.
+        let fold = bank != nil && owners == nil && active.count <= 8
             && pipes["attn_res_pair"] != nil && pipes["message_pair"] != nil
         // Only local attention shares one stream across its three controllers.
         let foldAttention = fold && !isGlobal

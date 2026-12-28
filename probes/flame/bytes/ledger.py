@@ -21,7 +21,10 @@ X = H * 4
 LAYERS = list(range(6)) + list(range(6, 18)) * 3 + list(range(18, 24))
 GLOBAL = {5, 11, 17, 23}
 BYTES = ["read_weights", "read_kv", "read_act", "read_table", "written"]
-FIELDS = ["step", "pos", "index", "visit", "layer", "kernel", "groups", "threads", *BYTES, "floor_us"]
+FIELDS = ["step", "pos", "index", "visit", "layer", "kernel", "groups", "threads", *BYTES, "floor_us", "estimate"]
+POSITIONS = (57, 1150, 1160)
+WIDTHS = {"plain": 1, "check4": 4, "check8": 8}
+LOOKUP = "the whole FP8 table"  # an expert reads only the entries of its codes
 RATE = 510_000  # bytes/us [E]
 
 
@@ -90,8 +93,20 @@ def recorded(width):
     return routes
 
 
+def traced(path, width):
+    """Expert picks and head rows of the real step, printed by 'cut ... list'."""
+    lines = [line.split() for line in path.read_text().splitlines()]
+    routes = [[int(e) for e in p[2].split(",")] for p in lines if len(p) == 3 and p[0] == "ROUTE"]
+    shortlist = [[int(k) for k in p[1].split(",")] for p in lines if len(p) == 2 and p[0] == "SHORTLIST"]
+    assert len(routes) == len(LAYERS) and all(len(row) == 8 * width for row in routes), "another width"
+    assert all(e < 128 for row in routes for e in row)
+    assert len(shortlist) == 1 and len(shortlist[0]) == width
+    assert min(shortlist[0]) > 0 and (width > 1 or shortlist[0][0] <= 16384), "the head fell back"
+    return routes, shortlist[0]
+
+
 def plan(row):
-    # moe.metal plan_experts splits five to eight users into two tiles.
+    # moe.metal short_plan splits five to eight users into two tiles.
     by_expert = defaultdict(list)
     for item, expert in enumerate(row):
         by_expert[expert].append(item)
@@ -110,7 +125,7 @@ class Ledger:
         self.rows = []
         self.visit = self.layer = -1
 
-    def add(self, kernel, groups, threads, *, w=0, kv=0, a=0, table=0, out=0):
+    def add(self, kernel, groups, threads, *, w=0, kv=0, a=0, table=0, out=0, estimate=""):
         amounts = (w, kv, a, table, out)
         assert groups >= 0 and threads > 0 and min(amounts) >= 0
         fields = (
@@ -124,6 +139,7 @@ class Ledger:
             threads,
             *amounts,
             f"{sum(amounts) / RATE:.9f}",
+            estimate,
         )
         self.rows.append(dict(zip(FIELDS, fields)))
 
@@ -134,9 +150,11 @@ class Ledger:
     def gemm(self, rows, cols, n, *, table=False):
         assert rows % 16 == 0 and 1 <= n <= 8
         payload = rows * cols * 2
+        # Engine.gemv cuts the 64 rows of a controller into eight groups. The drafter has none.
+        small = rows == 64
         self.add(
-            "gemm_step",
-            rows // 16,
+            "gemm_step8" if small else "gemm_step",
+            rows // (8 if small else 16),
             512,
             w=0 if table else payload,
             table=payload if table else 0,
@@ -146,11 +164,16 @@ class Ledger:
 
 
 class Target(Ledger):
-    def __init__(self, n, pos, header, layout, head, shortlist, keep):
+    def __init__(self, n, pos, header, layout, head, shortlist, keep, trace=None):
         super().__init__("plain" if n == 1 else f"check{n}", pos, header)
         self.n, self.layout, self.head = n, layout, head
-        self.shortlist, self.keep = shortlist, keep and n > 1
-        self.routes = recorded(n) if n > 1 else None
+        self.keep = keep and n > 1
+        if trace:
+            self.routes, self.shortlist = traced(trace, n)
+        else:
+            self.routes, self.shortlist = recorded(n) if n > 1 else None, [shortlist] * n
+        self.assumed = "" if trace else "shortlist"
+        self.experts = LOOKUP if trace or n == 1 else LOOKUP + ", routes of another text"
         self.chunk = "_chunk" if n > 1 else ""
 
     def dense(self, name):
@@ -170,10 +193,10 @@ class Target(Ledger):
             )
         if name in self.layout:
             size, indices = self.layout[name]
-            if name.endswith("wo_ud.weight"):
+            if name.endswith("wo_ud.weight"):  # reads the attention output and its gate
                 taps = self.h.size(self.prefix + "attn_sconv.weight")
                 return self.add(
-                    "windowed_wo", rows // 2, 32, w=size + taps, table=indices, a=cols * 4 + 3 * X, out=2 * X
+                    "windowed_wo_gated", rows // 2, 32, w=size + taps, table=indices, a=2 * cols * 4 + 3 * X, out=2 * X
                 )
             return self.add("windowed", rows // 2, 32, w=size, table=indices, a=cols * 4, out=rows * 4)
         self.add("gemv", rows // 2, 32, w=size, a=cols * 4, out=rows * 4)
@@ -181,17 +204,21 @@ class Target(Ledger):
     def norm(self, name):
         self.add("rms_norm" + self.chunk, self.n, 256, w=self.h.size(name), a=self.n * X, out=self.n * X)
 
-    def res(self, sources, query, gain=None):
+    def res(self, sources, query, gain=None, pair=0):
+        """pair: normalized vectors for the controllers that this mix writes too."""
         queries = self.h.size(query)
         if query.startswith("middle_cycle"):
             queries //= 12
         weights = queries + (self.h.size(gain) if gain else 0)
+        kernel = "attn_res_norm" if gain else "attn_res"
+        if pair:
+            kernel = "message_pair" if queries == 2 * X else "attn_res_pair"
         for _ in range(self.n):
-            self.add("attn_res_norm" if gain else "attn_res", 1, 768, w=weights, a=sources * X, out=queries)
+            self.add(kernel, 1, 768, w=weights, a=sources * X, out=queries + pair * X)
 
-    def control(self, names):
+    def control(self, names, normed):
         paths = [self.prefix + "controllers." + name + "." for name in names]
-        for _ in paths:
+        for _ in paths if not normed else ():
             self.add("pair_norm" + self.chunk, self.n, 256, a=2 * self.n * X, out=2 * self.n * X)
         for path in paths:
             self.dense(path + "down_weight")
@@ -226,17 +253,17 @@ class Target(Ledger):
         # global attention spills scores. Chunk attention spills all scores.
         if n == 1:
             scores = lengths[0] * 24 * 4 if glob else 0
+            wide = lengths[0] >= 128
             self.add(
-                "attention_ungated",
+                "attention_ungated_wide" if wide else "attention_ungated",
                 24,
-                256,
+                1024 if wide else 256,
                 w=taps + query,
                 kv=(lengths[0] - 1) * 4096,
                 a=conv + inputs + 24 * 4 + scores,
                 out=2 * 1024 * 4 + 4096 + 2 * q + scores,
             )
-            self.dense(path + "gate_attn.weight")
-            self.add("apply_gate", 24, 32, a=2 * q, out=q)
+            self.dense(path + "gate_attn.weight")  # writes the sigmoid
             self.dense(path + "wo_ud.weight")
             return
         self.add("kv_store", 8 * n, 128, w=taps, a=conv, out=n * 4096)
@@ -245,36 +272,36 @@ class Target(Ledger):
         self.dense(path + "gate_attn.weight")
         self.save(1024)
         self.save(1024)
-        scores = sum(lengths) * 24 * 4
+        # A local visit keeps its scores in threadgroup memory.
+        scores = sum(lengths) * 24 * 4 if glob else 0
         unique = lengths[0] + n - 1
         self.add(
-            "attention_chunk",
-            24 * n,
-            256,
+            "attention_team_global" if glob else "attention_team_local",
+            8 * n,
+            768,
             kv=unique * 4096,
             a=2 * q + n * 24 * 4 + bias + scores,
             out=q + scores,
         )
-        self.dense(path + "wo_ud.weight")
+        # Projection, conv and history in one. Later tokens find their conv inputs in threadgroup memory.
+        payload, indices = self.layout[path + "wo_ud.weight"]
         self.add(
-            "conv_static",
-            n * H // 256,
-            256,
-            w=self.h.size(self.prefix + "attn_sconv.weight"),
-            a=(n + 3) * X,
-            out=n * X,
+            "lane_step_wo_conv",
+            H // 16,
+            512,
+            w=payload + self.h.size(self.prefix + "attn_sconv.weight"),
+            table=indices,
+            a=8 * 3072 * 4 + 3 * X,
+            out=2 * n * X,
         )
-        self.save(H)
 
     def quant(self, nv, rows, cols):
         count = rows * cols
         if nv:
-            kernel, groups, threads = "quant_nvfp4", rows, cols // 16
+            kernel, groups, threads = "quant_nvfp4" + self.chunk, rows, cols // 16
         else:
-            kernel = "quant_mxfp8"
-            threads = min(count // 32, 256)
-            groups = ceildiv(count // 32, threads)
-        self.add(kernel + self.chunk, self.n * groups, threads, a=self.n * count * 4, out=self.n * count * 4)
+            kernel, groups, threads = "mx_simd", count // 128, 128
+        self.add(kernel, self.n * groups, threads, a=self.n * count * 4, out=self.n * count * 4)
 
     def expert(self, nv, down, classes):
         path = self.prefix + "mlp.experts." + ("w2" if down else "w13") + "_weight"
@@ -294,6 +321,7 @@ class Target(Ledger):
                 a=32 + cols * 4 * (8 if down else 1),
                 table=1024,
                 out=8 * X,
+                estimate=self.experts,
             )
             return
         for width, tiles in classes.items():
@@ -311,6 +339,7 @@ class Target(Ledger):
                 a=meta + inputs * cols * 4,
                 table=1024 if tiles else 0,
                 out=len(items) * X,
+                estimate=self.experts,
             )
 
     def moe(self):
@@ -318,18 +347,15 @@ class Target(Ledger):
         nv = self.layer < 20
         self.dense(self.prefix + "mlp.gate.weight")
         self.quant(nv, 1, H)
-        self.add(
-            "route" + self.chunk,
-            n,
-            32,
-            w=self.h.size(self.prefix + "mlp.gate.bias"),
-            a=n * 128 * 4,
-            out=n * 8 * 8,
-        )
+        bias = self.h.size(self.prefix + "mlp.gate.bias")
         classes = None
-        if n > 1:
+        if n == 1:
+            self.add("route", 1, 32, w=bias, a=128 * 4, out=8 * 8)
+        else:  # the picks reach the planner in threadgroup memory
             classes = plan(self.routes[self.visit])
-            self.add("plan_experts", 1, 128, a=n * 8 * 4, out=48 + 72 * sum(map(len, classes.values())))
+            tiles = sum(map(len, classes.values()))
+            estimate = "" if self.experts == LOOKUP else "routes of another text"
+            self.add("route_short", 1, max(128, 32 * n), w=bias, a=n * 128 * 4, out=n * 8 * 8 + 48 + 72 * tiles, estimate=estimate)
         self.expert(nv, False, classes)
         self.add("swiglu" + self.chunk, n * 8 * (H // 2) // 256, 256, a=n * (8 * X + 32), out=n * 4 * X)
         self.quant(nv, 8, H // 2)
@@ -345,26 +371,24 @@ class Target(Ledger):
 
     def heads(self):
         row = self.h.row("unembed.weight")
-        if self.n > 1:
-            full, tail = divmod(VOCAB, 16)
-            self.gemm(full * 16, H, self.n)
-            for _ in range(self.n):
-                self.add("gemv", tail // 2, 32, w=tail * row, a=X, out=tail * 4)
-            parts = ceildiv(VOCAB, 1024)
-            for _ in range(self.n):
-                self.add("argmax_part", parts, 32, a=VOCAB * 4, out=parts * 8)
-            for _ in range(self.n):
-                self.add("argmax_final", 1, 1, a=parts * 8, out=8)
-            return
+        n, each = self.n, self.shortlist
         size = self.head["table_bytes"] + VOCAB * 4
-        k = self.shortlist  # [E] dynamic shortlist, finite path without overflow
-        self.add("head_hnorm", 1, 256, a=X, out=8)
-        self.add("head_screen5f", VOCAB, 32, table=size, a=X + 4, out=VOCAB * 8)
-        self.add("head_reduce_max", 128, 256, a=VOCAB * 4, out=128 * 4 + 12)
-        self.add("head_compact", 128, 256, a=VOCAB * 8 + 128 * 4 + 8, out=4 * k + 4)
-        self.add("head_gather", k, 32, w=k * row, a=12 + 8 + 4 * k + X, out=4 * k)
-        self.add("head_full_fallback", 0, 32, a=12)
-        self.add("head_pick", 1, 256, a=12 + 8 * k, out=8)
+        for _ in range(n):
+            self.add("head_hnorm", 1, 256, a=X, out=8)
+        if n == 1:
+            self.add("head_screen5f", VOCAB, 32, table=size, a=X + 4, out=VOCAB * 8)
+        else:  # loads eight rows of y at every width
+            self.add("head_screen_matrix", ceildiv(VOCAB, 128), 512, table=size, a=8 * X + 4 * n, out=n * VOCAB * 8)
+        for _ in range(n):
+            self.add("head_reduce_max", 128, 256, a=VOCAB * 4, out=128 * 4 + 12)
+        for k in each:
+            self.add("head_compact", 128, 256, a=VOCAB * 8 + 128 * 4 + 8, out=4 * k + 4, estimate=self.assumed)
+        for k in each:
+            self.add("head_gather", k, 32, w=k * row, a=12 + 8 + 4 * k + X, out=4 * k, estimate=self.assumed)
+        for _ in range(n):
+            self.add("head_full_fallback", 0, 32, a=12)
+        for k in each:
+            self.add("head_pick", 1, 256, a=12 + 8 * k, out=8, estimate=self.assumed)
 
     def tap(self):
         if self.keep:
@@ -383,15 +407,17 @@ class Target(Ledger):
             bank = 18 <= v < 42
             glob = layer in GLOBAL
             name = f"attn_res.attn_queries.{layer - 1}"
+            # A local bank visit has one stream for its three controllers, so its mixes also write their inputs.
+            fold = bank and not glob
             if blocks and not glob and not bank:
                 self.res(blocks + 1, name, self.prefix + "attn_norm.weight")
             else:
                 if blocks:
-                    self.res(blocks + 1, name)
+                    self.res(blocks + 1, name, pair=3 if fold else 0)
                 if bank:
-                    self.res(2, "middle_cycle_cross_pass_queries")
-                    self.res(2, "middle_cycle_cross_pass_kv_queries")
-                    self.control(("attn", "k", "v"))
+                    self.res(2, "middle_cycle_cross_pass_queries", pair=2)
+                    self.res(2, "middle_cycle_cross_pass_kv_queries", pair=2 if fold else 0)
+                    self.control(("attn", "k", "v"), fold)
                 for stream in "qkv" if glob or bank else "q":
                     gain = stream + "_input_norm.weight" if glob else "attn_norm.weight"
                     self.norm(self.prefix + gain)
@@ -399,9 +425,9 @@ class Target(Ledger):
             gain = self.prefix + "mlp_norm.weight"
             # At boundaries A is another source. Else it is added to the
             # last source. Both paths read exactly blocks+2 vectors.
-            self.res(blocks + 2, f"attn_res.mlp_queries.{layer}", None if bank else gain)
+            self.res(blocks + 2, f"attn_res.mlp_queries.{layer}", None if bank else gain, pair=1 if bank else 0)
             if bank:
-                self.control(("mlp",))
+                self.control(("mlp",), True)
                 self.norm(gain)
             self.moe()
             if layer % 6 == 0:
@@ -488,7 +514,7 @@ class Draft(Ledger):
         buckets = 7 * 1024
         self.add("draft_bucket", buckets // 256, 256, a=7 * VOCAB * 4, out=buckets * 8)
         row = target.row("unembed.weight")
-        self.add("draft_exact", buckets, 32, w=buckets * row, a=buckets * 4 + 7 * X, out=buckets * 4)
+        self.add("draft_exact", buckets, 32, w=buckets * row, a=buckets * 4 + 7 * X, out=buckets * 4, estimate="distinct candidates")
         before = self.h.row("candidate_selector.predecessor_codebook")
         after = self.h.row("candidate_selector.successor_codebook")
         self.add(
@@ -498,6 +524,7 @@ class Draft(Ledger):
             w=7 * (16 * (row + after) + before),
             a=buckets * 8 + 7 * (X + 256 * 4) + 4,
             out=7 * 8,
+            estimate="distinct candidates",
         )
         return self.rows
 
@@ -532,54 +559,51 @@ def kv_requests(rows):
             lengths = [pos + t + 1 for t in range(tokens)]
             if r["layer"] not in GLOBAL:
                 lengths = [min(1024, length) for length in lengths]
-            copies = 1  # the chunk kernel shares a load across three query heads
+            copies = 1  # the team kernel shares a load across three query heads
         yield {k: r[k] for k in ("step", "pos", "index", "visit", "layer", "kernel", "read_kv")} | {
             "kv_group_load_bytes": sum(lengths) * copies * 4096
         }
 
 
-def check(rows, taps):
+def check(rows, taps, routes):
     names = "\n".join(p.read_text() for p in (ENGINE / "kernels").glob("*.metal"))
-    exported = set(re.findall(r'kernel void (\w+)|host_name\("(\w+)"\)|EXPERT_TILE\("(\w+)"', names))
+    exported = set(re.findall(r'kernel void (\w+)|host_name\("(\w+)"\)|(?:EXPERT_TILE|ATTENTION_ONE)\("(\w+)"', names))
     missing = {r["kernel"] for r in rows} - {name for group in exported for name in group}
     assert not missing, missing
     # The reference prorates both shared denominators by top-k / expert count.
-    for pos in (57, 1150):
-        plain = [r for r in rows if r["pos"] == pos and r["step"] == "plain"]
-        nv = [r for r in plain if r["kernel"] == "expert_nvfp4"]
-        assert len(nv) == 88 and sum(r["read_weights"] for r in nv) - 88 * (4 - 4 * 8 / 128) == 1_576_602_390
-        assert sum(r["read_weights"] for r in plain if r["kernel"] == "expert_mxfp8") == 262_766_592
-        for n, step in [(1, "plain"), (4, "check4"), (8, "check8")]:
-            run = [r for r in rows if r["step"] == step and r["pos"] == pos]
-            assert [r["index"] for r in run] == list(range(len(run)))
-            assert [r["layer"] for r in run if r["kernel"] in ("route", "route_chunk")] == LAYERS
-            assert all(
-                r["groups"] == 0
-                for r in run
-                if r["kernel"].startswith("expert_") and r["kernel"].endswith("_8")
-            )
-            expected_taps = [-1, 40, 41, 46, -1] if taps and n > 1 else []
-            assert [r["visit"] for r in run if r["kernel"] == "draft_keep"] == expected_taps
-            for visit, layer in enumerate(LAYERS):
-                dispatches = [r for r in run if r["visit"] == visit]
-                expert = [r for r in dispatches if r["kernel"].startswith("expert_")]
-                assert sum(r["written"] for r in expert) == 2 * n * 8 * X
-                first = 0 if layer in GLOBAL else max(0, pos + 1 - 1024)
-                end = pos if n == 1 else pos + n
-                assert sum(r["read_kv"] for r in dispatches) == (end - first) * 4096
-            if n > 1:
-                assert sum(r["kernel"] == "lane_step" for r in run) == 6 * len(LAYERS)
-                for index, row in enumerate(run):
-                    if row["kernel"] == "query_chunk":
-                        assert row["threads"] == 512 and run[index + 1]["kernel"] == "lane_step"
-                        assert run[index + 1]["written"] == n * 3072 * 4
-                # Independent check of the planner against expert frequencies.
-                for v, route in enumerate(recorded(n)):
-                    expected = sum(ceildiv(route.count(e), 4) for e in set(route))
-                    groups = sum(
-                        r["groups"] for r in run if r["visit"] == v and r["kernel"].startswith("expert_")
-                    )
-                    assert groups == 2 * expected * (H // 8)
+    for step, pos in sorted({(r["step"], r["pos"]) for r in rows if r["step"] in WIDTHS}):
+        n = WIDTHS[step]
+        run = [r for r in rows if r["step"] == step and r["pos"] == pos]
+        assert [r["index"] for r in run] == list(range(len(run)))
+        assert [r["layer"] for r in run if r["kernel"] in ("route", "route_short")] == LAYERS
+        if n == 1:
+            nv = [r for r in run if r["kernel"] == "expert_nvfp4"]
+            assert len(nv) == 88 and sum(r["read_weights"] for r in nv) - 88 * (4 - 4 * 8 / 128) == 1_576_602_390
+            assert sum(r["read_weights"] for r in run if r["kernel"] == "expert_mxfp8") == 262_766_592
+        assert all(
+            r["groups"] == 0 for r in run if r["kernel"].startswith("expert_") and r["kernel"].endswith("_8")
+        )
+        expected_taps = [-1, 40, 41, 46, -1] if taps and n > 1 else []
+        assert [r["visit"] for r in run if r["kernel"] == "draft_keep"] == expected_taps
+        for visit, layer in enumerate(LAYERS):
+            dispatches = [r for r in run if r["visit"] == visit]
+            expert = [r for r in dispatches if r["kernel"].startswith("expert_")]
+            assert sum(r["written"] for r in expert) == 2 * n * 8 * X
+            first = 0 if layer in GLOBAL else max(0, pos + 1 - 1024)
+            end = pos if n == 1 else pos + n
+            assert sum(r["read_kv"] for r in dispatches) == (end - first) * 4096
+        if n > 1:
+            assert sum(r["kernel"] == "lane_step" for r in run) == 5 * len(LAYERS)
+            assert sum(r["kernel"] == "lane_step_wo_conv" for r in run) == len(LAYERS)
+            for index, row in enumerate(run):
+                if row["kernel"] == "query_chunk":
+                    assert row["threads"] == 512 and run[index + 1]["kernel"] == "lane_step"
+                    assert run[index + 1]["written"] == n * 3072 * 4
+            # Independent check of the planner against expert frequencies.
+            for v, route in enumerate(routes[step, pos]):
+                expected = sum(ceildiv(route.count(e), 4) for e in set(route))
+                groups = sum(r["groups"] for r in run if r["visit"] == v and r["kernel"].startswith("expert_"))
+                assert groups == 2 * expected * (H // 8)
 
 
 def write(path, rows):
@@ -602,7 +626,15 @@ def main():
     parser.add_argument("--shortlist", type=int, default=1)
     parser.add_argument("--pending", type=int, choices=range(9), default=0)
     parser.add_argument("--no-taps", action="store_true")
+    parser.add_argument("--step", choices=WIDTHS, help="only this step")
+    parser.add_argument("--pos", type=int, action="append", help="position of the first token, can repeat")
+    parser.add_argument("--trace", type=Path, help="output of 'cut ... list' for this --step and --pos: its real picks")
     args = parser.parse_args()
+    positions = args.pos or POSITIONS
+    if not all(0 <= pos < 4096 for pos in positions):
+        parser.error("positions from 4096 on use other attention kernels")
+    if args.trace and not (args.step and len(positions) == 1):
+        parser.error("--trace belongs to one --step and one --pos")
     if not 1 <= args.shortlist <= 16384:
         parser.error("use the finite, non-overflow head path")
     target = Header(args.model, "model.llm.")
@@ -612,13 +644,17 @@ def main():
     head = json.loads((args.build / "head_table/meta.json").read_text())
     assert (head["D"], head["rows"], head["table_bytes"]) == (H, VOCAB, VOCAB * 72 * 22)
     assert (args.build / "draft_head.bin").stat().st_size == 512 * (H + ceildiv(VOCAB, 16) * 16) * 2
-    rows = []
-    for pos in (57, 1150):
-        for n in (1, 4, 8):
-            layout = packed if n == 1 else lanes
-            rows.extend(Target(n, pos, target, layout, head, args.shortlist, not args.no_taps).encode())
-        rows.extend(Draft("draft", pos, draft).encode(target, args.pending))
-    check(rows, not args.no_taps)
+    rows, routes = [], {}
+    for pos in positions:
+        for step, n in WIDTHS.items():
+            if args.step in (None, step):
+                layout = packed if n == 1 else lanes
+                run = Target(n, pos, target, layout, head, args.shortlist, not args.no_taps, args.trace)
+                rows.extend(run.encode())
+                routes[step, pos] = run.routes
+        if not args.step:
+            rows.extend(Draft("draft", pos, draft).encode(target, args.pending))
+    check(rows, not args.no_taps, routes)
     args.out.mkdir(parents=True, exist_ok=True)
     write(args.out / "bytes.csv", rows)
     write(args.out / "kv.csv", list(kv_requests(rows)))

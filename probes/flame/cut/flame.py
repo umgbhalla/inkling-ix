@@ -25,9 +25,9 @@ for f in runs:
 for _, name, _ in work: number[name] += 1
 missing = [n for n in number if n not in seen and not n.startswith("head_full")]
 if missing: sys.exit(f"no cost for {missing}")
-def same(a, b): return a.split(":")[0] == b or {a.split(":")[0], b} <= {"windowed", "gemv", "gemm_step", "lane_step", "gemm"}
-if len(work) != len(rows) or not all(same(w[1], r["kernel"]) for w, r in zip(work, rows)):
-    bad = next(((w, r["kernel"]) for w, r in zip(work, rows) if not same(w[1], r["kernel"])), None)
+def same(w, r): return w[1].split(":")[0] == r["kernel"] and w[2] in (-1, int(r["groups"]))  # -1: an indirect grid
+if len(work) != len(rows) or not all(map(same, work, rows)):
+    bad = next(((w, r["kernel"], r["groups"]) for w, r in zip(work, rows) if not same(w, r)), None)
     sys.exit(f"the byte table lists other work: {len(work)} and {len(rows)} dispatches, first difference {bad}")
 out, t = [], 0.0
 for (stage, name, groups), r in zip(work, rows):
@@ -41,8 +41,10 @@ with open(prefix + ".csv", "w") as f:
     w = csv.DictWriter(f, out[0]); w.writeheader(); w.writerows(out)
 
 kinds = defaultdict(lambda: [0, 0.0, 0])
+def kind(name): return name.replace(".weight", "").replace("_weight", "")
 for r in out:
-    k = kinds[r["kernel"].replace(".weight", "").replace("_weight", "")]; k[0] += 1; k[1] += r["cost_us"] / 1e3; k[2] += r["bytes"]
+    k = kinds[kind(r["kernel"])]; k[0] += 1; k[1] += r["cost_us"] / 1e3; k[2] += r["bytes"]
+estimated = {kind(w[1]): r["estimate"] for w, r in zip(work, rows) if r["estimate"]}  # bytes that are not exact
 size = sum(k[2] for k in kinds.values())
 with open(prefix + ".txt", "w") as f:
     f.write(f"{step} at {pos}: {total:.2f} ms [M], {t:.2f} owned by one kernel, {shared:.2f} shared\n")
@@ -50,7 +52,7 @@ with open(prefix + ".txt", "w") as f:
     f.write(f"{'cost ms':>8} {'floor':>6} {'lost':>6} {'GB/s':>5} {'% of 510':>8} {'calls':>5}  kernel\n")
     for name, (n, ms, b) in sorted(kinds.items(), key=lambda kv: -(kv[1][1] - kv[1][2] / 510e6)):
         rate = f"{b / ms / 1e6:5.0f} {b / ms / 5.1e6:8.0f}" if ms > 0.02 else f"{'-':>5} {'-':>8}"
-        f.write(f"{ms:8.3f} {b / 510e6:6.2f} {ms - b / 510e6:6.2f} {rate} {n:5d}  {name}\n")
+        f.write(f"{ms:8.3f} {b / 510e6:6.2f} {ms - b / 510e6:6.2f} {rate} {n:5d}  {name}{' [E: ' + estimated[name] + ']' if name in estimated else ''}\n")
 
 def part(v): return "embed" if v < 0 else "prelude" if v < 6 else f"core {(v - 6) // 12 + 1}" if v < 42 else "coda"
 last = max(r["visit"] for r in out); W, H, base = 1600, 22, 30

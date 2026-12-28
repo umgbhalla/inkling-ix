@@ -4,7 +4,7 @@ Run `python3 probes/flame/bytes/ledger.py` from the repository root. It reads
 the safetensors headers, the existing packed receipt, head metadata and recorded
 expert routes. It checks tensor byte lengths, packed file identities, kernel
 names, visits, taps, expert grids, output coverage and KV windows. It needs
-no GPU. The source schedule is main at `d49b405` [S]. Recheck that schedule
+no GPU. The source schedule is main at `d157e2d` [S]. Recheck that schedule
 if the host or shaders change.
 
 | File in `build/` | Contents |
@@ -16,7 +16,11 @@ if the host or shaders change.
 
 Use `--out DIR` for a second configuration. The defaults use the Instruct
 and Red Hat weights under `~/models` and tables under `engine/build-instruct`.
-Paths can be overridden with `--model`, `--draft` and `--build`.
+Paths can be overridden with `--model`, `--draft` and `--build`. `--step` and
+`--pos` pick one target step. `--trace FILE` takes the output of
+`cut ... list` for that step and uses its real expert picks and shortlists.
+Without it both are assumed. The column `estimate` names what is assumed in
+a row [E]. It is empty when every count of the row is exact [S].
 
 ## Totals
 
@@ -26,31 +30,29 @@ bytes divided by 510,000 B/us [E]. Each check covers the entire width.
 
 | Step | Position | Encoded | Nonempty | Bytes | Floor ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| plain | 57 | 1382 | 1381 | 4,445,396,824 | 8.716 |
-| plain | 1150 | 1382 | 1381 | 4,642,644,312 | 9.103 |
-| check4 | 57 | 2596 | 2594 | 7,873,040,072 | 15.437 |
-| check4 | 1150 | 2596 | 2594 | 8,140,504,264 | 15.962 |
-| check8 | 57 | 3668 | 3572 | 11,255,192,760 | 22.069 |
-| check8 | 1150 | 3668 | 3572 | 11,594,280,632 | 22.734 |
+| plain | 57 | 1250 | 1249 | 4,442,705,752 | 8.711 |
+| plain | 1150 | 1250 | 1249 | 4,639,953,240 | 9.098 |
+| plain | 1160 | 1250 | 1249 | 4,640,296,280 | 9.099 |
+| check4 | 57 | 2380 | 2374 | 7,265,188,608 | 14.245 |
+| check4 | 1150 | 2380 | 2374 | 7,503,023,360 | 14.712 |
+| check4 | 1160 | 2380 | 2374 | 7,503,412,480 | 14.713 |
+| check8 | 57 | 3464 | 3360 | 10,643,496,032 | 20.870 |
+| check8 | 1150 | 3464 | 3360 | 10,923,447,904 | 21.419 |
+| check8 | 1160 | 3464 | 3360 | 10,923,898,464 | 21.419 |
 | draft | 57 | 121 | 121 | 780,187,316 | 1.530 |
 | draft | 1150 | 121 | 121 | 792,057,524 | 1.553 |
+| draft | 1160 | 121 | 121 | 792,057,524 | 1.553 |
 
-The short plain estimate is 54.6 MB below the approximate 4.5 GB target [E].
-Weights contribute 4,052,217,696 B [S, assuming one gathered row], tables
-321,568,768 B [E], KV 11,206,656 B [S], and activation reads plus writes
-60,403,704 B [S]. Longer attention adds 194,084,864 B of KV [S] plus more
-relative projection weights and global score traffic. The check8 floor exceeds
-the rough 19.6 ms goal [E]. At the short position the routed weights alone
-are 6.069 GB NVFP4 and 1.158 GB MXFP8, and `lane_step` and `gemm_step`
-weights add 2.061 and 1.009 GB respectively [S]. Those four terms
-already exceed 10.29 GB [S].
+At position 57 the weights of a plain token are 4,052,217,696 B [S, assuming one
+gathered row], tables 321,568,768 B [E], KV 11,206,656 B [S], and activation
+reads plus writes 57,712,632 B [S]. In a check of 8 the routed weights alone are
+6.069 GB NVFP4 and 1.158 GB MXFP8 with the recorded routes [E]. The projections
+in lanes add 2.061 GB and the other dense matrices 0.093 GB [S].
 
-Each check uses 288 lane-packed projections [S]. Their weight payload
-is 2,060,562,432 B plus 4,177,920 B for the row maps [S]. Relative to the
-earlier BF16 schedule at `14f6b62`, the net reduction is 511,610,880 B [S],
-or 1.003 ms at the nominal rate [E]. The gate projection now follows
-`query_chunk` in encode order, before the same barrier. The query grid
-uses 512 threads per group [S]. Both changes preserve the byte count.
+Each check uses 288 lane-packed projections [S]: 240 `lane_step` and 48
+`lane_step_wo_conv`, which also does the short conv and saves its input. The
+head reads its 5-bit table once for all tokens (`head_screen_matrix`), then
+gathers the BF16 rows of each token's shortlist [S].
 
 ## Trace alignment
 
@@ -61,20 +63,19 @@ uses 512 threads per group [S]. Both changes preserve the byte count.
   Keep a copy of the original index when filtering on `groups > 0`.
 - `groups` is the product of grid dimensions. `threads` is the configured
   group size. A nonuniform grid can have a shorter last group.
-  `attention_chunk` encodes 24 groups per token and 8 do work [S].
   The CSV includes dispatches, excluding barriers, setup and encoder changes.
-- `plain` uses one owner, the packed schedule with `attention_ungated`,
-  the late gate projection and `apply_gate`. Both positions fit the global
-  block of 4096 rows [S]. The greedy screened head assumes a finite shortlist
-  of 1 [E]. Set `--shortlist N` for a known normal count. The indirect gather
-  encodes N groups and only ceil(N/2) do dots [S]. The fallback grid is empty.
-  Overflow, invalid scores and uninstalled optional pipelines are out of scope.
+- `plain` uses one owner, the packed schedule with `attention_ungated`, or
+  `attention_ungated_wide` from 128 rows on, and `windowed_wo_gated`. All
+  positions fit the global block of 4096 rows [S]. All steps are greedy and
+  assume a finite shortlist of 1 per token [E]. Set `--shortlist N` for a known
+  count, or `--trace`. The indirect gather encodes N groups and only ceil(N/2)
+  do dots [S]. The fallback grids are empty. Overflow, invalid scores and
+  uninstalled optional pipelines are out of scope.
 - Both checks attach Red Hat. They keep the embedding, visits 40, 41 and 46,
   and the final hidden state [S]. Use `--no-taps` for a bare target replay.
-  Each check scores all tokens using the dense head and its 10-row tail [S].
-  The 512-thread `gemm_step` loads 8 input rows even at width 4 [S].
-  Output stores cover active tokens only. The target uses the same route
-  traces at both positions, so expert assignments for a different prompt are [E].
+  `gemm_step`, `lane_step` and `head_screen_matrix` load 8 input rows even at
+  width 4 [S]. Output stores cover active tokens only. Without `--trace` the
+  target uses the same recorded routes at all positions [E].
 - `draft` is a separate `Drafter.start` command for the anchor plus 7 guesses
   [S]. By default `ready == pos` [E]. Use `--pending N` for 1 to 8 recently
   accepted features [S] to include `read(to:)` in this command. At the selected
@@ -109,10 +110,10 @@ reads the expert, count and only the active indices.
 
 For plain attention the current row stays in threadgroup memory and is written
 to cache. Previous rows cost 4096 B per K/V pair [S]. For checks, `kv_store`
-runs first and the query windows overlap. Per-token device scores occupy
-distinct addresses. The companion `kv.csv` counts repeated KV requests by
-query group before caching. At position 1150 the width 8 check covers
-206,864,384 B of distinct cache rows and requests 1,644,822,528 B across
+runs first and the query windows overlap. Local visits keep their scores in
+threadgroup memory. Global visits write them per token to distinct addresses. The companion `kv.csv` counts repeated KV requests by
+query group before caching. At position 1160 the width 8 check covers
+207,192,064 B of distinct cache rows and requests 1,647,443,968 B across
 groups [S]. Do not add both columns.
 
 ## Expert reconciliation

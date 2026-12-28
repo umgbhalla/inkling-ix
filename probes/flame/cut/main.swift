@@ -1,7 +1,7 @@
 // Costs inside the real step, without a profiler.
 //   cut MODEL IDS_FILE WIDTH leave REPS PART PARTS   leave one kind of kernel out, paired with the full step
 //   cut MODEL IDS_FILE WIDTH stop REPS PART PARTS    stop after stage k, for the timeline
-//   cut MODEL IDS_FILE WIDTH list                    every dispatch with its stage
+//   cut MODEL IDS_FILE WIDTH list                    every dispatch with its stage, the picks behind the indirect ones, the time
 // The last WIDTH tokens of the text are the step. Data left over from the full step before keeps every input real.
 import Foundation
 import Metal
@@ -18,7 +18,6 @@ Cut.pairing = mode == "pair" || Cut.numerical
 if Cut.numerical {
     guard [1,4,8].contains(width), ids.count < 4096, !Cut.on("matrix") else { fail("invalid matrix comparison") }
 }
-Cut.pinning = mode == "leave" || mode == "stop"
 let engine = Engine(model: args[1], library: library, cap: max(ids.count + 1, 64), chunk: min(256, ids.count), sampling: nil)
 let start = ids.count - width
 var gpuMS = 0.0
@@ -27,14 +26,14 @@ func finish(_ cb: MTLCommandBuffer) -> Double {
     if let e = cb.error { fail("GPU error: \(e)", status: 1) }
     let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1e3
     gpuMS += ms
-    if Cut.pairing && gpuMS > 1900 { fail("[M] GPU budget exceeded at \(gpuMS) ms") }
+    if gpuMS > 1900 { fail("[M] GPU budget exceeded at \(gpuMS) ms") }
     return ms
 }
 // Cost does not depend on what older cache rows hold, so CUT_READ limits how much of a long text is really read.
 var pos = max(0, start - (Int(ProcessInfo.processInfo.environment["CUT_READ"] ?? "") ?? start))
 while pos < start {
     let end = min(pos + engine.chunk, start)
-    let cb = engine.step(pos: pos, prompt: ids[pos..<end], heads: end == start ? 1 : 0)
+    let cb = engine.step(pos: pos, prompt: ids[pos..<end], heads: end == start ? 1 : 0, reading: !Cut.pairing)
     cb.commit(); _ = finish(cb); pos = end
 }
 func encode(skip: Set<String> = [], limit: Int = .max) -> MTLCommandBuffer {
@@ -48,12 +47,27 @@ let first = encode(); first.commit(); spent += finish(first)
 let listing = Cut.log!; Cut.log = nil
 func answer() -> [UInt32] { (0..<width).map { engine.generated.contents().load(fromByteOffset: (start + $0) * 4, as: UInt32.self) } }
 let truth = answer(), stages = listing.last!.stage + 1
-if mode == "list" { for d in listing { print(d.stage, d.name, d.groups) }; exit(0) }
+if mode == "list" {
+    for d in listing { print(d.stage, d.name, d.groups) }
+    Cut.freeze = .record; let cb = encode(); cb.commit(); spent += finish(cb); Cut.freeze = .off
+    func row(_ x: [UInt32]) -> String { x.map(String.init).joined(separator: ",") }
+    for v in 0..<48 { print("ROUTE", v, row(Cut.recorded(v, width * 8))) }
+    // Tokens still able to win after the screen. A step without the screened head has none.
+    if listing.contains(where: { $0.name.hasPrefix("head_gather") }) {
+        print("SHORTLIST", row((0..<width).map { engine.headCtrl.contents().load(fromByteOffset: $0 * 20, as: UInt32.self) }))
+    }
+    for _ in 0..<4 { let cb = encode(); cb.commit(); spent += finish(cb) }
+    print(String(format: "FULL median_ms=%.3f", med(run((0..<16).map { _ in { encode() } }))))
+    print(String(format: "[M] total_gpu_ms=%.3f", gpuMS))
+    exit(0)
+}
 let reps = Int(args[5])!, part = Int(args[6])!, parts = Int(args[7])!
 if !Cut.pairing {  // both arms use the expert picks of the full step
     Cut.freeze = .record; let cb = encode(); cb.commit(); spent += finish(cb); Cut.freeze = .replay
 }
-for _ in 0..<(Cut.pairing ? 2 : 12) { let cb = encode(); cb.commit(); spent += finish(cb) }
+let cold = spent
+repeat { let cb = encode(); cb.commit(); spent += finish(cb) } while !Cut.pairing && spent - cold < 120
+if Cut.pairing { let cb = encode(); cb.commit(); spent += finish(cb) }
 func med(_ x: [Double]) -> Double { let s = x.sorted(); return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2 }
 
 /// Encode everything first, so that the GPU does not wait for the CPU between two steps.
@@ -132,16 +146,18 @@ if Cut.pairing {
         let kernel = String(d.name.split(separator: ":")[0])
         for k in Set([kernel, d.name]).sorted() { if count[k] == nil { keys.append(k) }; count[k, default: 0] += 1 }
     }
-    let heavy: Set<String> = ["windowed", "windowed_wo", "gemm_step", "attention_ungated", "attention_chunk", "head_screen5f"]
-    let light = Set(listing.map { String($0.name.split(separator: ":")[0]) }.filter { !heavy.contains($0) && !$0.hasPrefix("expert") })
+    let heavy = ["windowed", "lane_step", "gemm_step", "attention", "head_screen", "expert"]
+    let light = Set(listing.map { String($0.name.split(separator: ":")[0]) }.filter { k in !heavy.contains { k.hasPrefix($0) } })
     keys.append("LIGHT"); count["LIGHT"] = listing.filter { light.contains(String($0.name.split(separator: ":")[0])) }.count
     if let only = ProcessInfo.processInfo.environment["CUT_ONLY"] { keys = only.split(separator: ",").map(String.init) }
+    var full: [Double] = []
     for (i, key) in keys.enumerated() where i % parts == part {
-        // Without real inputs the head could take its slow path, which the full step never does.
-        let set: Set<String> = (key == "LIGHT" ? light : [key]).union(["head_full_fallback"])
+        guard count[key] != nil else { fail("no dispatch \(key)") }
+        let set: Set<String> = key == "LIGHT" ? light : [key]
         var jobs: [() -> MTLCommandBuffer] = []
         for r in 0..<reps { jobs += r % 2 == 0 ? [{ encode() }, { encode(skip: set) }] : [{ encode(skip: set) }, { encode() }] }
         let t = run(jobs)
+        full += (0..<reps).map { t[$0 % 2 == 0 ? 2 * $0 : 2 * $0 + 1] }
         let saved: [Double] = (0..<reps).map { (r: Int) -> Double in
             let d: Double = t[2 * r] - t[2 * r + 1]
             return r % 2 == 0 ? d : -d
@@ -149,6 +165,7 @@ if Cut.pairing {
         print(String(format: "LEAVE %@ n=%d saved_ms=%.3f min=%.3f max=%.3f us_each=%.2f", key, count[key]!, med(saved), saved.min()!, saved.max()!,
                      med(saved) * 1e3 / Double(count[key]!)))
     }
+    if !full.isEmpty { print(String(format: "FULL median_ms=%.3f", med(full))) }
 } else {
     for r in 0..<reps {
         let ks = (1...stages).filter { ($0 + r) % parts == part }, order = r % 2 == 0 ? ks : ks.reversed()
@@ -158,7 +175,7 @@ if Cut.pairing {
 }
 let last = encode(); last.commit(); spent += finish(last)
 guard answer() == truth else { fail("the full step changed its answer", status: 1) }
-if !Cut.pairing {
+if mode == "stop" {
     print(String(format: "FULL median_ms=%.3f", med((0..<8).map { _ in let cb = encode(); cb.commit(); return finish(cb) })))
 }
 print(String(format: "[M] total_gpu_ms=%.3f", gpuMS))

@@ -1,7 +1,8 @@
 """Use the original router including its tie-breaks, and tap its final IDs."""
 from pathlib import Path
+from subprocess import check_output
 
-src = Path("../../../engine/kernels/moe.metal").read_text()
+src = check_output(["git", "show", "98d5535:engine/kernels/moe.metal"], text=True)
 route = src[src.index("inline void route_row"):src.index("kernel void route(")]
 route = route.replace("void route_row", "void route_picks")
 route = route.replace("uint lane) {", "uint lane, threadgroup uint *picks) {")

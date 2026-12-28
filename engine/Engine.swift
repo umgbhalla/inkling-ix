@@ -128,7 +128,7 @@ final class Engine {
                 }
                 continue
             }
-            if name == "lane_step" || name == "windowed_wo_gated" {
+            if name == "lane_step" || name == "windowed_wo_gated" || name == "route_short" {
                 if let fn = lib.makeFunction(name: name) {
                     pipes[name] = try? device.makeComputePipelineState(function: fn)
                 }
@@ -552,15 +552,24 @@ final class Engine {
         gemv(L + "mlp.gate.weight", at("moe_x"), at("zeta"), rows: 128, output: .full)
         quantise(nv, at("moe_x"), at("xq"), rows: 1, cols: H)
         then()
-        acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)
-        then()
-        if active.count > 1 {
-            let pair = usePairedRows
-            var refs = [at("ids"), at("tiles"), at("grid")]
-            if pair { refs.append((pairGrid, 0)) }
-            group(pair ? "plan_rowpair" : "plan_experts", refs,
-                  SIMD2<UInt32>(UInt32(active.count), UInt32(arena.size / 4)), 1, by: 128, token: 0)
+        let n = active.count
+        let plan = SIMD2<UInt32>(UInt32(n), UInt32(arena.size / 4))
+        if owners == nil, (2...8).contains(n), let router = pipes["route_short"],
+           router.threadExecutionWidth == 32, router.maxTotalThreadsPerThreadgroup >= max(128, n * 32) {
+            // A single group can route the whole check and publish the existing pair and quad grids.
+            group("route_short", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma"), at("tiles"), at("grid")],
+                  plan, 1, by: max(128, n * 32), token: 0)
             then()
+        } else {
+            acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)
+            then()
+            if n > 1 {
+                let pair = usePairedRows
+                var refs = [at("ids"), at("tiles"), at("grid")]
+                if pair { refs.append((pairGrid, 0)) }
+                group(pair ? "plan_rowpair" : "plan_experts", refs, plan, 1, by: 128, token: 0)
+                then()
+            }
         }
         expert(nv, e + "w13_weight", at("xq"), at("h13"), cols: H, perSlot: false)
         then()

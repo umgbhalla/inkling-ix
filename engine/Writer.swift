@@ -21,6 +21,9 @@ final class Writer {
     private var running: [MTLCommandBuffer] = []
     /// Steps encoded before their token ids are known.
     private var encoded: [(pos: Int, guesses: Int, step: Engine.PreparedStep)] = []
+    /// Position-free checks for guess counts 1...7, refilled while a check runs.
+    private var pool: [Int: Engine.PreparedStep] = [:]
+    private var poolSampling: (seed: UInt32, invT: Float)?
     /// Single steps are submitted up to this position.
     private var issued = 0
     private var gpu = 0.0, copied = (steps: 0, guessed: 0, kept: 0)
@@ -39,6 +42,8 @@ final class Writer {
     /// Forget the text.
     func reset() {
         text = CopyDraft()
+        encoded = []
+        syncPoolSampling()
         engine.drafter?.catchUp(to: 0)
         submit(engine.clear(lane: 0))
         retire()
@@ -64,15 +69,18 @@ final class Writer {
                 engine.profile = nil
             }
         }
+        if drafting, engine.drafter != nil, let cb = running.last { fillPool(while: cb) }
         while !running.isEmpty { retire() }
     }
 
     /// Wait for a step that checked guesses. Keep those equal to the engine's own picks, plus the pick after them.
-    private func check(_ cb: MTLCommandBuffer, _ guesses: [Int], meanwhile: () -> Void = {}) -> Int {
+    private func check(_ cb: MTLCommandBuffer, _ guesses: [Int], _ prepared: Engine.PreparedStep? = nil,
+                       meanwhile: () -> Void = {}) -> Int {
         let pos = text.tokens.count - 1
         submit(cb)
         meanwhile()
         retire()
+        prepared?.copyPicks(to: engine.generated, at: pos)
         text.append(Int(ids[pos]))
         var n = 0
         while n < guesses.count, guesses[n] == Int(ids[pos + n]) {
@@ -87,6 +95,47 @@ final class Writer {
         let t = now()
         encoded.append((pos, guesses, engine.prepare(pos: pos, count: guesses + 1)))
         pace.encode += 0.1 * (now() - t - pace.encode)
+    }
+    private func samplingKey() -> (seed: UInt32, invT: Float)? {
+        guard let s = engine.sampling else { return nil }
+        return (s.seed, s.invT)
+    }
+    private func syncPoolSampling() {
+        let key = samplingKey()
+        let same: Bool
+        switch (poolSampling, key) {
+        case (nil, nil): same = true
+        case let (a?, b?): same = a.seed == b.seed && a.invT == b.invT
+        default: same = false
+        }
+        if !same {
+            pool = [:]
+            poolSampling = key
+        }
+    }
+    private func fillPool(while cb: MTLCommandBuffer? = nil, limit: Int = 7) {
+        guard engine.supportsPositionFree else { return }
+        syncPoolSampling()
+        var made = 0
+        for k in [7, 3, 5, 2, 1, 6, 4] where pool[k] == nil {
+            if let cb, cb.status == .completed { break }
+            let t = now()
+            if let step = engine.prepareAnyPosition(count: k + 1) {
+                pool[k] = step
+                pace.encode += 0.1 * (now() - t - pace.encode)
+                made += 1
+            }
+            if made >= limit { break }
+        }
+    }
+    private func refillPool(_ k: Int) {
+        guard k >= 1, k <= 7, engine.supportsPositionFree else { return }
+        pool.removeValue(forKey: k)
+        let t = now()
+        if let step = engine.prepareAnyPosition(count: k + 1) {
+            pool[k] = step
+            pace.encode += 0.1 * (now() - t - pace.encode)
+        }
     }
 
     /// Write at most `count` tokens after a read. `emit` gets them as soon as they are final.
@@ -123,20 +172,31 @@ final class Writer {
             } else if neurally, let drafter = engine.drafter {
                 let anchor = text.tokens[pos], t = now()
                 drafter.start(after: anchor, at: pos)
-                if !encoded.contains(where: { $0.pos == pos }) { encodeAhead(pos, pace.ahead([])[0].guesses) }
+                if !encoded.contains(where: { $0.pos == pos && $0.guesses == 0 }) { encodeAhead(pos, 0) }
                 let d = drafter.finish()
                 gpu += d.gpu
-                let here = encoded.filter { $0.pos == pos }
-                let k = pace.choose(d.confidence, limit: limit, ready: Set(here.map(\.guesses))), guesses = Array(d.ids[..<k])
-                if let hit = here.first(where: { $0.guesses == k }) { neural.prepared += 1; encoded = [hit] }
-                else { encoded = []; encodeAhead(pos, k) }
-                let cb = encoded.removeLast().step.fill([anchor] + guesses)
-                let n = check(cb, guesses) {
-                    // While the GPU checks, the CPU encodes the likeliest steps after this one.
-                    for next in pace.ahead(d.confidence[..<k]).prefix(8) where pos + next.kept + 8 < total {
-                        if cb.status == .completed { break }
-                        encodeAhead(pos + next.kept + 1, next.guesses)
-                    }
+                syncPoolSampling()
+                var ready = Set(pool.keys)
+                for e in encoded where e.pos == pos { ready.insert(e.guesses) }
+                let k = pace.choose(d.confidence, limit: limit, ready: ready), guesses = Array(d.ids[..<k])
+                var chosen: Engine.PreparedStep
+                var hit = false
+                if k >= 1, let step = pool.removeValue(forKey: k) {
+                    chosen = step; hit = true
+                } else if let i = encoded.firstIndex(where: { $0.pos == pos && $0.guesses == k }) {
+                    chosen = encoded.remove(at: i).step; hit = true
+                } else if k >= 1, let step = engine.prepareAnyPosition(count: k + 1) {
+                    chosen = step
+                } else {
+                    chosen = engine.prepare(pos: pos, count: k + 1)
+                }
+                encoded = []
+                if hit { neural.prepared += 1 }
+                let cb = chosen.fill(at: pos, [anchor] + guesses)
+                let n = check(cb, guesses, chosen) {
+                    // While the GPU checks, refill the used count and any missing counts.
+                    if k >= 1 { refillPool(k) }
+                    fillPool(while: cb)
                 }
                 pace.learn(tokens: n + 1, ms: now() - t)
                 neural = (neural.steps + 1, neural.guessed + k, neural.kept + n, neural.prepared, neural.ms + now() - t)

@@ -81,6 +81,16 @@ final class Engine {
     private let headBatch: Int
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
+    fileprivate struct ArgPatch {
+        enum Kind { case addPos; case tau(Bool, Int) }
+        let offset: Int
+        let kind: Kind
+    }
+    private var argBuffer: MTLBuffer?
+    private var argCursor = 0
+    private var argPatches: [ArgPatch] = []
+    private var pickOutput: MTLBuffer?
+    private var pooling = false
     /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
     /// scratch regions, `arena.size` bytes apart.
     private var active = 0..<1
@@ -281,14 +291,73 @@ final class Engine {
 
     // MARK: encoding helpers
 
+    private func argOffset(_ size: Int) -> Int {
+        let offset = (argCursor + 255) / 256 * 256
+        precondition(offset + max(size, 1) <= (argBuffer?.length ?? 0))
+        argCursor = offset + size
+        return offset
+    }
+    /// Position word in an argument struct (placeholder position is 0, so fill adds the real position).
+    private static func posPatchOffset(_ kernel: String) -> Int? {
+        switch kernel {
+        case "kv_store", "query_chunk", "save_history", "attention_chunk", "attention_chunk_compact",
+             "attention_team_local", "attention_team_global", "residual", "conv_static": return 0
+        case "lane_step_wo_conv", "gemm_step_wo_conv": return 16
+        case "draft_keep": return 8
+        default: return nil
+        }
+    }
+    private func recordPatch(_ kernel: String, _ offset: Int) {
+        if let word = Self.posPatchOffset(kernel) { argPatches.append(ArgPatch(offset: offset + word, kind: .addPos)) }
+    }
+    private func bindBlob<A>(_ kernel: String, _ a: A, index: Int) {
+        let size = MemoryLayout<A>.size
+        if pooling {
+            let offset = argOffset(size)
+            _ = withUnsafeBytes(of: a) { memcpy(argBuffer!.contents().advanced(by: offset), $0.baseAddress!, $0.count) }
+            enc.setBuffer(argBuffer!, offset: offset, index: index)
+            recordPatch(kernel, offset)
+        } else {
+            withUnsafeBytes(of: a) { enc.setBytes($0.baseAddress!, length: $0.count, index: index) }
+        }
+    }
+    private func bindArray(_ kernel: String, _ buffers: [Ref], _ args: [UInt32], token t: Int) {
+        enc.setComputePipelineState(pipes[kernel]!)
+        profile?.add(kernel)
+        for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1 + (b.0 === scratch ? t * arena.size : 0), index: i) }
+        if pooling {
+            let offset = argOffset(args.count * 4)
+            _ = args.withUnsafeBytes { memcpy(argBuffer!.contents().advanced(by: offset), $0.baseAddress!, $0.count) }
+            enc.setBuffer(argBuffer!, offset: offset, index: buffers.count)
+            recordPatch(kernel, offset)
+        } else {
+            enc.setBytes(args, length: args.count * 4, index: buffers.count)
+        }
+    }
+    private static func tau(_ pos: Int, _ t: Int, _ global: Bool) -> Float {
+        global ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0
+    }
+    private func bindTau(_ values: [Float], index: Int, global: Bool) {
+        if pooling {
+            let offset = argOffset(values.count * 4)
+            _ = values.withUnsafeBytes { memcpy(argBuffer!.contents().advanced(by: offset), $0.baseAddress!, $0.count) }
+            enc.setBuffer(argBuffer!, offset: offset, index: index)
+            argPatches.append(ArgPatch(offset: offset, kind: .tau(global, values.count)))
+        } else {
+            values.withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: index) }
+        }
+    }
+    /// Position-free prepared checks exist only for the current short-check kernel choices.
+    var supportsPositionFree: Bool {
+        profile == nil && onVisit == nil && pipes["query_chunk"] != nil && pipes["attention_chunk"] != nil
+    }
+
     /// Scratch refs move on to token t's copy; weights, caches and head buffers stay.
     private func bind<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, token t: Int) {
         enc.setComputePipelineState(pipes[kernel]!)
         profile?.add(kernel)
         for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1 + (b.0 === scratch ? t * arena.size : 0), index: i) }
-        if let a = args {
-            withUnsafeBytes(of: a) { enc.setBytes($0.baseAddress!, length: $0.count, index: buffers.count) }
-        }
+        if let a = args { bindBlob(kernel, a, index: buffers.count) }
     }
     /// Each dispatch uses the same kernel, weights and arguments. Only
     /// scratch buffers move between tokens. Offsets are relative to the
@@ -701,10 +770,10 @@ final class Engine {
               (UInt32(pos), global, span), 8 * n, by: 128, token: 0)
         let queryRefs = [at("qraw"), at("rel"), weight(a + "q_l2_clip.scale"), weight(a + "rel_l2_clip.scale"),
                          weight(a + "rel_logits_proj.proj"), at("q"), at("bias")]
-        func tau(_ t: Int) -> Float { isGlobal ? 1 + 0.1 * log(max(Float(pos + t + 1) / 8192, 1)) : 0 }
+        func tau(_ t: Int) -> Float { Engine.tau(pos, t, isGlobal) }
         if let query = pipes["query_chunk"] {
             bind("query_chunk", queryRefs, SIMD2(UInt32(pos), span), token: 0)
-            active.map(tau).withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 8) }
+            bindTau(active.map(tau), index: 8, global: isGlobal)
             enc.dispatchThreadgroups(MTLSize(width: 24 * n, height: 1, depth: 1),
                                      threadsPerThreadgroup: MTLSize(width: min(512, query.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
         } else {
@@ -845,7 +914,18 @@ final class Engine {
 
     /// The kernel for a pick after the token at position pos, with temperature and noise if they are set.
     private func noisy(_ kernel: String, at index: Int, after pos: Int) -> String {
-        Sampling.bind(sampling, kernel, enc, at: index, pos: pos + 1)
+        guard let sampling else { return kernel }
+        let args = Sampling.Args(pos: UInt32(pos + 1), seed: sampling.seed, invT: sampling.invT)
+        if pooling {
+            let offset = argOffset(MemoryLayout<Sampling.Args>.size)
+            _ = withUnsafeBytes(of: args) { memcpy(argBuffer!.contents().advanced(by: offset), $0.baseAddress!, $0.count) }
+            enc.setBuffer(argBuffer!, offset: offset, index: index)
+            argPatches.append(ArgPatch(offset: offset, kind: .addPos))
+        } else {
+            var a = args
+            enc.setBytes(&a, length: MemoryLayout<Sampling.Args>.size, index: index)
+        }
+        return kernel + "_final"
     }
 
     private func screenHeads(after pos: Int) {
@@ -884,13 +964,45 @@ final class Engine {
         fileprivate let input: MTLBuffer
         fileprivate let command: MTLCommandBuffer
         fileprivate let count: Int
+        fileprivate let args: MTLBuffer?
+        fileprivate let picks: MTLBuffer?
+        fileprivate let patches: [ArgPatch]
+
+        fileprivate init(input: MTLBuffer, command: MTLCommandBuffer, count: Int,
+             args: MTLBuffer? = nil, picks: MTLBuffer? = nil, patches: [ArgPatch] = []) {
+            (self.input, self.command, self.count, self.args, self.picks, self.patches) = (input, command, count, args, picks, patches)
+        }
 
         /// Fill exactly the inputs encoded for this verification, before submission.
         func fill(_ ids: [Int]) -> MTLCommandBuffer {
-            precondition(ids.count == count && command.status == .notEnqueued)
+            precondition(args == nil && ids.count == count && command.status == .notEnqueued)
             let p = input.contents().bindMemory(to: UInt32.self, capacity: count)
             for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
             return command
+        }
+        /// Fill a position-free step at its real position and input ids, before submission.
+        func fill(at pos: Int, _ ids: [Int]) -> MTLCommandBuffer {
+            precondition(ids.count == count && command.status == .notEnqueued)
+            let p = input.contents().bindMemory(to: UInt32.self, capacity: count)
+            for (t, id) in ids.enumerated() { p[t] = UInt32(id) }
+            guard let args else { return command }
+            let base = args.contents()
+            for patch in patches {
+                switch patch.kind {
+                case .addPos:
+                    let q = base.advanced(by: patch.offset).assumingMemoryBound(to: UInt32.self)
+                    q.pointee = q.pointee &+ UInt32(pos)
+                case .tau(let global, let n):
+                    let q = base.advanced(by: patch.offset).assumingMemoryBound(to: Float.self)
+                    for t in 0..<n { q[t] = Engine.tau(pos, t, global) }
+                }
+            }
+            return command
+        }
+        /// Copy per-step picks into generated after the command completes.
+        func copyPicks(to buffer: MTLBuffer, at pos: Int) {
+            guard let picks else { return }
+            memcpy(buffer.contents().advanced(by: pos * 4), picks.contents(), count * 4)
         }
     }
 
@@ -901,6 +1013,43 @@ final class Engine {
         let input = device.makeBuffer(length: count * 4, options: .storageModeShared)!
         let command = encodePrompt(pos: pos, input: input, count: count, heads: count)
         return PreparedStep(input: input, command: command, count: count)
+    }
+
+    /// Reserve a 2..8 token check whose position and inputs are filled before commit.
+    /// All position arguments live in a per-step buffer; output picks go to a per-step buffer.
+    func prepareAnyPosition(count: Int) -> PreparedStep? {
+        guard supportsPositionFree, (2...8).contains(count), count <= chunk else { return nil }
+        let input = device.makeBuffer(length: count * 4, options: .storageModeShared)!
+        let args = device.makeBuffer(length: 1 << 20, options: .storageModeShared)!
+        let picks = device.makeBuffer(length: count * 4, options: .storageModeShared)!
+        pooling = true
+        argBuffer = args
+        argCursor = 0
+        argPatches = []
+        pickOutput = picks
+        defer {
+            pooling = false
+            argBuffer = nil
+            argCursor = 0
+            argPatches = []
+            pickOutput = nil
+        }
+        let command = encodePrompt(pos: 0, input: input, count: count, heads: count)
+        return PreparedStep(input: input, command: command, count: count,
+                            args: args, picks: picks, patches: argPatches)
+    }
+
+    private func drafterKeep(_ drafter: Drafter, _ x: Ref, part: Int, pos: Int) {
+        let stride = arena.size / 4, count = active.count
+        guard pooling else {
+            drafter.keep(enc, x, stride: stride, part: part, pos: pos, count: count)
+            return
+        }
+        drafter.keep(enc, x, stride: stride, part: part, pos: pos, count: count) { kernel, buffers, args, n, rows in
+            self.bindArray(kernel, buffers, args, token: 0)
+            self.enc.dispatchThreads(MTLSize(width: n, height: rows, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+        }
     }
 
     /// Encode one token at position pos, whose id is in `token`.
@@ -932,7 +1081,7 @@ final class Engine {
         then()
         norm(at("u"), "embed_norm.weight", slot(0))
         then()
-        if let drafter, let part = drafter.taps[-1] { drafter.keep(enc, slot(0), stride: arena.size / 4, part: part, pos: pos, count: active.count) }
+        if let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
 
         // Slots: 0 embedding, 1 prelude, (2,3) or (5,6) the two core blocks of a pass, 4 coda, 7 attention output.
         // A pass reads the previous pass's pair as its bank, so passes alternate pairs.
@@ -944,7 +1093,7 @@ final class Engine {
             partial = target
             if let drafter, let part = drafter.taps[v] {
                 then()
-                drafter.keep(enc, slot(partial), stride: arena.size / 4, part: part, pos: pos, count: active.count)
+                drafterKeep(drafter, slot(partial), part: part, pos: pos)
             }
             if let onVisit {
                 enc.endEncoding()
@@ -969,7 +1118,7 @@ final class Engine {
             then()
             attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
             then()
-            drafter.keep(enc, at("y"), stride: arena.size / 4, part: drafter.shape.parts - 1, pos: pos, count: active.count)
+            drafterKeep(drafter, at("y"), part: drafter.shape.parts - 1, pos: pos)
             // Several heads mean guesses are being checked, so not all of these tokens are final.
             let end = pos + active.count
             if heads <= 1 && end - drafter.ready >= 128 {
@@ -1021,10 +1170,10 @@ final class Engine {
                          HeadFallbackArgs(cols: UInt32(H), cap: UInt32(HEAD_CAP)), (headFargs, 0), by: 32)
                 then()
                 groups("head_pick", [(headCand, 0), (headIds, 0), (headLogits, 0), ctrl,
-                                     (token, home * 4), (generated, log * 4)],
+                                     (token, home * 4), (pooling ? pickOutput! : generated, log * 4)],
                        HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(HEAD_CAP)), 1, by: 256)
             } else {
-                each("argmax_final", [at("best"), (token, home * 4), (generated, 0)],
+                each("argmax_final", [at("best"), (token, home * 4), (pooling ? pickOutput! : generated, 0)],
                      SIMD2<UInt32>(UInt32(Self.headParts), p32(log)), 1)
             }
         }

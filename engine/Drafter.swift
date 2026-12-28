@@ -80,9 +80,13 @@ final class Drafter {
     // MARK: context
 
     /// Store part of the features of `count` tokens from position pos on. x: one row per token, stride floats apart.
-    func keep(_ enc: MTLComputeCommandEncoder, _ x: Ref, stride: Int, part: Int, pos: Int, count: Int) {
+    func keep(_ enc: MTLComputeCommandEncoder, _ x: Ref, stride: Int, part: Int, pos: Int, count: Int,
+              sink: ((String, [Ref], [UInt32], Int, Int) -> Void)? = nil) {
+        let buffers = [x, (feats, 0)]
+        let args = u32(stride, rowFloats, pos, part)
+        if let sink { sink("draft_keep", buffers, args, H, count); return }
         self.enc = enc
-        threads("draft_keep", [x, (feats, 0)], u32(stride, rowFloats, pos, part), H, count)
+        threads("draft_keep", buffers, args, H, count)
     }
 
     /// Bring the drafter's cache up to token n. Only for tokens that are final.

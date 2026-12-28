@@ -54,11 +54,12 @@ with open(prefix + ".txt", "w") as f:
 
 def part(v): return "embed" if v < 0 else "prelude" if v < 6 else f"core {(v - 6) // 12 + 1}" if v < 42 else "coda"
 last = max(r["visit"] for r in out); W, H, base = 1600, 22, 30
-def color(name, gap, cost):  # red: waiting, blue: moving bytes
+top = [k for k in sorted(kinds.items(), key=lambda kv: -kv[1][1]) if k[1][1] >= 0.05]; TALL = 180 + 16 * len(top)
+def color(name, gap, cost):  # orange: waiting, blue: moving bytes
     x = max(0.0, min(1.0, gap / cost)) if cost else 0
     return f"rgb({int(90 + 150 * x)},{int(130 + 20 * x)},{int(220 - 150 * x)})"
-svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} 150" font-family="monospace" font-size="11"><rect width="{W}" height="150" fill="#fff"/>',
-       f'<text x="4" y="16">{step} step at position {pos}, {total:.2f} ms. Blue: the time goes into bytes. Red: it does not. Bottom row: kernels in order. Hover for numbers.</text>']
+svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {TALL}" font-family="monospace" font-size="11"><rect width="{W}" height="{TALL}" fill="#fff"/>',
+       f'<text x="4" y="16">{step} step at position {pos}, {total:.2f} ms. Blue: the time goes into bytes. Orange: it does not. Bottom row: kernels in order. Hover for numbers.</text>']
 def box(a, b, row, fill, name, tip):
     x, w = a / total * W, (b - a) / total * W
     if w <= 0: return
@@ -76,5 +77,11 @@ for i, r in enumerate(out): r["part"] = "head" if i > head or (r["visit"] < 0 an
 box(0, total, 0, "#ddd", "step", f"step: {total:.2f} ms"); box(t, total, 1, "#eee", "shared", f"shared: {shared:.2f} ms")
 group(lambda r: r["part"], 1, "#cde"); group(lambda r: r["part"] if r["part"] in ("head", "embed") else f"visit {r['visit']}", 2, "#e4ecd8")
 for r in out: box(r["start_ms"], r["end_ms"], 3, color(r["kernel"], r["gap_us"], r["cost_us"]), r["kernel"].split(":")[-1], f"{r['kernel']}, visit {r['visit']}, stage {r['stage']}: {r['cost_us']} us, {r['bytes'] / 1e6:.2f} MB, gap {r['gap_us']} us")
+# Second panel: one bar per kind of work. Dark blue: what its bytes need at 510 GB/s. Orange: the rest.
+svg.append(f'<text x="4" y="{(y := 158)}">Per kernel, ms. Blue: time its bytes need at 510 GB/s. Orange: the rest.</text>')
+for name, (n, ms, b) in top:
+    y += 16; w, need = ms * 1100 / top[0][1][1], min(ms, b / 510e6) * 1100 / top[0][1][1]
+    svg.append(f'<text x="4" y="{y + 11}">{escape(name)} x{n}</text><rect x="260" y="{y}" width="{need:.1f}" height="13" fill="rgb(90,130,220)"/>'
+               f'<rect x="{260 + need:.1f}" y="{y}" width="{w - need:.1f}" height="13" fill="rgb(240,150,70)"/><text x="{264 + w:.1f}" y="{y + 11}">{ms:.2f}</text>')
 open(prefix + ".svg", "w").write("\n".join(svg) + "\n</svg>\n")
 print(open(prefix + ".txt").read())

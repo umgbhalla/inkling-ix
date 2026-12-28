@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 150" font-family="monospace" font-size="11"><rect width="1600" height="150" fill="#fff"/>
-<text x="4" y="16">check8 step at position 1150, 33.50 ms. Blue: the time goes into bytes. Red: it does not. Bottom row: kernels in order. Hover for numbers.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 628" font-family="monospace" font-size="11"><rect width="1600" height="628" fill="#fff"/>
+<text x="4" y="16">check8 step at position 1150, 33.50 ms. Blue: the time goes into bytes. Orange: it does not. Bottom row: kernels in order. Hover for numbers.</text>
 <g><title>step: 33.50 ms</title><rect x="0.00" y="30" width="1600.00" height="22" fill="#ddd" stroke="#fff" stroke-width="0.5"/><text x="3.0" y="45">step</text></g>
 <g><title>shared: 1.75 ms</title><rect x="1516.32" y="54" width="83.68" height="22" fill="#eee" stroke="#fff" stroke-width="0.5"/><text x="1519.3" y="69">shared</text></g>
 <g><title>embed: 0.003 ms</title><rect x="0.00" y="54" width="0.20" height="22" fill="#cde" stroke="#fff" stroke-width="0"/></g>
@@ -3514,4 +3514,33 @@
 <g><title>argmax_final, visit -1, stage 975: 9.88 us, 0.00 MB, gap 9.87 us</title><rect x="1514.91" y="102" width="0.47" height="22" fill="rgb(239,149,70)" stroke="#fff" stroke-width="0"/></g>
 <g><title>argmax_final, visit -1, stage 976: 9.88 us, 0.00 MB, gap 9.87 us</title><rect x="1515.38" y="102" width="0.47" height="22" fill="rgb(239,149,70)" stroke="#fff" stroke-width="0"/></g>
 <g><title>argmax_final, visit -1, stage 977: 9.88 us, 0.00 MB, gap 9.87 us</title><rect x="1515.85" y="102" width="0.47" height="22" fill="rgb(239,149,70)" stroke="#fff" stroke-width="0"/></g>
+<text x="4" y="158">Per kernel, ms. Blue: time its bytes need at 510 GB/s. Orange: the rest.</text>
+<text x="4" y="185">expert_nvfp4_4 x88</text><rect x="260" y="174" width="631.0" height="13" fill="rgb(90,130,220)"/><rect x="891.0" y="174" width="469.0" height="13" fill="rgb(240,150,70)"/><text x="1364.0" y="185">6.73</text>
+<text x="4" y="201">expert_nvfp4_2 x88</text><rect x="260" y="190" width="1065.1" height="13" fill="rgb(90,130,220)"/><rect x="1325.1" y="190" width="0.0" height="13" fill="rgb(240,150,70)"/><text x="1329.1" y="201">6.52</text>
+<text x="4" y="217">attention_chunk x48</text><rect x="260" y="206" width="107.6" height="13" fill="rgb(90,130,220)"/><rect x="367.6" y="206" width="603.4" height="13" fill="rgb(240,150,70)"/><text x="975.0" y="217">4.35</text>
+<text x="4" y="233">gemm_step:unembed x1</text><rect x="260" y="222" width="297.3" height="13" fill="rgb(90,130,220)"/><rect x="557.3" y="222" width="10.7" height="13" fill="rgb(240,150,70)"/><text x="572.0" y="233">1.89</text>
+<text x="4" y="249">lane_step:wo_ud x48</text><rect x="260" y="238" width="180.0" height="13" fill="rgb(90,130,220)"/><rect x="440.0" y="238" width="53.3" height="13" fill="rgb(240,150,70)"/><text x="497.2" y="249">1.43</text>
+<text x="4" y="265">lane_step:wq_du x48</text><rect x="260" y="254" width="175.4" height="13" fill="rgb(90,130,220)"/><rect x="435.4" y="254" width="24.9" height="13" fill="rgb(240,150,70)"/><text x="464.2" y="265">1.23</text>
+<text x="4" y="281">plan_experts x48</text><rect x="260" y="270" width="0.0" height="13" fill="rgb(90,130,220)"/><rect x="260.0" y="270" width="192.7" height="13" fill="rgb(240,150,70)"/><text x="456.7" y="281">1.18</text>
+<text x="4" y="297">expert_mxfp8_4 x8</text><rect x="260" y="286" width="87.7" height="13" fill="rgb(90,130,220)"/><rect x="347.7" y="286" width="96.2" height="13" fill="rgb(240,150,70)"/><text x="447.9" y="297">1.13</text>
+<text x="4" y="313">lane_step:gate_attn x48</text><rect x="260" y="302" width="174.4" height="13" fill="rgb(90,130,220)"/><rect x="434.4" y="302" width="0.0" height="13" fill="rgb(240,150,70)"/><text x="438.4" y="313">1.07</text>
+<text x="4" y="329">expert_mxfp8_2 x8</text><rect x="260" y="318" width="141.4" height="13" fill="rgb(90,130,220)"/><rect x="401.4" y="318" width="0.0" height="13" fill="rgb(240,150,70)"/><text x="405.4" y="329">0.87</text>
+<text x="4" y="345">controller_up x768</text><rect x="260" y="334" width="100.4" height="13" fill="rgb(90,130,220)"/><rect x="360.4" y="334" width="0.0" height="13" fill="rgb(240,150,70)"/><text x="364.4" y="345">0.61</text>
+<text x="4" y="361">query_chunk x48</text><rect x="260" y="350" width="15.9" height="13" fill="rgb(90,130,220)"/><rect x="275.9" y="350" width="72.0" height="13" fill="rgb(240,150,70)"/><text x="351.9" y="361">0.54</text>
+<text x="4" y="377">attn_res x800</text><rect x="260" y="366" width="14.7" height="13" fill="rgb(90,130,220)"/><rect x="274.7" y="366" width="63.7" height="13" fill="rgb(240,150,70)"/><text x="342.4" y="377">0.48</text>
+<text x="4" y="393">quant_nvfp4_chunk x88</text><rect x="260" y="382" width="10.4" height="13" fill="rgb(90,130,220)"/><rect x="270.4" y="382" width="59.9" height="13" fill="rgb(240,150,70)"/><text x="334.3" y="393">0.43</text>
+<text x="4" y="409">lane_step:wv_dv x48</text><rect x="260" y="398" width="59.6" height="13" fill="rgb(90,130,220)"/><rect x="319.6" y="398" width="8.7" height="13" fill="rgb(240,150,70)"/><text x="332.3" y="409">0.42</text>
+<text x="4" y="425">gemm_step:mlp.down x24</text><rect x="260" y="414" width="5.7" height="13" fill="rgb(90,130,220)"/><rect x="265.7" y="414" width="60.1" height="13" fill="rgb(240,150,70)"/><text x="329.8" y="425">0.40</text>
+<text x="4" y="441">lane_step:wk_dv x48</text><rect x="260" y="430" width="59.5" height="13" fill="rgb(90,130,220)"/><rect x="319.5" y="430" width="5.5" height="13" fill="rgb(240,150,70)"/><text x="329.0" y="441">0.40</text>
+<text x="4" y="457">attn_res_norm x352</text><rect x="260" y="446" width="6.7" height="13" fill="rgb(90,130,220)"/><rect x="266.7" y="446" width="56.0" height="13" fill="rgb(240,150,70)"/><text x="326.7" y="457">0.38</text>
+<text x="4" y="473">route_chunk x48</text><rect x="260" y="462" width="0.1" height="13" fill="rgb(90,130,220)"/><rect x="260.1" y="462" width="50.4" height="13" fill="rgb(240,150,70)"/><text x="314.5" y="473">0.31</text>
+<text x="4" y="489">pair_norm_chunk x96</text><rect x="260" y="478" width="9.1" height="13" fill="rgb(90,130,220)"/><rect x="269.1" y="478" width="25.0" height="13" fill="rgb(240,150,70)"/><text x="298.0" y="489">0.21</text>
+<text x="4" y="505">save_history x192</text><rect x="260" y="494" width="6.5" height="13" fill="rgb(90,130,220)"/><rect x="266.5" y="494" width="25.1" height="13" fill="rgb(240,150,70)"/><text x="295.7" y="505">0.19</text>
+<text x="4" y="521">residual x48</text><rect x="260" y="510" width="5.1" height="13" fill="rgb(90,130,220)"/><rect x="265.1" y="510" width="26.3" height="13" fill="rgb(240,150,70)"/><text x="295.4" y="521">0.19</text>
+<text x="4" y="537">lane_step:wr_du x48</text><rect x="260" y="526" width="24.0" height="13" fill="rgb(90,130,220)"/><rect x="284.0" y="526" width="3.3" height="13" fill="rgb(240,150,70)"/><text x="291.3" y="537">0.17</text>
+<text x="4" y="553">swiglu_chunk x48</text><rect x="260" y="542" width="13.6" height="13" fill="rgb(90,130,220)"/><rect x="273.6" y="542" width="6.9" height="13" fill="rgb(240,150,70)"/><text x="284.5" y="553">0.13</text>
+<text x="4" y="569">conv_static x48</text><rect x="260" y="558" width="3.0" height="13" fill="rgb(90,130,220)"/><rect x="263.0" y="558" width="15.3" height="13" fill="rgb(240,150,70)"/><text x="282.3" y="569">0.11</text>
+<text x="4" y="585">rms_norm_chunk x110</text><rect x="260" y="574" width="5.4" height="13" fill="rgb(90,130,220)"/><rect x="265.4" y="574" width="8.1" height="13" fill="rgb(240,150,70)"/><text x="277.5" y="585">0.08</text>
+<text x="4" y="601">quant_mxfp8_chunk x8</text><rect x="260" y="590" width="0.9" height="13" fill="rgb(90,130,220)"/><rect x="260.9" y="590" width="12.1" height="13" fill="rgb(240,150,70)"/><text x="277.1" y="601">0.08</text>
+<text x="4" y="617">argmax_final x8</text><rect x="260" y="606" width="0.0" height="13" fill="rgb(90,130,220)"/><rect x="260.0" y="606" width="12.9" height="13" fill="rgb(240,150,70)"/><text x="276.9" y="617">0.08</text>
 </svg>

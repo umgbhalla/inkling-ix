@@ -712,7 +712,7 @@ final class Engine {
             }
         }
         then()
-        let fuse = sampling == nil && onVisit == nil && n >= 2 && n <= 8
+        let fuse = onVisit == nil && n >= 2 && n <= 8
         if fuse, n >= 4, let laneTable, let m = laneTable.matrices[a + "wo_ud.weight"],
            m.rows == H, m.cols == 3072, let lp = pipes["lane_step_wo_conv"],
            lp.threadExecutionWidth == 32, lp.maxTotalThreadsPerThreadgroup >= 512 {

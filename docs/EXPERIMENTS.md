@@ -50,6 +50,7 @@ flowchart LR
 | 21 | Checks of guesses: attention weights lay in an order made for one token, position scores used 128 threads per head, and the gate projection waited beside other large reads. [Runs](../probes/results/clean/FL-check-stack-8-ids1168/run-1.out) | Weights packed per lane (1 GB more memory), 512 threads, and the gate beside the queries | At 1,160 tokens a check of 8 takes 36.3 → 33.7 ms and a check of 4 takes 28.2 → 25.6 ms, at 18 tokens a check of 8 takes 32.1 → 30.7 ms, same bits |
 | 22 | Small stages on one core cost time, not memory: 92 of them are gone from each token. [Runs](../probes/results/clean/PS-plain-1-ids26/run-1.out) | The controller norm runs inside the mix before it, the gate product inside the output projection, and one SIMD group rounds each block | A token takes 12.8 → 12.6 ms, at 1,167 tokens 15.6 → 15.4 ms, a check of 8 saves 0.18 ms, same bits |
 | 23 | With few groups the attention stage waits for one group, not for memory. [Runs](../probes/results/clean/FL-astra-one32-1168/run-1.out) | More threads per group score the rows. The eight chains that add up the values stay as they were | At 1,167 tokens one token takes 15.4 → 13.6 ms, at 256 13.2 → 12.8. Checks of 2 to 5 tokens save 2.0 to 2.2 ms at 1,160 tokens, same bits |
+| 24 | In a check the output projection, the short conv and its history were three stages with waits between them. [Runs](../probes/results/clean/FL-metal-woconv-8/run-1.out) | One kernel does all three, for checks of 2 to 8 tokens | At 1,160 tokens a check of 8 saves 0.10 to 0.17 ms and a check of 4 saves 0.05 to 0.16 ms, same bits. No limit was set before the run |
 
 All results are [M] unless marked. The first controller change altered some orders of addition, so its tokens differ from the first version.
 
@@ -102,6 +103,7 @@ The orange line is llama.cpp. The GPU on this Mac is [sometimes slower for a whi
 | Scores of the residual mix computed one stage earlier | 0.2 ms faster in one order, 0.3 to 0.5 slower in the other [M] |
 | Controller matrices of a check in groups of 8 rows instead of 16 | 0.04 to 0.15 ms faster at 8 tokens, 0.07 to 0.09 at 4, limit 0.08 in both orders [M] |
 | Encoding a check for every possible guess count ahead of time | At most 0.25 ms per round, limit 0.30 [M] |
+| Head screen in matrix form, with a full read for tokens that keep over 16,384 candidates | Saves 0.34 to 0.48 ms per check of 4 to 8. But 338 of 2,482 tokens of prompt text needed the full read, against 6 of 3,096 tokens written by the model. Held back until that read is gone [M] |
 | Matrix units for the attention of a single token, three forms | Same bits as the matrix form for chunks, but 0.27 to 1.25 ms slower per token. The chunk form itself takes 18.5 instead of 80.3 ms for 256 prompt tokens and changes bits [M] |
 | One attention group for two neighbouring tokens, checks of 6 to 8 | 1.3 to 2.3 ms slower per check [M] |
 | Larger attention groups for a check of 8, four shapes | Best one 0.26 to 0.46 ms faster, under the limit of 0.40 in one order [M] |

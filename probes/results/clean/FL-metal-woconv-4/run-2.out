@@ -1,0 +1,3 @@
+PAIR wo-conv-check width=4 today_ms=25.411 new_ms=25.316 AB_saved=0.089 BA_saved=0.053 faster=9/12 same_bits=1
+FULL median_ms=26.465
+STAGES 930 width=4 pos=1164 gpu_ms=1189 answer_kept=1

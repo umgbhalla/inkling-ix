@@ -232,13 +232,14 @@ theorem good_prompt {K : ℕ} (hK : 1 ≤ K) (room : Roomy M K) (e : E) (p : Lis
 
 /-- Conv inputs: read 3 back, ring of 32, steps of at most 29 tokens. `c` shifts the positions. -/
 theorem conv_ring_roomy (c r q : ℕ) (h : r < q) (hq : q < r + 3 + 29) : (q + c) % 32 ≠ (r + c) % 32 := by omega
-/-- Local keys and values: 1023 back, ring of 1280, steps of at most 256 (guesses use at most 29). -/
-theorem local_ring_roomy (c r q : ℕ) (h : r < q) (hq : q < r + 1023 + 256) : (q + c) % 1280 ≠ (r + c) % 1280 := by omega
+/-- The local ring holds 1536 rows [S]. A step looks back 1023 rows and writes up to 512 prompt rows
+or 29 rows when checking guesses [S]. -/
+theorem local_ring_roomy (c r q : ℕ) (h : r < q) (hq : q < r + 1023 + 512) : (q + c) % 1536 ≠ (r + c) % 1536 := by omega
 
 /-- The three kinds of cache in the engine: conv inputs, local keys and values, and global ones with a row for each
 position. -/
 def EngineCache (M : Machine S ℕ E τ) (s : S) : Prop :=
-  (M.window s = 3 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 32) ∨ (M.window s = 1023 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 1280) ∨
+  (M.window s = 3 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 32) ∨ (M.window s = 1023 ∧ ∃ c, ∀ t, M.slot s t = (t + c) % 1536) ∨
     Function.Injective (M.slot s)
 
 /-- **The engine's drafting loses nothing**, given the assumptions at the top: read a prompt `p ++ [x]` (padding

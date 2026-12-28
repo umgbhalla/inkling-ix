@@ -171,7 +171,10 @@ final class Writer {
                 copied = (copied.steps + 1, copied.guessed + copies.count, copied.kept + n)
             } else if neurally, let drafter = engine.drafter {
                 let anchor = text.tokens[pos], t = now()
-                drafter.start(after: anchor, at: pos)
+                if !drafter.commitPending(after: anchor, at: pos) {
+                    drafter.discardPending()
+                    drafter.start(after: anchor, at: pos)
+                }
                 if !encoded.contains(where: { $0.pos == pos && $0.guesses == 0 }) { encodeAhead(pos, 0) }
                 let d = drafter.finish()
                 gpu += d.gpu
@@ -194,7 +197,8 @@ final class Writer {
                 if hit { neural.prepared += 1 }
                 let cb = chosen.fill(at: pos, [anchor] + guesses)
                 let n = check(cb, guesses, chosen) {
-                    // While the GPU checks, refill the used count and any missing counts.
+                    // While the GPU checks, encode the next draft and refill the check pool.
+                    drafter.startDeferred(at: pos)
                     if k >= 1 { refillPool(k) }
                     fillPool(while: cb)
                 }
@@ -217,6 +221,7 @@ final class Writer {
         }
         // Leave nothing that belongs to later positions: steps under way, steps encoded ahead, tokens past the stop.
         while !running.isEmpty { retire() }
+        engine.drafter?.discardPending()
         encoded = []
         text.cut(to: end)
         return done ? .stop : .count

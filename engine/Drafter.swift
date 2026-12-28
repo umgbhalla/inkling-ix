@@ -38,11 +38,22 @@ final class Drafter {
     private static let featRows = 512, kvRows = 4096, buckets = 1024  // FEATS, ROWS, BUCKETS in kernels/drafter.metal
     private let rowFloats: Int  // a token's features, two hidden states, keys, values
     /// The engine's, so that both use the same noise.
-    var sampling: Sampling?
+    var sampling: Sampling? {
+        didSet {
+            if pending != nil, !sameSampling(pendingSampling, self.sampling) { pending = nil }
+        }
+    }
     private let w: Weights, target: Weights, pipes: [String: MTLComputePipelineState], queue: MTLCommandQueue
     /// Rank-512 stand-in for the output head (build_drafter.py): 512 directions x H, then every row x 512, bf16.
     static let rank = 512, headRows = (VOCAB + 15) / 16 * 16
-    private let feats, keys, values, scratch, ids, best, out, rough: MTLBuffer
+    private let feats, keys, values, scratch, ids, best, out, rough, live: MTLBuffer
+    private struct PendingDraft {
+        let command: MTLCommandBuffer
+        let readStart: Int
+        let sampling: Sampling?
+    }
+    private var pending: PendingDraft?
+    private var pendingSampling: Sampling? { pending?.sampling }
     private var arena = Arena()
     private var cb: MTLCommandBuffer!
     private var enc: MTLComputeCommandEncoder!
@@ -70,6 +81,7 @@ final class Drafter {
         ids = make(Self.slots * 4)
         best = make((Self.slots - 1) * Self.buckets * 8)
         out = make((Self.slots - 1) * 8)
+        live = make(3 * 256)
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: table)), data.count == (H + Self.headRows) * Self.rank * 2 else {
             fatalError("missing or wrong \(table); build it with engine/build_drafter.py")
         }
@@ -115,6 +127,7 @@ final class Drafter {
     }
     /// Bring the drafter's cache to exactly the first n tokens. It can be ahead of them, by tokens that were thrown away.
     @discardableResult func catchUp(to n: Int) -> MTLCommandBuffer? {
+        pending = nil
         ready = min(ready, n)
         guard ready < n else { return nil }
         cb = queue.makeCommandBuffer()!
@@ -131,19 +144,48 @@ final class Drafter {
         then()
         groups("draft_kv", [k, v, weight(p + "k_norm.weight"), cache(keys, i), cache(values, i)], turn(stride, pos), 8, count)
     }
+    private func storeSlot(_ i: Int, _ h: Ref, _ k: Ref, _ v: Ref, stride: Int) {
+        let p = "layers.\(i).self_attn."
+        gemm(p + "k_proj.weight", h, k, rows: 1024, stride: stride, Self.slots)
+        gemm(p + "v_proj.weight", h, v, rows: 1024, stride: stride, Self.slots)
+        then()
+        groupsLive("draft_kv", [k, v, weight(p + "k_norm.weight"), cache(keys, i), cache(values, i)], [], slot: 0, index: 5, 8, Self.slots)
+    }
     private func turn(_ stride: Int, _ pos: Int) -> [UInt32] { u32(stride, pos) + [shape.theta.bitPattern] }
     private func cache(_ b: MTLBuffer, _ layer: Int) -> Ref { (b, layer * Self.kvRows * 2048) }
-
-    // MARK: drafting
-
-    /// Start seven guesses after token `anchor` at position n, whose predecessors are all final.
-    func start(after anchor: Int, at n: Int) {
+    private func groupsLive(_ kernel: String, _ buffers: [Ref], _ args: [UInt32], slot: Int, index: Int?,
+                            _ x: Int, _ y: Int, by threads: Int = 32) {
+        enc.setComputePipelineState(pipes[kernel]!)
+        profile?.add(kernel)
+        for (i, b) in buffers.enumerated() { enc.setBuffer(b.0, offset: b.1, index: i) }
+        if !args.isEmpty { enc.setBytes(args, length: args.count * 4, index: buffers.count) }
+        if let index { enc.setBuffer(live, offset: slot * 256, index: index) }
+        enc.dispatchThreadgroups(MTLSize(width: x, height: y, depth: 1),
+                                 threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+    }
+    private func sameSampling(_ a: Sampling?, _ b: Sampling?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): return true
+        case let (x?, y?): return x.seed == y.seed && x.invT == y.invT
+        default: return false
+        }
+    }
+    private func fillIds(anchor: Int) {
         let slot = ids.contents().bindMemory(to: UInt32.self, capacity: Self.slots)
         for t in 0..<Self.slots { slot[t] = t == 0 ? UInt32(anchor) : shape.mask }
+    }
+    private func fillLive(pos: Int) {
+        let w = live.contents().bindMemory(to: UInt32.self, capacity: 3 * 64)
+        let s = arena.size / 4
+        w[0] = UInt32(s); w[1] = UInt32(pos); w[2] = shape.theta.bitPattern
+        w[64] = UInt32(s); w[65] = UInt32(pos); w[66] = UInt32(shape.window)
+        w[67] = UInt32(shape.sliding ? 1 : 0); w[68] = UInt32(shape.heads / 8)
+        w[128] = UInt32(pos + 1)
+        w[129] = sampling?.seed ?? 0
+        w[130] = sampling?.invT.bitPattern ?? 0
+    }
+    private func encodeSlots() {
         let all = Self.slots, s = arena.size / 4
-        cb = queue.makeCommandBuffer()!
-        open()
-        read(enc, to: n)
         for t in 0..<all { threads("embed", [(target.buffer, target["embed.weight"]), (ids, t * 4), at(shape.normed ? "h" : "x", t)], [], H, 1) }
         if shape.normed { then() }
         for t in 0..<(shape.normed ? all : 0) { groups("rms_norm", [at("h", t), (target.buffer, target["embed_norm.weight"]), at("x", t)], [], 1, 1, by: 256) }
@@ -152,10 +194,10 @@ final class Drafter {
             then()
             wrapped(p + "input_layernorm.weight", p + "attention_conv") {
                 gemm(a + "q_proj.weight", at("c"), at("o"), rows: shape.heads * 128, stride: s, all)
-                store(i, at("c"), at("k"), at("v"), stride: s, pos: n, all)
-                groups("draft_query", [at("o"), weight(a + "q_norm.weight"), at("q")], turn(s, n), shape.heads, all)
+                storeSlot(i, at("c"), at("k"), at("v"), stride: s)
+                groupsLive("draft_query", [at("o"), weight(a + "q_norm.weight"), at("q")], [], slot: 0, index: 3, shape.heads, all)
                 then()
-                groups("draft_attention", [at("q"), cache(keys, i), cache(values, i), at("o")], u32(s, n, shape.window, shape.sliding ? 1 : 0, shape.heads / 8), shape.heads, all)
+                groupsLive("draft_attention", [at("q"), cache(keys, i), cache(values, i), at("o")], [], slot: 1, index: 4, shape.heads, all)
                 then()
                 gemm(a + "o_proj.weight", at("o"), at("a"), rows: H, cols: shape.heads * 128, stride: s, all)
             }
@@ -182,13 +224,62 @@ final class Drafter {
         then()
         groups("draft_exact", [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first)], u32(s), Self.buckets, all - 1)
         then()
-        // With the noise of the positions it guesses, the drafter guesses what the target will draw.
-        groups(Sampling.bind(sampling, "draft_pick", enc, at: 9, pos: n + 1), [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first), at("code", first),
-                              weight("candidate_selector.predecessor_codebook"), weight("candidate_selector.successor_codebook"),
-                              (ids, 0), (out, 0)], u32(s) + [shape.softcap.bitPattern], 1, 1, by: 512)
+        let pick = [(best, 0), (target.buffer, target["unembed.weight"]), at("h", first), at("code", first),
+                    weight("candidate_selector.predecessor_codebook"), weight("candidate_selector.successor_codebook"),
+                    (ids, 0), (out, 0)] as [Ref]
+        let pickArgs = u32(s) + [shape.softcap.bitPattern]
+        if sampling == nil {
+            groupsLive("draft_pick", pick, pickArgs, slot: 2, index: nil, 1, 1, by: 512)
+        } else {
+            groupsLive("draft_pick_final", pick, pickArgs, slot: 2, index: 9, 1, 1, by: 512)
+        }
+    }
+
+    // MARK: drafting
+
+    /// Start seven guesses after token `anchor` at position n, whose predecessors are all final.
+    func start(after anchor: Int, at n: Int) {
+        pending = nil
+        fillIds(anchor: anchor)
+        fillLive(pos: n)
+        cb = queue.makeCommandBuffer()!
+        open()
+        read(enc, to: n)
+        encodeSlots()
         enc.endEncoding()
         cb.commit()
     }
+    /// Encode the next draft while a check runs, reading 8 feature rows from readStart.
+    /// The CPU fills the anchor, positions and noise position at commit.
+    @discardableResult func startDeferred(at readStart: Int) -> Bool {
+        pending = nil
+        guard ready == readStart else { return false }
+        fillLive(pos: 0)
+        let saved = ready
+        cb = queue.makeCommandBuffer()!
+        open()
+        ready = readStart
+        read(enc, to: readStart + 8)
+        ready = saved
+        encodeSlots()
+        enc.endEncoding()
+        pending = PendingDraft(command: cb, readStart: readStart, sampling: sampling)
+        return true
+    }
+    /// Commit a pending draft if it still matches ready and the accepted range. Otherwise drop it.
+    func commitPending(after anchor: Int, at n: Int) -> Bool {
+        guard let p = pending else { return false }
+        pending = nil
+        guard sameSampling(p.sampling, sampling), ready == p.readStart,
+              n >= p.readStart + 1, n <= p.readStart + 8 else { return false }
+        fillIds(anchor: anchor)
+        fillLive(pos: n)
+        ready = n
+        cb = p.command
+        cb.commit()
+        return true
+    }
+    func discardPending() { pending = nil }
     func finish() -> (ids: [Int], confidence: [Float], gpu: Double) {
         cb.waitUntilCompleted()
         if let error = cb.error { fatalError("drafter: \(error)") }

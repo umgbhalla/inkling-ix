@@ -111,6 +111,7 @@ if mode == "failtest" {
 }
 if mode == "list" { for d in listing { print(d.stage, d.name, d.groups) }; exit(0) }
 let reps = Int(args[5])!, part = Int(args[6])!, parts = Int(args[7])!
+let rest = Double(ProcessInfo.processInfo.environment["IX_REST"] ?? "") ?? 0
 if mode != "pair" {  // both arms use the expert picks of the full step
     Cut.freeze = .record; let cb = encode(); cb.commit(); spent += finish(cb); Cut.freeze = .replay
 }
@@ -149,17 +150,42 @@ if mode == "pair" {
         if report { reportHeadMatrix(width: width, tokens: width, pos: start) }
     }
     var ab: [Double] = [], ba: [Double] = [], full: [Double] = [], new: [Double] = []
-    var jobs: [(headMatrix: Bool, make: () -> MTLCommandBuffer)] = []
-    for r in 0..<reps {
-        let base: (headMatrix: Bool, make: () -> MTLCommandBuffer) = (false, { encode() })
-        let cand: (headMatrix: Bool, make: () -> MTLCommandBuffer) = (report, other)
-        jobs += r % 2 == 0 ? [base, cand] : [cand, base]
-    }
-    let t = runLabeled(jobs)
-    for r in 0..<reps {
-        let (x, y) = r % 2 == 0 ? (t[2 * r], t[2 * r + 1]) : (t[2 * r + 1], t[2 * r])
-        full.append(x); new.append(y)
-        if r % 2 == 0 { ab.append(x - y) } else { ba.append(x - y) }
+    if rest > 0 {
+        // One untimed stock warm step after each rest, then the pair back to back.
+        for r in 0..<reps {
+            Thread.sleep(forTimeInterval: rest)
+            let warm = encode()
+            warm.commit()
+            spent += finish(warm)
+            let base: () -> MTLCommandBuffer = { encode() }
+            let cand: () -> MTLCommandBuffer = {
+                Cut.variant = names; defer { Cut.variant = [] }; return encode()
+            }
+            let abOrder = r % 2 == 0
+            let first = (abOrder ? base : cand)()
+            let second = (abOrder ? cand : base)()
+            first.commit()
+            let t1 = finish(first)
+            second.commit()
+            let t2 = finish(second)
+            spent += t1 + t2
+            let (x, y) = abOrder ? (t1, t2) : (t2, t1)
+            full.append(x); new.append(y)
+            if abOrder { ab.append(x - y) } else { ba.append(x - y) }
+        }
+    } else {
+        var jobs: [(headMatrix: Bool, make: () -> MTLCommandBuffer)] = []
+        for r in 0..<reps {
+            let base: (headMatrix: Bool, make: () -> MTLCommandBuffer) = (false, { encode() })
+            let cand: (headMatrix: Bool, make: () -> MTLCommandBuffer) = (report, other)
+            jobs += r % 2 == 0 ? [base, cand] : [cand, base]
+        }
+        let t = runLabeled(jobs)
+        for r in 0..<reps {
+            let (x, y) = r % 2 == 0 ? (t[2 * r], t[2 * r + 1]) : (t[2 * r + 1], t[2 * r])
+            full.append(x); new.append(y)
+            if r % 2 == 0 { ab.append(x - y) } else { ba.append(x - y) }
+        }
     }
     let faster = zip(full, new).filter { $0 > $1 }.count
     print(String(format: "PAIR %@ width=%d today_ms=%.3f new_ms=%.3f AB_saved=%.3f BA_saved=%.3f faster=%d/%d same_bits=1", args[8], width, med(full), med(new), med(ab), med(ba), faster, reps))

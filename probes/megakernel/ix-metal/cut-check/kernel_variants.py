@@ -33,6 +33,9 @@ stay = pathlib.Path(__file__).resolve().parent / "stay_controller.metal"
 if stay.exists():
     with (out / "stream.metal").open("a") as f:
         f.write("\n" + stay.read_text())
+attention_team = pathlib.Path(__file__).resolve().parent / "attention_team_variants.metal"
+if attention_team.exists():
+    shutil.copy2(attention_team, out / attention_team.name)
 
 if os.environ.get("CUT_CHUNK512") == "1":
     common = (out / "common.h").read_text()

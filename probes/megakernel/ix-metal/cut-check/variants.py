@@ -257,6 +257,16 @@ new_visit = '''        } else if Cut.on("stay-controller"), let selectedBank = b
 sub(old_visit, new_visit)
 
 # ---------------------------------------------------------------------------
+# Local attention team labs: single-block local visits save barriers or the
+# wide top loop, same arithmetic and order. See attention_team_variants.metal.
+sub(
+    '        let team = "attention_team_" + (isGlobal ? "global" : "local")',
+    '''        let team = !isGlobal && Cut.on("team-trim") ? "attention_team_local_trim"
+            : !isGlobal && Cut.on("team-top") ? "attention_team_local_top"
+            : "attention_team_" + (isGlobal ? "global" : "local")''',
+)
+
+# ---------------------------------------------------------------------------
 # Prompt experiments (cut-check): tile shape for gemm_prompt32 and chunk 512.
 # prompt-tile64: one threadgroup computes 8 rows x 64 tokens with the same 16
 # chains and 32 KiB partial sums (16 * 1 * 8 * 32 * 8 = 32768 B); each weight

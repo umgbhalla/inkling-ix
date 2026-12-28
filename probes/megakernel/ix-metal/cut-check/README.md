@@ -67,6 +67,57 @@ same position and compares keys/values/history/generated/token/finalState):
       $PWD/probes/megakernel/ix-metal/cut-check/build/ids26 1 failtest
 
 
+## Local attention team labs: team-trim and team-top
+
+Paper at main `8d337f8` (no GPU run here). `attention_team_local` costs
+2.990 ms for 40 calls in a check of 8 and 1.640 ms in a check of 4 at position
+1,160 [M, `probes/flame/out/final-check8.txt`, `final-check4.txt`]. Each call
+is `8*n` groups of 768 threads (24 SIMD groups) on 40 cores: 64 groups for a
+check of 8 (2 waves, 74.74 us/call) and 32 for a check of 4 (1 wave, 40.99
+us/call) [M, same receipts]. One wave takes about 34 to 37 us plus about 3 to
+7 us of dispatch/drain [E, difference of the two measured call times].
+Static loop work per group: score phase 1024 rows x 3 heads = 3072
+dot+`simd_sum` results (24 SIMD groups, ~43 rows each), value phase 3072
+chain steps (24 SIMD groups, 128 rows each); K is read once per row, V is read
+once per head (3 redundant address streams, served by cache). Windows of
+neighbouring tokens overlap 1,017 to 1,023 rows; check 8 requests 8,192 row
+walks over 1,031 distinct rows [S]. The ledger floor is 0.42/0.37 ms for the
+unique bytes [M, receipts], not the repeated requests. Narrow reads and the
+closed 2/4-token sharing experiments showed cache traffic is not the limit,
+so the safe same-bit gains are inside one group: local windows are one block
+(1024 < BLOCK_ROWS=4096), so the two trailing threadgroup barriers and the
+24-part max loop over all 24 warps are pure local overhead [S].
+
+Candidates (same signature, bits, grid and 768 threads; only local visits,
+the global kernel is untouched):
+- `team-trim` (`attention_team_local_trim`): keep each thread's block max in
+  a register instead of `blockTop`; remove the score-loop publish barrier and
+  the value-loop trailing barrier. 4 -> 2 barriers per local call.
+- `team-top` (`attention_team_local_top`): only the three part-0 SIMD groups
+  run the 24-part sequential max and publish it through one shared float; keep
+  the publish barrier and remove the value-loop trailing barrier. 4 -> 3
+  barriers and 1/8 of the max-loop warp instructions.
+
+Build (CPU only, one core):
+    taskpolicy -b nice -n 19 env SWIFT_JOBS=1 bash probes/megakernel/ix-metal/cut-check/build.sh
+
+Pair at a check position. `$MODEL` is the Instruct checkpoint and `$PROMPT`
+is `far10k.ids`. The script writes an ids prefix ending at POS+WIDTH, then runs
+one ixprobe receipt (both orders, repeat 2) with a rest before every pair, an
+untimed stock warm step after the rest, and `CUT_READ=256`. Rest is 3 s at
+position 1,200 and 6 s at 9,728; `REPS=8` gives 8 pairs per receipt:
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-trim 4 1200
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-trim 8 1200
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-trim 4 9728
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-trim 8 9728
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-top 4 1200
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-top 8 1200
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-top 4 9728
+    MODEL=... PROMPT=... bash probes/megakernel/ix-metal/cut-check/attention-pair.sh team-top 8 9728
+
+Each receipt prints `PAIR ... same_bits=1` and a `PAIR_MEDIAN` line; a candidate
+is kept only if both orders are positive and same bits hold at both positions.
+
 ## Prompt pairs: gemm_prompt32 tile shape and prompt chunk 512
 
 Build (CPU only, one build core):

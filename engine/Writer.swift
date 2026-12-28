@@ -64,7 +64,7 @@ final class Writer {
         for pos in stride(from: from, to: end, by: chunk) {
             let next = min(pos + chunk, end)
             if profiling && pos == from + chunk { engine.profile = Profile(engine.device) }
-            let cb = engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0)
+            let cb = engine.step(pos: pos, prompt: text.tokens[pos..<next], heads: next == end ? 1 : 0, reading: true)
             submit(cb)
             if running.count == 2 || profiling { retire() }
             if let rest {

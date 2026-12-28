@@ -38,7 +38,7 @@ func together(model: String, library: String, list: String, count: Int) {
         engine.lane = lane
         for pos in stride(from: 0, to: ids.count, by: engine.chunk) {
             let end = min(pos + engine.chunk, ids.count)
-            submit(engine.step(pos: pos, prompt: ids[pos..<end], heads: end == ids.count ? 1 : 0))
+            submit(engine.step(pos: pos, prompt: ids[pos..<end], heads: end == ids.count ? 1 : 0, reading: true))
         }
         drain()
         reading += now() - t

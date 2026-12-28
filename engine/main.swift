@@ -123,7 +123,7 @@ if mode == "trace" {
     var out = Data()
     for pos in stride(from: 0, to: prompt.count, by: chunk) {
         let end = min(pos + chunk, prompt.count)
-        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], heads: end - pos)
+        let cb = engine.step(pos: pos, prompt: prompt[pos..<end], heads: end - pos, reading: true)
         cb.commit()
         finish(cb)
         for t in 0..<end - pos { out.append(Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState(t)))) }

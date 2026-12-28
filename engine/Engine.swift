@@ -94,6 +94,10 @@ final class Engine {
     /// Tokens the next dispatches work on, as a range inside the current chunk. Each token owns one copy of the
     /// scratch regions, `arena.size` bytes apart.
     private var active = 0..<1
+    /// (L4) Reading a prompt sums attention in the order of the matrix units. Written tokens and checks keep the exact order,
+    /// so the text is the same with and without a drafter. IX_EXACT=1 reads in the exact order too.
+    private let matrixPrompt = ProcessInfo.processInfo.environment["IX_EXACT"] != "1"
+    private var readingMatrix = false
     let chunk: Int  // most tokens per prompt step; may be less than asked for
     /// Set to time every stage. A stage is the work between two barriers; timing gives each its own encoder.
     var profile: Profile?
@@ -178,7 +182,8 @@ final class Engine {
             return b
         }
         scratch = make(arena.size * (chunk == 1 ? 1 : (chunk + 15) / 16 * 16))  // gemm works on 16 tokens at a time
-        kv = KVLayout(cap: cap)
+        // The matrix form loads whole tiles of eight rows and masks the unused ones.
+        kv = KVLayout(cap: matrixPrompt ? (cap + 7) / 8 * 8 : cap)
         keys = make(kv.bytes * lanes)
         values = make(kv.bytes * lanes)
         history = make(Self.historyBytes * lanes)
@@ -560,7 +565,7 @@ final class Engine {
         gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
         // Only the packed, single-owner attention_all path can use this schedule.
         // A long global visit joins blocks. A local visit always fits its ring.
-        let overlapGate = owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
+        let overlapGate = !readingMatrix && owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
             && layout != nil && pipes["attention_ungated"] != nil && pipes["apply_gate"] != nil
         // A few tokens at once are checked guesses: their gate waits for the stage of the queries, which reads little memory.
         let lateGate = owners == nil && active.count > 1 && active.count <= 8
@@ -575,7 +580,7 @@ final class Engine {
         // attention (L7-L19)
         if let owners {
             attentionTogether(l, v, owners)
-        } else if active.count > 1 {
+        } else if readingMatrix || active.count > 1 {
             attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate ? xi[0] : nil)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
             // Traces expose the original gate and attention vectors. Keep both materialized there.
@@ -784,8 +789,11 @@ final class Engine {
         saveHistory(at("kraw"), hist(0), pos, width: 1024)
         saveHistory(at("vraw"), hist(1), pos, width: 1024)
         let attnRefs = [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")]
-        if pipes["attention_chunk"] != nil {
-            let window = UInt32(isGlobal ? 0 : KVLayout.window)
+        let window = UInt32(isGlobal ? 0 : KVLayout.window)
+        if readingMatrix {
+            let args = (UInt32(pos), span, UInt32(cap), window, UInt32(n))
+            group("attention_matrix", attnRefs, args, 8 * ((3 * n + 7) / 8), by: 256, token: 0)
+        } else if pipes["attention_chunk"] != nil {
             let grid = attentionGrid(n, isGlobal)
             group(grid.kernel, attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), grid.groups, by: grid.threads, token: 0)
         } else {
@@ -954,8 +962,10 @@ final class Engine {
     }
 
     /// The greedy token after each of the last `heads` tokens lands in generated, the final one also in `token`.
-    func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int) -> MTLCommandBuffer {
+    func step(pos: Int, prompt ids: ArraySlice<Int>, heads: Int, reading: Bool = false) -> MTLCommandBuffer {
         precondition((1...chunk).contains(ids.count))
+        readingMatrix = matrixPrompt && reading
+        defer { readingMatrix = false }
         let input = device.makeBuffer(bytes: ids.map(UInt32.init), length: ids.count * 4, options: .storageModeShared)!
         return encodePrompt(pos: pos, input: input, count: ids.count, heads: heads)
     }

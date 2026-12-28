@@ -38,6 +38,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | Setting | Effect |
 |---|---|
 | `IX_CHUNK=n` | Most prompt tokens per step, up to 256. Must not change a single bit |
+| `IX_EXACT=1` | Reads prompts with the exact attention order instead of the matrix units: slower, and other last bits. Written tokens always use the exact order |
 | `IX_LANES=n` | Most texts per step in `together`, 1 to 8. Must not change a single token |
 | `IX_DRAFT=0` | Turns off copy drafting |
 | `IX_DRAFTER=file` | Turns on the neural drafter. Worth it on Instruct, about break-even on Base. Takes the RedHatAI or the incoai file. Needs a table fitted to that file: `engine/setup_instruct.sh`, or `engine/build_drafter.py` for Base |

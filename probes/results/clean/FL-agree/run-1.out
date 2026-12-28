@@ -1,0 +1,9 @@
+[M] runs=100 prompt=34 decode=16 check=8 gpu_s=32.088496594689786 max_burst_s=1.2520036669448018 rests=26
+[M] decode_history distinct=1
+[M] decode_keys distinct=1
+[M] decode_values distinct=1
+[M] final_state distinct=1
+[M] history distinct=1
+[M] keys distinct=1
+[M] picks distinct=1
+[M] values distinct=1

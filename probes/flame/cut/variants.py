@@ -11,10 +11,12 @@ def sub(a, b, n=1):
     s = s.replace(a, b)
 
 
-# small/down.metal
-sub('            if rows % 16 == 0, let step = pipes["gemm_step"]',
-    '''            if Cut.on("down8"), rows == 64 {
-                return group("gemm_step8", [weight(matrix), x, y], args, 8, by: 512, token: active.lowerBound)
-            }
-            if rows % 16 == 0, let step = pipes["gemm_step"]''')
+# Each pair uses the production kernels. Only enable a new schedule in the arms that request it.
+# Frozen leave-outs must inject recorded IDs before planning, so keep route and plan separate there.
+sub('if owners == nil, (2...8).contains(n), let router = pipes["route_short"]',
+    'if !Cut.pinning, Cut.enabled("plan"), owners == nil, (2...8).contains(n), let router = pipes["route_short"]')
+sub('if tokens <= 8, let pipe = pipes[team]',
+    'if tokens <= (Cut.enabled("team3_24") ? 8 : 5), let pipe = pipes[team]')
+sub('if rows == 64, let small = pipes["gemm_step8"]',
+    'if Cut.enabled("down8"), rows == 64, let small = pipes["gemm_step8"]')
 open(path, "w").write(s)

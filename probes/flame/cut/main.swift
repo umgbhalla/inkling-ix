@@ -13,12 +13,18 @@ if let on = ProcessInfo.processInfo.environment["CUT_ON"] { Cut.variant = Set(on
 let library = URL(fileURLWithPath: ProcessInfo.processInfo.environment["IX_LIB"]!).path
 let ids = try! String(contentsOfFile: args[2], encoding: .utf8).split(whereSeparator: \.isWhitespace).map { Int($0)! }
 let width = Int(args[3])!, mode = args[4]
+Cut.pairing = mode == "pair"
+Cut.pinning = mode == "leave" || mode == "stop"
 let engine = Engine(model: args[1], library: library, cap: max(ids.count + 1, 64), chunk: min(256, ids.count), sampling: nil)
 let start = ids.count - width
+var gpuMS = 0.0
 func finish(_ cb: MTLCommandBuffer) -> Double {
     cb.waitUntilCompleted()
     if let e = cb.error { fail("GPU error: \(e)", status: 1) }
-    return (cb.gpuEndTime - cb.gpuStartTime) * 1e3
+    let ms = (cb.gpuEndTime - cb.gpuStartTime) * 1e3
+    gpuMS += ms
+    if Cut.pairing && gpuMS > 1900 { fail("[M] GPU budget exceeded at \(gpuMS) ms") }
+    return ms
 }
 // Cost does not depend on what older cache rows hold, so CUT_READ limits how much of a long text is really read.
 var pos = max(0, start - (Int(ProcessInfo.processInfo.environment["CUT_READ"] ?? "") ?? start))
@@ -43,7 +49,7 @@ let reps = Int(args[5])!, part = Int(args[6])!, parts = Int(args[7])!
 if mode != "pair" {  // both arms use the expert picks of the full step
     Cut.freeze = .record; let cb = encode(); cb.commit(); spent += finish(cb); Cut.freeze = .replay
 }
-for _ in 0..<12 { let cb = encode(); cb.commit(); spent += finish(cb) }  // bring the clock up
+for _ in 0..<(Cut.pairing ? 2 : 12) { let cb = encode(); cb.commit(); spent += finish(cb) }
 func med(_ x: [Double]) -> Double { let s = x.sorted(); return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2 }
 
 /// Encode everything first, so that the GPU does not wait for the CPU between two steps.
@@ -65,8 +71,23 @@ if mode == "pair" {
             + (0..<width).map { Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState($0))) }
     }
     let today = state()
-    for (_, b) in zip(0..<4, 0...) { _ = b; let c = other(); c.commit(); spent += finish(c)
-        guard state() == today else { fail("DIFFERENT outputs with \(args[8])", status: 1) } }
+    // Compare actual pipeline objects. Matrix labels, stages and grid sizes cannot mask an inactive switch.
+    Cut.log = []
+    let trial = other()
+    let chosen = Cut.log!
+    Cut.log = nil
+    let controlPipes = listing.reduce(into: [ObjectIdentifier: Int]()) { $0[$1.pipeline, default: 0] += 1 }
+    let trialPipes = chosen.reduce(into: [ObjectIdentifier: Int]()) { $0[$1.pipeline, default: 0] += 1 }
+    guard controlPipes != trialPipes else { fail("INACTIVE \(args[8]): identical pipeline counts", status: 1) }
+    var changes: [String: Int] = [:]
+    for d in listing { changes[String(d.name.prefix { $0 != ":" }), default: 0] -= 1 }
+    for d in chosen { changes[String(d.name.prefix { $0 != ":" }), default: 0] += 1 }
+    print("[M] pipeline deltas", changes.keys.sorted().filter { changes[$0] != 0 }.map { "\($0)=\(changes[$0]!)" }.joined(separator: " "))
+    for i in 0..<4 {
+        let c = i == 0 ? trial : other()
+        c.commit(); spent += finish(c)
+        guard state() == today else { fail("DIFFERENT outputs with \(args[8])", status: 1) }
+    }
     var ab: [Double] = [], ba: [Double] = [], full: [Double] = [], new: [Double] = []
     var jobs: [() -> MTLCommandBuffer] = []
     for r in 0..<reps { jobs += r % 2 == 0 ? [{ encode() }, other] : [other, { encode() }] }
@@ -76,6 +97,7 @@ if mode == "pair" {
         full.append(x); new.append(y)
         if r % 2 == 0 { ab.append(x - y) } else { ba.append(x - y) }
     }
+    print(String(format: "FULL median_ms=%.3f", med(full)))
     let faster = zip(full, new).filter { $0 > $1 }.count
     print(String(format: "PAIR %@ width=%d today_ms=%.3f new_ms=%.3f AB_saved=%.3f BA_saved=%.3f faster=%d/%d same_bits=1", args[8], width, med(full), med(new), med(ab), med(ba), faster, reps))
 } else if mode == "leave" {
@@ -110,5 +132,8 @@ if mode == "pair" {
 }
 let last = encode(); last.commit(); spent += finish(last)
 guard answer() == truth else { fail("the full step changed its answer", status: 1) }
-print(String(format: "FULL median_ms=%.3f", med((0..<8).map { _ in let cb = encode(); cb.commit(); return finish(cb) })))
+if !Cut.pairing {
+    print(String(format: "FULL median_ms=%.3f", med((0..<8).map { _ in let cb = encode(); cb.commit(); return finish(cb) })))
+}
+print(String(format: "[M] total_gpu_ms=%.3f", gpuMS))
 print(String(format: "STAGES %d width=%d pos=%d gpu_ms=%.0f answer_kept=1", stages, width, start, spent))

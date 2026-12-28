@@ -6,10 +6,14 @@ final class Cut {
     static var variant: Set<String> = []    // candidate schedules that are on, see variants.py
     static func on(_ name: String) -> Bool { variant.contains(name) }
     static var limit = Int.max              // stages to keep
-    static var log: [(stage: Int, name: String, groups: Int)]? = nil
+    static var log: [(stage: Int, name: String, groups: Int, pipeline: ObjectIdentifier)]? = nil
+    static var pairing = false
+    static var pinning = false
+    static func enabled(_ name: String) -> Bool { !pairing || on(name) }
 
     let real: MTLComputeCommandEncoder
     private var kernel = "", stage = 0, filled = false
+    private var pipeline: ObjectIdentifier?
     var matrix = ""
     init(_ real: MTLComputeCommandEncoder) { self.real = real }
 
@@ -17,12 +21,17 @@ final class Cut {
     private func live(_ groups: Int) -> Bool {
         let name = matrix.isEmpty ? kernel : kernel + ":" + matrix
         matrix = ""
-        Cut.log?.append((stage, name, groups))
         let on = stage < Cut.limit && !Cut.skip.contains(kernel) && !Cut.skip.contains(name)
-        if on { filled = true }
+        if on {
+            Cut.log?.append((stage, name, groups, pipeline!))
+            filled = true
+        }
         return on
     }
-    func setComputePipelineState(_ p: MTLComputePipelineState) { real.setComputePipelineState(p) }
+    func setComputePipelineState(_ p: MTLComputePipelineState) {
+        if Cut.log != nil { pipeline = ObjectIdentifier(p) }
+        real.setComputePipelineState(p)
+    }
     func setBuffer(_ b: MTLBuffer?, offset: Int, index: Int) { real.setBuffer(b, offset: offset, index: index) }
     func setBufferOffset(_ o: Int, index: Int) { real.setBufferOffset(o, index: index) }
     func setBytes(_ p: UnsafeRawPointer, length: Int, index: Int) { real.setBytes(p, length: length, index: index) }

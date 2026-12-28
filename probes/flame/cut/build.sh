@@ -16,7 +16,7 @@ sub('profile?.add(matrix.split(separator: ".").suffix(2).joined(separator: "."))
 sub('Sampling.bind(sampling, kernel, enc,', 'Sampling.bind(sampling, kernel, enc.real,')
 sub('acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)',
     'acrossTokens("route", [at("zeta"), weight(L + "mlp.gate.bias"), at("ids"), at("gamma")], 1, by: 32)\n'
-    '        enc.pinExperts(at("ids"), visit: v, tokens: active, stride: arena.size / 4)')
+    '            enc.pinExperts(at("ids"), visit: v, tokens: active, stride: arena.size / 4)')
 s = s.replace('drafter.keep(enc,', 'drafter.keep(enc.real,').replace('drafter.read(enc,', 'drafter.read(enc.real,')
 open(sys.argv[2], 'w').write(s)
 PY

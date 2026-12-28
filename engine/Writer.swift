@@ -28,6 +28,8 @@ final class Writer {
     private var issued = 0
     private var gpu = 0.0, copied = (steps: 0, guessed: 0, kept: 0)
     private var neural = (steps: 0, guessed: 0, kept: 0, prepared: 0, ms: 0.0)
+    private let countHeads = ProcessInfo.processInfo.environment["IX_HEADCOUNT"] == "1"
+    private var headCounts: [Int] = []
 
     init(_ engine: Engine, chunk: Int, drafting: Bool, stop: Int?) {
         (self.engine, self.chunk, self.drafting, self.stop) = (engine, chunk, drafting, stop)
@@ -86,12 +88,16 @@ final class Writer {
 
     /// Wait for a step that checked guesses. Keep those equal to the engine's own picks, plus the pick after them.
     private func check(_ cb: MTLCommandBuffer, _ guesses: [Int], _ prepared: Engine.PreparedStep? = nil,
-                       meanwhile: () -> Void = {}) -> Int {
+                       collectHeads: Bool = false, meanwhile: () -> Void = {}) -> Int {
         let pos = text.tokens.count - 1
         submit(cb)
         meanwhile()
         retire()
         prepared?.copyPicks(to: engine.generated, at: pos)
+        if collectHeads && countHeads,
+           let counts = engine.headCandidateCounts(guesses.count + 1) {
+            headCounts.append(contentsOf: counts)
+        }
         text.append(Int(ids[pos]))
         var n = 0
         while n < guesses.count, guesses[n] == Int(ids[pos + n]) {
@@ -152,6 +158,7 @@ final class Writer {
     /// Write at most `count` tokens after a read. `emit` gets them as soon as they are final.
     func write(_ count: Int, emit: (ArraySlice<Int>) -> Void = { _ in }) -> End {
         (gpu, copied, neural) = (0, (0, 0, 0), (0, 0, 0, 0, 0))
+        headCounts = []
         let start = text.tokens.count, total = start + count
         var end = total, looked = start
         /// Pass on the new tokens, up to the stop token.
@@ -207,7 +214,7 @@ final class Writer {
                 encoded = []
                 if hit { neural.prepared += 1 }
                 let cb = chosen.fill(at: pos, [anchor] + guesses)
-                let n = check(cb, guesses, chosen) {
+                let n = check(cb, guesses, chosen, collectHeads: true) {
                     // While the GPU checks, encode the next draft and refill the check pool.
                     drafter.startDeferred(at: pos)
                     if k >= 1 { refillPool(k) }
@@ -249,6 +256,18 @@ final class Writer {
         if neural.steps > 0 {
             out += String(format: " | %d neural steps kept %d of %d guesses, %d prepared, %.1f ms each, encoding %.1f ms", neural.steps, neural.kept,
                           neural.guessed, neural.prepared, neural.ms / Double(neural.steps), pace.encode)
+            if countHeads {
+                let sorted = headCounts.sorted()
+                if sorted.isEmpty {
+                    out += " | head counts n=0"
+                } else {
+                    let n = sorted.count, med: Double = n % 2 == 1 ? Double(sorted[n / 2])
+                        : Double(sorted[n / 2 - 1] + sorted[n / 2]) / 2
+                    let p90 = sorted[min(n - 1, Int(ceil(0.9 * Double(n))) - 1)]
+                    out += String(format: " | head counts n=%d min=%d median=%.1f p90=%d max=%d sum=%d",
+                                  n, sorted[0], med, p90, sorted[n - 1], sorted.reduce(0, +))
+                }
+            }
         }
         return out + "\n"
     }

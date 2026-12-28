@@ -14,6 +14,7 @@ private struct HeadCompactArgs { var rows: UInt32; var cap: UInt32; var ng: UInt
 private struct HeadGatherArgs { var cols: UInt32 }
 private struct HeadFallbackArgs { var cols: UInt32; var cap: UInt32 }
 private struct HeadPickArgs { var rows: UInt32; var cap: UInt32 }
+private struct HeadMatrixArgs { var rows, nb, yStride, tokens: UInt32 }
 private struct LaneConvArgs { var cols, packedRows, stride, tokens, pos: UInt32 }
 private struct GemmConvArgs { var cols, round, stride, tokens, pos: UInt32 }
 
@@ -270,23 +271,26 @@ final class Engine {
         // Only the norms, intervals and control words need separate slots.
         // The shortlist, fallback and final pick run in token order.
         let batchKernels = [2, 3, 4, 8].allSatisfy { lib.functionNames.contains("head_screen_x\($0)") }
-        headBatch = headAvailable && batchKernels ? Self.screenWidth(chunk) : 1
+        headBatch = headAvailable && batchKernels ? 8 : 1
         headLow = make(VOCAB * 4 * headBatch)
         headHigh = make(VOCAB * 4 * headBatch)
-        headPartial = make(128 * 4)
-        headIds = make(HEAD_CAP * 4)
-        headCand = make(HEAD_CAP * 4)
-        headLogits = make(VOCAB * 4)
+        headPartial = make(128 * 4 * headBatch)
+        headIds = make(VOCAB * 4 * headBatch)
+        headCand = make(VOCAB * 4 * headBatch)
+        headLogits = make(VOCAB * 4 * headBatch)
         headHnorm = make(4 * headBatch)
         headCtrl = make(20 * headBatch)
-        headFargs = make(12)
+        headFargs = make(12 * headBatch)
         let headCtrlP = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5 * headBatch)
         for i in 0..<headBatch {
             headCtrlP[5 * i + 1] = 1
             headCtrlP[5 * i + 2] = 1
         }
-        let headFargsP = headFargs.contents().bindMemory(to: UInt32.self, capacity: 3)
-        headFargsP[1] = 1; headFargsP[2] = 1
+        let headFargsP = headFargs.contents().bindMemory(to: UInt32.self, capacity: 3 * headBatch)
+        for i in 0..<headBatch {
+            headFargsP[3 * i + 1] = 1
+            headFargsP[3 * i + 2] = 1
+        }
     }
 
     /// A scratch region, moved on by some floats.
@@ -952,6 +956,71 @@ final class Engine {
         then()
     }
 
+
+    /// Certified 5-bit head for a greedy check of 4 to 8 tokens. The matrix screen
+    /// scores all tokens together; reduce, compact, gather and pick run side by side
+    /// with one VOCAB-sized slot per token. Every survivor goes through the exact
+    /// BF16 gather; the full head fallback remains only for nonfinite values or bad norm.
+    private func matrixHeads(after pos: Int) {
+        let batch = active, n = batch.count, span = UInt32(arena.size / 4)
+        for (j, t) in batch.enumerated() {
+            group("head_hnorm", [at("y"), (headHnorm, j * 4), (headCtrl, j * 20)], none, 1, by: 256, token: t)
+        }
+        then()
+        bind("head_screen_matrix", [(headCodes, 0), (headScales, 0), (headErr, 0), at("y"),
+                                    (headHnorm, 0), (headLow, 0), (headHigh, 0)],
+             HeadMatrixArgs(rows: UInt32(VOCAB), nb: 72, yStride: span, tokens: UInt32(n)),
+             token: batch.lowerBound)
+        enc.dispatchThreadgroups(MTLSize(width: (VOCAB + 127) / 128, height: 1, depth: 1),
+                                 threadsPerThreadgroup: MTLSize(width: 512, height: 1, depth: 1))
+        then()
+        for j in 0..<n {
+            group("head_reduce_max", [(headLow, j * VOCAB * 4), (headPartial, j * 128 * 4),
+                                      (headCtrl, j * 20), (headFargs, j * 12)],
+                  HeadReduceArgs(rows: UInt32(VOCAB)), 128, by: 256, token: 0)
+        }
+        then()
+        for j in 0..<n {
+            group("head_compact", [(headHigh, j * VOCAB * 4), (headPartial, j * 128 * 4),
+                                   (headIds, j * VOCAB * 4), (headCtrl, j * 20),
+                                   (headLow, j * VOCAB * 4), (headFargs, j * 12)],
+                  HeadCompactArgs(rows: UInt32(VOCAB), cap: UInt32(VOCAB), ng: 128), 128, by: 256, token: 0)
+        }
+        then()
+        for (j, t) in batch.enumerated() {
+            bind("head_gather", [weight("unembed.weight"), at("y"),
+                                 (headIds, j * VOCAB * 4), (headCtrl, j * 20),
+                                 (headCand, j * VOCAB * 4)],
+                 HeadGatherArgs(cols: UInt32(H)), token: t)
+            enc.dispatchThreadgroups(indirectBuffer: headCtrl, indirectBufferOffset: j * 20,
+                                     threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+        }
+        for (j, t) in batch.enumerated() {
+            bind("head_full_fallback", [weight("unembed.weight"), at("y"),
+                                        (headLogits, j * VOCAB * 4), (headCtrl, j * 20)],
+                 HeadFallbackArgs(cols: UInt32(H), cap: UInt32(VOCAB)), token: t)
+            enc.dispatchThreadgroups(indirectBuffer: headFargs, indirectBufferOffset: j * 12,
+                                     threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+        }
+        then()
+        for (j, t) in batch.enumerated() {
+            let log = pos + t
+            let tok: Ref = j == n - 1 ? (token, lane * 4) : (headHnorm, j * 4)
+            group("head_pick", [(headCand, j * VOCAB * 4), (headIds, j * VOCAB * 4),
+                                (headLogits, j * VOCAB * 4), (headCtrl, j * 20),
+                                tok, (pooling ? pickOutput! : generated, log * 4)],
+                  HeadPickArgs(rows: UInt32(VOCAB), cap: UInt32(VOCAB)), 1, by: 256, token: 0)
+        }
+    }
+
+    /// Candidate counts from the last greedy screened check, one per input token.
+    /// Retire the check before reading them; the next command buffer has not run yet.
+    func headCandidateCounts(_ count: Int) -> [Int]? {
+        guard headAvailable, sampling == nil, count <= headBatch else { return nil }
+        let p = headCtrl.contents().bindMemory(to: UInt32.self, capacity: 5 * headBatch)
+        return (0..<count).map { Int(p[$0 * 5]) }
+    }
+
     /// Encode a chunk of prompt tokens starting at position pos.
     /// Each encoded command retains its own input until completion. A cached
     /// step can outlive any number of intervening copy or prompt steps.
@@ -980,7 +1049,8 @@ final class Engine {
 
         fileprivate init(input: MTLBuffer, command: MTLCommandBuffer, count: Int,
              args: MTLBuffer? = nil, picks: MTLBuffer? = nil, patches: [ArgPatch] = []) {
-            (self.input, self.command, self.count, self.args, self.picks, self.patches) = (input, command, count, args, picks, patches)
+            (self.input, self.command, self.count, self.args, self.picks, self.patches) =
+                (input, command, count, args, picks, patches)
         }
 
         /// Fill exactly the inputs encoded for this verification, before submission.
@@ -1158,6 +1228,14 @@ final class Engine {
                 if drafter == nil {
                     attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
                     then()
+                }
+                let matrixScreen = sampling == nil && headAvailable && tiled && owners == nil
+                    && batch.count >= 4 && batch.count <= headBatch
+                    && batch.lowerBound == 0 && heads == count
+                    && (pipes["head_screen_matrix"].map { $0.threadExecutionWidth == 32 && $0.maxTotalThreadsPerThreadgroup >= 512 } ?? false)
+                if matrixScreen {
+                    matrixHeads(after: pos)
+                    break
                 }
                 if screen { screenHeads(after: pos) } else { fullHeads(after: pos) }
             }

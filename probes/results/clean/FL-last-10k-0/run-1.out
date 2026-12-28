@@ -1,0 +1,22 @@
+prompt 10000 tokens in 31.69 s | decode 7 tokens: 61.5 tok/s, 16.27 ms wall, 15.23 ms GPU per token
+read 0 to 512: 568.0 ms GPU
+read 512 to 1024: 573.9 ms GPU
+read 1024 to 1536: 606.6 ms GPU
+read 1536 to 2048: 587.1 ms GPU
+read 2048 to 2560: 609.5 ms GPU
+read 2560 to 3072: 591.2 ms GPU
+read 3072 to 3584: 613.5 ms GPU
+read 3584 to 4096: 594.7 ms GPU
+read 4096 to 4608: 616.6 ms GPU
+read 4608 to 5120: 600.3 ms GPU
+read 5120 to 5632: 624.1 ms GPU
+read 5632 to 6144: 604.6 ms GPU
+read 6144 to 6656: 626.5 ms GPU
+read 6656 to 7168: 609.5 ms GPU
+read 7168 to 7680: 640.3 ms GPU
+read 7680 to 8192: 615.8 ms GPU
+read 8192 to 8704: 645.6 ms GPU
+read 8704 to 9216: 619.6 ms GPU
+read 9216 to 9728: 645.5 ms GPU
+read 9728 to 10000: 352.3 ms GPU
+200001 200008 371 150409 171960 25 152198 150202

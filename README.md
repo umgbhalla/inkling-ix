@@ -7,7 +7,7 @@ It uses the official weights, is written in Swift and Metal, and proves its main
 
 ## Results
 
-**The engine itself writes about 75 tokens/s on short text, whatever the text is about** (the table was measured before the last gain, at about 72). On top of that, a small draft model guesses the next tokens and one step checks them all.
+**The engine itself writes about 76 tokens/s on short text, whatever the text is about** (the table was measured before the last gains, at about 72). On top of that, a small draft model guesses the next tokens and one step checks them all.
 A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pays off when enough guesses are right. How many are right depends on the text: math is easier to guess than an essay, so more tokens come out per step.
 
 | | Without guessing | With guessing or sharing | llama.cpp, same Mac |
@@ -21,7 +21,7 @@ A step with guesses takes about 2 to 2.6 times as long as a plain one, so it pay
 
 - **No visible accuracy loss on Base:** −0.0030 ± 0.0064 nats against a slow CPU reference, on 1,600 tokens.
 - **Same text with or without guessing**, in every check so far.
-- **Long prompts:** 10,000 tokens take 12.1 s of GPU time, 17.2 s before prompts moved to the matrix units.
+- **Long prompts:** 10,000 tokens take 12.0 s of GPU time, 17.2 s before prompts moved to the matrix units.
 - Instruct rows: up to 256 tokens per answer at temperature 0, without and with long thinking. [All 24 kinds, and the state of the Mac](probes/categories/RESULTS.md).
 - With a temperature, drawn tokens are harder to guess: 117 tokens/s at 0, 109 at 0.7 and 110 at 1 on the same questions. The engine itself is only 0.4% slower per step.
 - Sometimes macOS lowers the GPU clock for a while and everything runs slower. [What is known](probes/results/GPU-SLOW-PHASES.md). Such runs are left out.

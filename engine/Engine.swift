@@ -178,7 +178,8 @@ final class Engine {
         for (name, n) in regions { arena.add(name, n) }
         // 512 tokens need 1.366 GB of scratch at cap 11,000 [S]. Keep the
         // working set bounded and fall back to a smaller chunk when memory is short.
-        let budget = min(2 << 30, max(64 << 20, Int(device.recommendedMaxWorkingSetSize) / 16))
+        let working = max(64 << 20, Int(device.recommendedMaxWorkingSetSize) / 16)
+        let budget = min(2 << 30, min(Int(device.maxBufferLength), working))
         var chosen = Self.fittingChunk(chunk, arena: arena.size, budget: budget)
         let gpu = device
         var scratchBuffer: MTLBuffer?

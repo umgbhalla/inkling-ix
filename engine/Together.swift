@@ -18,8 +18,9 @@ func together(model: String, library: String, list: String, count: Int) {
     // Long texts need large caches. Fewer places give the same tokens.
     let fitting = max(1, 12 << 30 / (2 * KVLayout(cap: cap).bytes))
     let wanted = Int(ProcessInfo.processInfo.environment["IX_LANES"] ?? "") ?? 8
-    let lanes = min(max(wanted, 1), 8, texts.count, fitting)
+    var lanes = min(max(wanted, 1), 8, texts.count, fitting)
     let engine = Engine(model: model, library: library, cap: cap, chunk: KVLayout.chunk, lanes: lanes)
+    lanes = min(lanes, engine.chunk)  // a small scratch fallback can set chunk to 1
     let log = engine.generated.contents().bindMemory(to: UInt32.self, capacity: engine.cap * lanes)
     var out = [[UInt32]](repeating: [], count: texts.count), waiting = 0
     var live: [(text: Int, lane: Int, pos: Int)] = [], running: [MTLCommandBuffer] = []

@@ -4,7 +4,7 @@ Short version: [README](../README.md).
 
 ## What Lean did here
 
-106 theorems and lemmas, no `sorry`. They were used in four ways:
+107 theorems and lemmas [S], no `sorry`. They were used in four ways:
 
 | Use | What it gave us |
 |---|---|

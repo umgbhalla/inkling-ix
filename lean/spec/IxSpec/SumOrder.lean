@@ -1,6 +1,7 @@
 import Mathlib.Basic.Real.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic
+import IxSpec.Ring
 
 /-!
 # The engine's sum order: a chunk step equals one-token steps
@@ -104,14 +105,24 @@ that no step at `pos ≤ t` has written, so they still hold the initial zero. -/
 theorem cold_start_reads_zero (pos i t lag : ℕ) (hi : i < 29) (ht : pos ≤ t) (hlag : t < lag) (h3 : lag ≤ 3) :
     ((t + 2 ^ 32 - lag) % 2 ^ 32) % 32 ≠ (pos + i) % 32 := by omega
 
-/-- Local key/value ring of 1024 + 256 rows. A chunk at `pos` writes all its rows first. Any row `r`, older or from
-the chunk itself, that a token `t ≥ pos` still sees (its last 1024) shares its place with no other row of the chunk. -/
-theorem chunk_keeps_window (pos i t r : ℕ) (hi : i < 256) (ht : pos ≤ t) (hr : t < r + 1024) (hin : r < pos + 256)
-    (hne : pos + i ≠ r) : (pos + i) % 1280 ≠ r % 1280 := by omega
+/-- A chunk at `pos` writes all its rows first. No write can replace a different row `r` still visible
+to a query `t` in the chunk if the ring holds the window and the chunk. -/
+theorem chunk_keeps_window_of_size (window chunk pos i t r : ℕ) (hi : i < chunk) (ht : pos ≤ t)
+    (hr : t < r + window) (hin : r < pos + chunk) (hne : pos + i ≠ r) :
+    (pos + i) % (window + chunk) ≠ r % (window + chunk) := by
+  intro heq
+  rcases le_total (pos + i) r with h | h
+  · exact hne (Ring.ring_distinct h (by omega) heq)
+  · exact hne (Ring.ring_distinct h (by omega) heq.symm).symm
 
-/-- Full expert tiles for a chunk of at most 256 tokens: 128 experts, 8 picks per token, `(users + 7) / 16` tiles each.
-184 places are enough. -/
-theorem full_tiles_fit (users : Fin 128 → ℕ) (h : ∑ e, users e ≤ 2048) : ∑ e, (users e + 7) / 16 ≤ 184 := by
+/-- The local key and value ring holds 1024 window rows and 512 prompt rows [S]. -/
+theorem chunk_keeps_window (pos i t r : ℕ) (hi : i < 512) (ht : pos ≤ t) (hr : t < r + 1024) (hin : r < pos + 512)
+    (hne : pos + i ≠ r) : (pos + i) % 1536 ≠ r % 1536 :=
+  chunk_keeps_window_of_size 1024 512 pos i t r hi ht hr hin hne
+
+/-- A chunk of 512 tokens has at most 4096 picks across 128 experts [S]. Each expert needs
+`(users + 7) / 16` wide tiles, including any last tile with 9 to 15 users [S]. -/
+theorem full_tiles_fit (users : Fin 128 → ℕ) (h : ∑ e, users e ≤ 4096) : ∑ e, (users e + 7) / 16 ≤ 312 := by
   have h1 : 16 * ∑ e, (users e + 7) / 16 ≤ ∑ e, (users e + 7) := by
     rw [Finset.mul_sum]
     exact Finset.sum_le_sum fun e _ => Nat.mul_div_le _ _

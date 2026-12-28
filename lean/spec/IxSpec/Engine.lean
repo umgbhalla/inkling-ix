@@ -87,7 +87,7 @@ def main : IO Unit := do
   let ms (us : Nat) := toString (us / 1000) ++ "." ++ toString (us % 1000 / 100)
   IO.println "tokens  experts   MB   memory ms   compute ms   tokens/s at most   at the best measured rate"
   for (n, ctx, e, h) in [(1, 1024, 80, Sizes.roughHead), (8, 1024, 288, Sizes.fullHead), (8, 1024, 516, Sizes.fullHead),
-                         (32, 1024, 1118, 0), (128, 1024, 1280, 0), (256, 1024, 1280, 0)] do
+                         (32, 1024, 1118, 0), (128, 1024, 1280, 0), (256, 1024, 1280, 0), (512, 1024, 1280, 0)] do
     let s : Step := ⟨n, ctx, e, h⟩
     let m := bytes s / memory; let c := 2 * products s / compute; let t := max m c; let r := max m (2 * products s / reached)
     IO.println s!"{n}\t{e / 10}\t{bytes s / 1000000}\t{ms m}\t{ms c}\t{n * 1000000 / t}\t{n * 1000000 / r}"

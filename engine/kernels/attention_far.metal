@@ -7,6 +7,7 @@
 constant float QK_LIMIT = 22.627416997969522f, REL_LIMIT = 8.0f;
 inline float clip_gain(float ss, float limit) { return min(1.0f, limit / (sqrt(ss) + EPS)); }
 struct GlobalBlockArgs { uint pos, cap, blocks; float tau; };
+template <uint Team>
 kernel void attention_blocks(
     device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
@@ -34,14 +35,14 @@ kernel void attention_blocks(
     threadgroup float partQ[3][4], partK[4], partV[4];
     threadgroup float qcur[3][128], kcur[128], vcur[128];
     threadgroup float biasS[3][1024];
-    threadgroup float tops[3][8], zs[3][8];
+    threadgroup float tops[3][Team], zs[3][8];
     threadgroup float4 accs[3][8][32];
     uint c = kvbase + tid;
     uint qi = tid & 127;
     uint h0 = 3 * kv, h1 = h0 + 1, h2 = h0 + 2;
     float yk = 0, yv = 0;
     float qrawv[3] = {0, 0, 0};
-    // ---- phase 1: KV (tid < 128) and 3-head Q (tid >= 128) ----
+    // ---- phase 1: KV (tid < 128) and 3-head Q (128 <= tid < 256) ----
     if (tid < 128) {
         if (needKV) {
             float2 now = float2(kraw[c], vraw[c]), acc = 0;
@@ -63,7 +64,7 @@ kernel void attention_blocks(
             float2 ss = simd_sum(float2(yk * yk, yv * yv));
             if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
         }
-    } else {
+    } else if (tid < 256) {
         uint sgL = sg - 4;
         for (uint h = 0; h < 3; h++) {
             uint head = 3 * kv + h, qc = head * 128 + qi;
@@ -87,7 +88,7 @@ kernel void attention_blocks(
                 V[pos * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
             }
         }
-    } else {
+    } else if (tid < 256) {
         for (uint h = 0; h < 3; h++) {
             uint head = 3 * kv + h, qc = head * 128 + qi;
             float sQ = partQ[h][0] + partQ[h][1] + partQ[h][2] + partQ[h][3];
@@ -113,7 +114,7 @@ kernel void attention_blocks(
                     if (a.tau > 0) r[d] = bf(r[d] * a.tau);
                 }
                 #pragma clang loop unroll_count(4)
-                for (uint dist = tid; dist <= activeDist; dist += 256) {
+                for (uint dist = tid; dist <= activeDist; dist += Team * 32) {
                     float bb = 0;
                     #pragma clang loop unroll(full)
                     for (uint d = 0; d < 16; d++) bb = fma(r[d], widen(proj[d * 1024 + dist]), bb);
@@ -130,7 +131,7 @@ kernel void attention_blocks(
     float top0 = -INFINITY, top1 = -INFINITY, top2 = -INFINITY;
     uint j = blockStart + sg;
     #pragma clang loop unroll_count(4)
-    for (; j + 1024 <= pos && j < loopEnd; j += 8) {
+    for (; j + 1024 <= pos && j < loopEnd; j += Team) {
         float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
         float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
         float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f);
@@ -143,7 +144,7 @@ kernel void attention_blocks(
         top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
     }
     #pragma clang loop unroll_count(4)
-    for (; j < loopEnd; j += 8) {
+    for (; j < loopEnd; j += Team) {
         float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
         uint dist = pos - j;
         float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + biasS[0][dist];
@@ -156,8 +157,7 @@ kernel void attention_blocks(
         }
         top0 = max(top0, s0); top1 = max(top1, s1); top2 = max(top2, s2);
     }
-    uint own = pos & 7u;
-    if (hasNewest && sg == own) {
+    if (hasNewest && sg == (pos - blockStart) % Team) {
         float4 kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
         float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + biasS[0][0];
         float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f) + biasS[1][0];
@@ -171,41 +171,44 @@ kernel void attention_blocks(
     }
     if (lane == 0) { tops[0][sg] = top0; tops[1][sg] = top1; tops[2][sg] = top2; }
     threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
-    #pragma clang loop unroll(full)
-    for (uint i = 0; i < 8; i++) {
-        top0 = max(top0, tops[0][i]); top1 = max(top1, tops[1][i]); top2 = max(top2, tops[2][i]);
+    // All scores feed the maximum. Only the original eight chains sum values.
+    if (sg < 8) {
+        #pragma clang loop unroll(full)
+        for (uint i = 0; i < Team; i++) {
+            top0 = max(top0, tops[0][i]); top1 = max(top1, tops[1][i]); top2 = max(top2, tops[2][i]);
+        }
+        // ---- phase 3: values and z over this block ----
+        float z0 = 0, z1 = 0, z2 = 0;
+        float4 acc0 = 0, acc1 = 0, acc2 = 0;
+        j = blockStart + sg;
+        #pragma clang loop unroll_count(4)
+        for (; j < loopEnd; j += 8) {
+            float4 vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
+            float e0 = exp(scoreOut[h0 * a.cap + j] - top0);
+            float e1 = exp(scoreOut[h1 * a.cap + j] - top1);
+            float e2 = exp(scoreOut[h2 * a.cap + j] - top2);
+            z0 += e0; z1 += e1; z2 += e2;
+            acc0 = fma(float4(e0), vf, acc0);
+            acc1 = fma(float4(e1), vf, acc1);
+            acc2 = fma(float4(e2), vf, acc2);
+        }
+        if (hasNewest && sg == (pos - blockStart) % 8) {
+            float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
+            float e0 = exp(scoreOut[h0 * a.cap + pos] - top0);
+            float e1 = exp(scoreOut[h1 * a.cap + pos] - top1);
+            float e2 = exp(scoreOut[h2 * a.cap + pos] - top2);
+            z0 += e0; z1 += e1; z2 += e2;
+            acc0 = fma(float4(e0), vf, acc0);
+            acc1 = fma(float4(e1), vf, acc1);
+            acc2 = fma(float4(e2), vf, acc2);
+        }
+        if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
+        accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
     }
-    // ---- phase 3: values and z over this block ----
-    float z0 = 0, z1 = 0, z2 = 0;
-    float4 acc0 = 0, acc1 = 0, acc2 = 0;
-    j = blockStart + sg;
-    #pragma clang loop unroll_count(4)
-    for (; j < loopEnd; j += 8) {
-        float4 vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
-        float e0 = exp(scoreOut[h0 * a.cap + j] - top0);
-        float e1 = exp(scoreOut[h1 * a.cap + j] - top1);
-        float e2 = exp(scoreOut[h2 * a.cap + j] - top2);
-        z0 += e0; z1 += e1; z2 += e2;
-        acc0 = fma(float4(e0), vf, acc0);
-        acc1 = fma(float4(e1), vf, acc1);
-        acc2 = fma(float4(e2), vf, acc2);
-    }
-    if (hasNewest && sg == own) {
-        float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        float e0 = exp(scoreOut[h0 * a.cap + pos] - top0);
-        float e1 = exp(scoreOut[h1 * a.cap + pos] - top1);
-        float e2 = exp(scoreOut[h2 * a.cap + pos] - top2);
-        z0 += e0; z1 += e1; z2 += e2;
-        acc0 = fma(float4(e0), vf, acc0);
-        acc1 = fma(float4(e1), vf, acc1);
-        acc2 = fma(float4(e2), vf, acc2);
-    }
-    if (lane == 0) { zs[0][sg] = z0; zs[1][sg] = z1; zs[2][sg] = z2; }
-    accs[0][sg][lane] = acc0; accs[1][sg][lane] = acc1; accs[2][sg][lane] = acc2;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sg != 0) return;
-    z0 = 0; z1 = 0; z2 = 0;
-    acc0 = 0; acc1 = 0; acc2 = 0;
+    float z0 = 0, z1 = 0, z2 = 0;
+    float4 acc0 = 0, acc1 = 0, acc2 = 0;
     #pragma clang loop unroll(full)
     for (uint i = 0; i < 8; i++) {
         z0 += zs[0][i]; z1 += zs[1][i]; z2 += zs[2][i];
@@ -219,6 +222,18 @@ kernel void attention_blocks(
     pacc[(h1 * blocks + b) * 32 + lane] = acc1;
     pacc[(h2 * blocks + b) * 32 + lane] = acc2;
 }
+
+#define ATTENTION_BLOCKS(NAME, TEAM) \
+template [[host_name(NAME)]] kernel void attention_blocks<TEAM>( \
+    device const float *, device const float *, device float *, device float *, \
+    device const ushort *, device const ushort *, device const float *, device const float *, \
+    device ushort *, device ushort *, device const float *, device const float *, \
+    device const ushort *, device const ushort *, device const ushort *, device const float *, \
+    device const float4 *, device float4 *, device float *, device float *, \
+    device float *, device float *, device float4 *, constant GlobalBlockArgs &, uint, uint, uint, uint);
+ATTENTION_BLOCKS("attention_blocks", 8)
+ATTENTION_BLOCKS("attention_blocks_wide", 32)
+#undef ATTENTION_BLOCKS
 
 kernel void attention_join(device const float *ptop [[buffer(0)]], device const float *pz [[buffer(1)]],
                               device const float4 *pacc [[buffer(2)]], device const float *sink [[buffer(3)]],

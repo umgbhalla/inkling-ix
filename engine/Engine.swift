@@ -599,6 +599,16 @@ final class Engine {
         let room = (cap + KVLayout.block - 1) / KVLayout.block
         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
         func blocks(_ o: Owner) -> Int { isGlobal ? o.pos / KVLayout.block + 1 : 1 }
+        // Few rows end sooner with 8 SIMD groups. From 128 on 32 are faster, as long as each group has a core of its own.
+        let wideRows = 128, cores = 40
+        func team(_ base: String, rows: Int, groups: Int) -> (String, Int) {
+            let wide = base + "_wide"
+            if rows >= wideRows, groups * owners.count <= cores, let pipe = pipes[wide],
+               pipe.threadExecutionWidth == 32, pipe.maxTotalThreadsPerThreadgroup >= 1024 {
+                return (wide, 1024)
+            }
+            return (base, 256)
+        }
         for (t, o) in owners.enumerated() {
             let row = kv.starts[v] + o.lane * kv.bytes, n = blocks(o)
             let tau: Float = isGlobal ? 1 + 0.1 * log(max(Float(o.pos + 1) / 8192, 1)) : 0
@@ -609,12 +619,14 @@ final class Engine {
                         // The ungated specialization ignores this binding. Keep the gate output unbound.
                         at("sink"), gateInput ?? at("gate"), at("attn"), at("q"), at("score")]
             if n > 1 {
-                group("attention_blocks", refs + parts, (UInt32(o.pos), UInt32(cap), UInt32(n), tau), 8 * n, by: 256, token: t)
+                let (kernel, threads) = team("attention_blocks", rows: o.pos + 1, groups: 8 * n)
+                group(kernel, refs + parts, (UInt32(o.pos), UInt32(cap), UInt32(n), tau), 8 * n, by: threads, token: t)
             } else {
                 let first = isGlobal ? 0 : max(0, o.pos + 1 - KVLayout.window)
-                let kernel = gateInput == nil ? "attention_all" : "attention_ungated"
+                let base = gateInput == nil ? "attention_all" : "attention_ungated"
+                let (kernel, threads) = team(base, rows: o.pos + 1 - first, groups: 24)
                 group(kernel, refs, (UInt32(o.pos), UInt32(first), UInt32(cap), isGlobal ? UInt32(1) : UInt32(0), tau),
-                      24, by: 256, token: t)
+                      24, by: threads, token: t)
             }
         }
         if let gateInput {
@@ -652,11 +664,16 @@ final class Engine {
 
     /// The query kernel still has one group per query head. Only the
     /// attention kernel shares a group across the heads that read one KV row.
-    func attentionGrid(_ tokens: Int) -> (kernel: String, groups: Int) {
+    func attentionGrid(_ tokens: Int, _ isGlobal: Bool) -> (kernel: String, groups: Int, threads: Int) {
         if tokens >= 128 && pipes["attention_chunk_compact"] != nil {
-            return ("attention_chunk_compact", 8 * tokens)
+            return ("attention_chunk_compact", 8 * tokens, 256)
         }
-        return ("attention_chunk", 24 * tokens)
+        // Up to 5 tokens give one group or less to each of the 40 GPU cores. A larger group then ends sooner.
+        let team = "attention_team_" + (isGlobal ? "global" : "local")
+        if tokens <= 5, (pipes[team]?.maxTotalThreadsPerThreadgroup ?? 0) >= 768 {
+            return (team, 8 * tokens, 768)
+        }
+        return ("attention_chunk", 24 * tokens, 256)
     }
 
     /// (L7-L19) for a chunk: all keys and values first, then every token attends to the cache.
@@ -684,8 +701,8 @@ final class Engine {
         let attnRefs = [at("q"), (keys, row), (values, row), at("bias"), at("sink"), at("gate"), at("score"), at("attn")]
         if pipes["attention_chunk"] != nil {
             let window = UInt32(isGlobal ? 0 : KVLayout.window)
-            let grid = attentionGrid(n)
-            group(grid.kernel, attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), grid.groups, by: 256, token: 0)
+            let grid = attentionGrid(n, isGlobal)
+            group(grid.kernel, attnRefs, SIMD4(UInt32(pos), span, UInt32(cap), window), grid.groups, by: grid.threads, token: 0)
         } else {
             for t in active {
                 let first = isGlobal ? 0 : max(0, pos + t + 1 - KVLayout.window)

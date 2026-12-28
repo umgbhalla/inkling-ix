@@ -354,11 +354,11 @@ kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *
     }
 }
 
-// Fused kv_store + query + attention: 24 query-head threadgroups x 256 threads.
+// Fused kv_store + query + attention: 24 query-head threadgroups.
 // Removes the kv_store/query->attention barrier and two kernel launches; arithmetic is
 // kept identical to the separate kernels (same simd reduction order, bf rounding, shared scores).
 struct AttentionAllArgs { uint pos, first, cap, dynamic; float tau; };
-template <bool ApplyGate>
+template <bool ApplyGate, uint Team>
 kernel void attention_one(
     device const float *kraw [[buffer(0)]], device const float *vraw [[buffer(1)]],
     device float *khist [[buffer(2)]], device float *vhist [[buffer(3)]],
@@ -378,7 +378,7 @@ kernel void attention_one(
     threadgroup float qcur[128], kcur[128], vcur[128];
     threadgroup float biasS[1024];
     threadgroup float scoresS[1024];
-    threadgroup float tops[8], zs[8];
+    threadgroup float tops[Team], zs[8];
     threadgroup float4 accs[8][32];
     bool dyn = a.dynamic != 0;
     // Only local cache addresses wrap. The score order and distances use absolute positions.
@@ -407,7 +407,7 @@ kernel void attention_one(
         yk = bf(y.x); yv = bf(y.y);
         float2 ss = simd_sum(float2(yk * yk, yv * yv));
         if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
-    } else {
+    } else if (tid < 256) {
         qrawv = qraw[qc] * widen(qscale[qc]);
         float sq = simd_sum(qrawv * qrawv);
         if (simd_is_first()) partQ[sg - 4] = sq;
@@ -422,7 +422,7 @@ kernel void attention_one(
             K[(dyn ? a.pos : a.pos % RING) * 1024 + c] = bf_bits(yk * clip_gain(sK, QK_LIMIT));
             V[(dyn ? a.pos : a.pos % RING) * 1024 + c] = bf_bits(yv * (1.0f / sqrt(sV / 128 + EPS)));
         }
-    } else {
+    } else if (tid < 256) {
         float sQ = partQ[0] + partQ[1] + partQ[2] + partQ[3];
         float qv = bf(qrawv * clip_gain(sQ, QK_LIMIT));
         qcur[qi] = a.tau > 0 ? bf(qv * a.tau) : qv;
@@ -442,7 +442,7 @@ kernel void attention_one(
             if (a.tau > 0) r[d] = bf(r[d] * a.tau);
         }
         #pragma clang loop unroll_count(4)
-        for (uint dist = tid; dist <= activeDist; dist += 256) {
+        for (uint dist = tid; dist <= activeDist; dist += Team * 32) {
             float b = 0;
             #pragma clang loop unroll(full)
             for (uint d = 0; d < 16; d++) b = fma(r[d], widen(proj[d * 1024 + dist]), b);
@@ -453,36 +453,36 @@ kernel void attention_one(
     float4 qv4 = float4(qcur[lane * 4], qcur[lane * 4 + 1], qcur[lane * 4 + 2], qcur[lane * 4 + 3]);
     // ---- phase 2: scores (same two-pass softmax order as before, shared score buffer) ----
     float top = -INFINITY;
-    uint own = (a.pos - a.first) & 7u;
+    uint newest = a.pos - a.first;
     if (!dyn) {
         uint row = (a.first + sg) % RING;
         #pragma clang loop unroll_count(4)
-        for (uint j = a.first + sg; j < a.pos; j += 8) {
+        for (uint j = a.first + sg; j < a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + row * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
             if (lane == 0) scoresS[j - a.first] = s;
             top = max(top, s);
-            row += 8;
+            row += Team;
             if (row >= RING) row -= RING;
         }
     } else {
         uint j = a.first + sg;
         #pragma clang loop unroll_count(4)
-        for (; j + 1024 <= a.pos; j += 8) {
+        for (; j + 1024 <= a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
             if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
             top = max(top, s);
         }
         #pragma clang loop unroll_count(4)
-        for (; j < a.pos; j += 8) {
+        for (; j < a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
             float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
             if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
             top = max(top, s);
         }
     }
-    if (a.pos >= a.first && sg == own) {
+    if (a.pos >= a.first && sg == newest % Team) {
         float4 kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
         float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[0];
         if (lane == 0) { if (!dyn) scoresS[a.pos - a.first] = s; else scoreOut[head * a.cap + (a.pos - a.first)] = s; }
@@ -490,41 +490,44 @@ kernel void attention_one(
     }
     if (lane == 0) tops[sg] = top;
     threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
-    for (uint i = 0; i < 8; i++) top = max(top, tops[i]);
-    float z = 0;
-    float4 acc = float4(0.f);
-    if (!dyn) {
-        uint row = (a.first + sg) % RING;
-        #pragma clang loop unroll_count(4)
-        for (uint j = a.first + sg; j < a.pos; j += 8) {
-            float e = exp(scoresS[j - a.first] - top);
-            z += e;
-            float4 vf = widen(*(device const ushort4 *)(V + row * 1024 + kvbase + lane * 4));
-            acc = fma(float4(e), vf, acc);
-            row += 8;
-            if (row >= RING) row -= RING;
+    // More groups can score rows, but changing the eight value chains changes rounding.
+    if (sg < 8) {
+        for (uint i = 0; i < Team; i++) top = max(top, tops[i]);
+        float z = 0;
+        float4 acc = float4(0.f);
+        if (!dyn) {
+            uint row = (a.first + sg) % RING;
+            #pragma clang loop unroll_count(4)
+            for (uint j = a.first + sg; j < a.pos; j += 8) {
+                float e = exp(scoresS[j - a.first] - top);
+                z += e;
+                float4 vf = widen(*(device const ushort4 *)(V + row * 1024 + kvbase + lane * 4));
+                acc = fma(float4(e), vf, acc);
+                row += 8;
+                if (row >= RING) row -= RING;
+            }
+        } else {
+            #pragma clang loop unroll_count(4)
+            for (uint j = a.first + sg; j < a.pos; j += 8) {
+                float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
+                z += e;
+                float4 vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
+                acc = fma(float4(e), vf, acc);
+            }
         }
-    } else {
-        #pragma clang loop unroll_count(4)
-        for (uint j = a.first + sg; j < a.pos; j += 8) {
-            float e = exp(scoreOut[head * a.cap + (j - a.first)] - top);
+        if (a.pos >= a.first && sg == newest % 8) {
+            float e = exp((dyn ? scoreOut[head * a.cap + (a.pos - a.first)] : scoresS[a.pos - a.first]) - top);
             z += e;
-            float4 vf = widen(*(device const ushort4 *)(V + j * 1024 + kvbase + lane * 4));
+            float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
             acc = fma(float4(e), vf, acc);
         }
+        if (lane == 0) zs[sg] = z;
+        accs[sg][lane] = acc;
     }
-    if (a.pos >= a.first && sg == own) {
-        float e = exp((dyn ? scoreOut[head * a.cap + (a.pos - a.first)] : scoresS[a.pos - a.first]) - top);
-        z += e;
-        float4 vf = float4(vcur[lane * 4], vcur[lane * 4 + 1], vcur[lane * 4 + 2], vcur[lane * 4 + 3]);
-        acc = fma(float4(e), vf, acc);
-    }
-    if (lane == 0) zs[sg] = z;
-    accs[sg][lane] = acc;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sg != 0) return;
-    z = 0;
-    acc = float4(0.f);
+    float z = 0;
+    float4 acc = float4(0.f);
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
     if (!ApplyGate) {
@@ -536,20 +539,19 @@ kernel void attention_one(
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
 
-template [[host_name("attention_all")]] kernel void attention_one<true>(
-    device const float *, device const float *, device float *, device float *,
-    device const ushort *, device const ushort *, device const float *, device const float *,
-    device ushort *, device ushort *, device const float *, device const float *,
-    device const ushort *, device const ushort *, device const ushort *, device const float *,
-    device const float4 *, device float4 *, device float *, device float *,
+#define ATTENTION_ONE(NAME, GATE, TEAM) \
+template [[host_name(NAME)]] kernel void attention_one<GATE, TEAM>( \
+    device const float *, device const float *, device float *, device float *, \
+    device const ushort *, device const ushort *, device const float *, device const float *, \
+    device ushort *, device ushort *, device const float *, device const float *, \
+    device const ushort *, device const ushort *, device const ushort *, device const float *, \
+    device const float4 *, device float4 *, device float *, device float *, \
     constant AttentionAllArgs &, uint, uint, uint, uint);
-template [[host_name("attention_ungated")]] kernel void attention_one<false>(
-    device const float *, device const float *, device float *, device float *,
-    device const ushort *, device const ushort *, device const float *, device const float *,
-    device ushort *, device ushort *, device const float *, device const float *,
-    device const ushort *, device const ushort *, device const ushort *, device const float *,
-    device const float4 *, device float4 *, device float *, device float *,
-    constant AttentionAllArgs &, uint, uint, uint, uint);
+ATTENTION_ONE("attention_all", true, 8)
+ATTENTION_ONE("attention_ungated", false, 8)
+ATTENTION_ONE("attention_all_wide", true, 32)
+ATTENTION_ONE("attention_ungated_wide", false, 32)
+#undef ATTENTION_ONE
 
 // L17 [S]. The intermediate stays float4 until the original BF16 conversion.
 kernel void apply_gate(device float4 *out [[buffer(0)]],

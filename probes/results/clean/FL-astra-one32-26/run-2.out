@@ -1,0 +1,4 @@
+[M] control=attention_all active=attention_all32 calls=48 q_attn_global_scores_state=exact threads=1024
+[M] control=attention_ungated active=attention_ungated32 calls=48 q_attn_global_scores_state=exact threads=1024
+PAIR one32 width=1 today_ms=12.619 new_ms=12.736 AB_saved=-0.112 BA_saved=-0.115 faster=2/20 same_bits=1
+[M] pos=25 GPU including prompt ms=796.9543351791799

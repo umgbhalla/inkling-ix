@@ -33,8 +33,10 @@ struct AttentionGrid {
         precondition(batch.pipes["query_chunk"] != nil && batch.pipes["attention_chunk"] != nil)
         precondition((batch.pipes["attention_chunk_compact"] == nil) == legacy)
         for n in 1...KVLayout.chunk {
-            let grid = batch.attentionGrid(n)
-            if n >= 128 && !legacy {
+            let grid = batch.attentionGrid(n, false)
+            if n <= 5, batch.pipes["attention_team_local"] != nil {
+                precondition(grid.kernel == "attention_team_local" && grid.groups == 8 * n && grid.threads == 768)
+            } else if n >= 128 && !legacy {
                 precondition(grid.kernel == "attention_chunk_compact" && grid.groups == 8 * n)
             } else {
                 precondition(grid.kernel == "attention_chunk" && grid.groups == 24 * n)
@@ -71,7 +73,7 @@ struct AttentionGrid {
                 precondition(batch.finalState(0).elementsEqual(single.finalState(0), by: { $0.bitPattern == $1.bitPattern }))
                 precondition(memcmp(batch.generated.contents(), single.generated.contents(), batch.generated.length) == 0)
             }
-            print("Matched \(ids.count) positions starting at \(start) [M], \(batch.attentionGrid(ids.count).kernel)")
+            print("Matched \(ids.count) positions starting at \(start) [M], \(batch.attentionGrid(ids.count, false).kernel)")
         }
     }
 

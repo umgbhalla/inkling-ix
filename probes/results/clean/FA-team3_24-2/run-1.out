@@ -1,0 +1,3 @@
+PAIR fold,mx,gatewo,team3_24 width=2 today_ms=22.635 new_ms=20.641 AB_saved=2.113 BA_saved=2.023 faster=12/12 same_bits=1
+FULL median_ms=23.990
+STAGES 936 width=2 pos=1166 gpu_ms=1036 answer_kept=1

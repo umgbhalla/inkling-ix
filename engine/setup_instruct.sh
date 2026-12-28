@@ -1,6 +1,6 @@
 #!/bin/bash
 # DFLASH2 is the RedHatAI file (faster) or the incoai file. The table in OUT_DIR is fitted to it, so use one OUT_DIR per drafter.
-# Everything Inkling-2-Mini (Instruct) needs, in its own folder. About 3 minutes and 2.5 GB. Needs uv.
+# Everything Inkling-2-Mini (Instruct) needs, in its own folder. About 3 minutes and 3.5 GB [E]. Needs uv.
 #   engine/setup_instruct.sh MODEL_DIR DFLASH2.safetensors [OUT_DIR]      OUT_DIR: default engine/build-instruct
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n 2,4p "$0"; exit 2; }
@@ -10,6 +10,7 @@ out="$(cd "$out" && pwd)"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 py() { taskpolicy -b nice -n 19 uv run -q --with numpy python "$@"; }
 py "$here/build_head.py" "$weights" "$out/head_table"
 taskpolicy -b nice -n 19 python3 "$here/build_packed.py" "$weights" "$out/packed"
+taskpolicy -b nice -n 19 python3 "$here/build_packed.py" --lanes "$weights" "$out/lanes"
 
 # The drafter's shortlist table: a rough one first, then one fitted to the drafter's own hidden states on three texts:
 # two of ours and an answer that the model writes now.

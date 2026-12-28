@@ -70,7 +70,7 @@ final class Engine {
     let cap: Int  // longest sequence
     let kv: KVLayout
     private(set) var pipes: [String: MTLComputePipelineState] = [:]
-    private let layout: DenseTable?
+    private let layout, laneTable: DenseTable?
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -117,6 +117,12 @@ final class Engine {
             "rowpair_mxfp8_8", "rowpair_mxfp8_16",
         ]
         for name in lib.functionNames {
+            if name == "lane_step" {
+                if let fn = lib.makeFunction(name: name) {
+                    pipes[name] = try? device.makeComputePipelineState(function: fn)
+                }
+                continue
+            }
             if name.hasPrefix("rowpair_") || name == "plan_rowpair" {
                 if pairedKernels.contains(name), let fn = lib.makeFunction(name: name),
                    let p = try? device.makeComputePipelineState(function: fn),
@@ -163,6 +169,12 @@ final class Engine {
             layout = DenseTable(library: library, model: model, original: weights, device: device)
         } else {
             layout = nil
+        }
+        if chunk >= 4, let step = pipes["lane_step"], step.threadExecutionWidth == 32,
+           step.maxTotalThreadsPerThreadgroup >= 512 {
+            laneTable = DenseTable(library: library, model: model, original: weights, device: device, format: .lanes)
+        } else {
+            laneTable = nil
         }
         fp8Table = make(256 * 4)
         let fp8 = fp8Table.contents().bindMemory(to: Float.self, capacity: 256)
@@ -354,7 +366,14 @@ final class Engine {
         }
         if active.count <= 8 {
             let args = SIMD4(UInt32(cols), round ? 1 : 0, UInt32(arena.size / 4), UInt32(active.count))
-            // Keep the lane kernel for the 24-row sink and smaller threadgroup limits.
+            if active.count >= 4, round, let laneTable, let m = laneTable.matrices[matrix],
+               m.rows == rows, m.cols == cols {
+                let laneArgs = SIMD4(UInt32(cols), UInt32(m.packed), args.z, args.w)
+                enc.setBuffer(laneTable.map, offset: m.map, index: 4)
+                return group("lane_step", [(laneTable.compact, m.compact), x, y], laneArgs,
+                             rows / 16, by: 512, token: active.lowerBound)
+            }
+            // Keep the thin kernel for the sink and smaller threadgroup limits.
             if rows % 16 == 0, let step = pipes["gemm_step"], step.maxTotalThreadsPerThreadgroup >= 512 {
                 return group("gemm_step", [weight(matrix), x, y], args, rows / 16, by: 512, token: active.lowerBound)
             }

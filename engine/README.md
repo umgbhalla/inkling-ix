@@ -18,6 +18,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/drafter.metal | kernels of the neural drafter |
 | kernels/sample_final.metal, drafter_final.metal, gumbel.h | the output head and the drafter's pick with a temperature and noise |
 | kernels/attention_far.metal | global attention of one token past 4,096 positions, in blocks |
+| kernels/lanes.metal | lane-packed attention projections for steps of 4 to 8 tokens [S] |
 | kernels/whole.metal | matrix products with the 12-bit dense weights |
 | kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |
 | Table.swift, build_packed.py, pack.cpp | the 12-bit dense weights: loading them, and building them once (optional) |
@@ -53,6 +54,19 @@ Several texts at once: put the path of one token id file per line in LIST, then 
 The [drafter by incoai](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2) also works and is about 7% slower than the one by RedHatAI.
 Without the tables from build_head.py and build_packed.py the engine reads the original weights: same tokens, slower.
 Other commands (profile, trace, state and more) are listed at the top of [main.swift](main.swift).
+
+### Optional table for short steps
+
+Instruct setup builds separate tables for single tokens and steps of 4 to 8 tokens [S].
+To add only the short-step table to an existing build, run this from the repository root.
+
+```sh
+taskpolicy -b nice -n 19 python3 engine/build_packed.py --lanes MODEL.safetensors engine/build-instruct/lanes
+```
+
+The extra table and row map use 1.03 GB [M] on Instruct. The builder decodes and checks each BF16 word.
+Keep the table files and model immutable after setup. If you change or copy the model, rebuild the tables.
+A missing table or a receipt that no longer matches the model or table files leaves the previous kernels in use.
 
 ## Changing and checking
 

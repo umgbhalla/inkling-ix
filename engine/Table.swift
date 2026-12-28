@@ -5,6 +5,13 @@ import Foundation
 import Metal
 
 struct DenseTable {
+    // Versions distinguish incompatible byte layouts even if the files are moved.
+    enum Format: Int {
+        case rows = 1, lanes = 2
+        var directory: String { self == .rows ? "packed" : "lanes" }
+        var alignment: Int { self == .rows ? 2 : 16 }
+    }
+
     struct Matrix: Decodable {
         let name: String
         let rows, cols, packed, compact, map: Int
@@ -38,11 +45,11 @@ struct DenseTable {
     }
 
     // Only during engine creation. No hashing or validation in the token loop.
-    init?(library: String, model: String, original: Weights, device: MTLDevice) {
-        let dir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("packed")
+    init?(library: String, model: String, original: Weights, device: MTLDevice, format: Format = .rows) {
+        let dir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent(format.directory)
         guard let raw = try? Data(contentsOf: dir.appendingPathComponent("ready.json")),
               let ready = try? JSONDecoder().decode(Receipt.self, from: raw),
-              ready.version == 1, ready.matrices.count == 144 else { return nil }
+              ready.version == format.rawValue, ready.matrices.count == 144 else { return nil }
         let source = open(model,O_RDONLY)
         let layout = open(dir.appendingPathComponent("layout").path,O_RDONLY)
         let weights = open(dir.appendingPathComponent("weights").path,O_RDONLY)
@@ -53,10 +60,10 @@ struct DenseTable {
         var entries = [String:Matrix]()
         var byteOffset = 0, rowOffset = 0
         for m in ready.matrices {
-            guard (1...3072).contains(m.rows), m.rows.isMultiple(of: 2),
+            guard (1...3072).contains(m.rows), m.rows.isMultiple(of: format.alignment),
                   (1...3072).contains(m.cols), m.cols.isMultiple(of: 16),
                   original.shape(m.name) == [m.rows,m.cols], entries[m.name] == nil,
-                  (0...m.rows).contains(m.packed), m.packed.isMultiple(of: 2),
+                  (0...m.rows).contains(m.packed), m.packed.isMultiple(of: format.alignment),
                   m.map == rowOffset, m.compact == byteOffset else { return nil }
             entries[m.name] = m
             rowOffset += 8 * m.rows

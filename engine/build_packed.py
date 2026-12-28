@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Store the dense attention weights in 12 bits, without loss, in engine/build/packed (1 GB). Optional: about 6% faster writing.
 
-Usage: python3 engine/build_packed.py MODEL_SAFETENSORS [OUT_DIR]
+Usage: python3 engine/build_packed.py [--lanes] MODEL_SAFETENSORS [OUT_DIR]
+
+Use --lanes for the separate short-step table in engine/build/lanes.
 
 Every value is decoded again and compared. ready.json ties the files to this model file and this folder:
 after moving or copying either, run it again. The engine reads the original weights when they do not match.
 """
+import argparse
 import ctypes as c
 import json
 import pathlib
 import subprocess
-import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -23,14 +25,15 @@ def stamp(path):
     return [s.st_dev, s.st_ino, s.st_size, *divmod(s.st_mtime_ns, 10**9), *divmod(s.st_ctime_ns, 10**9)]
 
 
-def main(model, out):
+def main(model, out, lanes=False):
     out.mkdir(parents=True, exist_ok=True)
     (out / "ready.json").unlink(missing_ok=True)
     before = stamp(model)
     with tempfile.TemporaryDirectory() as tmp:
         lib = f"{tmp}/pack.dylib"
         subprocess.run(["xcrun", "clang++", "-O3", "-std=c++17", "-fPIC", "-dynamiclib", str(HERE / "pack.cpp"), "-o", lib], check=True)
-        pack = c.CDLL(lib).pack_lossless
+        library = c.CDLL(lib)
+        pack = library.pack_lanes if lanes else library.pack_lossless
         pack.argtypes = [c.c_char_p, c.c_uint, c.c_uint, c.c_void_p, c.c_void_p]
         matrices, raw = [], 0
         with model.open("rb") as f, (out / "weights.new").open("wb") as weights, \
@@ -62,11 +65,14 @@ def main(model, out):
     for k in ("layout", "map", "weights"):  # a running engine keeps the old files it has mapped
         (out / f"{k}.new").replace(out / k)
     files = {"model": before, **{k: stamp(out / k) for k in ("layout", "map", "weights")}}
-    (out / "ready.json").write_text(json.dumps(dict(version=1, files=files, matrices=matrices)))
+    (out / "ready.json").write_text(json.dumps(dict(version=2 if lanes else 1, files=files, matrices=matrices)))
     print(f"{len(matrices)} matrices, {raw / 1e9:.2f} GB in {(out / 'weights').stat().st_size / 1e9:.2f} GB, every value checked")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    main(pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else HERE / "build/packed")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lanes", action="store_true", help="store short-step matrix fragments")
+    parser.add_argument("model", type=pathlib.Path)
+    parser.add_argument("out", nargs="?", type=pathlib.Path)
+    args = parser.parse_args()
+    main(args.model, args.out or HERE / "build" / ("lanes" if args.lanes else "packed"), args.lanes)

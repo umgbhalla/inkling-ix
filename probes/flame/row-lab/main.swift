@@ -14,7 +14,10 @@ guard focus == nil || focus == "0" || focus == "9728" else { fail("bad focus pos
 let target = Int(focus ?? "9728")!
 let engine = Engine(model: args[1], library: args[2], cap: 11000, chunk: n, sampling: nil)
 guard engine.chunk == n else { fail("wrong chunk size") }
-#if NEXT
+#if JOIN
+guard focus != nil else { fail("set WIDE_SCALE_POS") }
+let choices = ["join"].filter { engine.supports($0) }
+#elseif NEXT
 guard focus != nil else { fail("set WIDE_SCALE_POS") }
 let choices = ["nv8", "mx16"].filter { engine.supports($0) }
 #else
@@ -33,7 +36,7 @@ func step(_ pos: Int, _ tag: String) -> Double {
     engine.lab = tag
     engine.labCalls = 0
     let cb = engine.step(pos: pos, prompt: ids[pos..<pos+n], heads: 0, reading: true)
-    let expected = tag == "stock" ? 0 : (tag == "mx16" ? 8 : 88)
+    let expected = ["stock": 0, "mx16": 8, "join": 48][tag] ?? 88
     guard engine.labCalls == expected else { fail("inactive \(tag) \(engine.labCalls)") }
     cb.commit()
     cb.waitUntilCompleted()

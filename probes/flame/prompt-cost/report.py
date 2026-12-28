@@ -27,29 +27,49 @@ class Prompt(Target):
         self.kv_requests = Counter()
 
     def add(self, kernel, groups, threads, *, w=0, kv=0, a=0, table=0, out=0):
-        if kernel == "attention_chunk":
-            glob = self.layer in GLOBAL
-            lengths = [self.pos + t + 1 for t in range(N)]
-            if not glob:
-                lengths = [min(x, 1024) for x in lengths]
-            # kv counts the union of rows. Count the requests across
-            # threadgroups separately, before any cache reuse.
-            assert kv == 4096 * (lengths[0] + N - 1)
-            if self.matrix:
-                kernel = "attention_matrix"
-                scores = sum(lengths) * 24 * 4
-                a -= scores
-                out -= scores
-                for q in range(0, 3*N, 8):
-                    first = 0 if glob else max(0, self.pos + q//3 + 1 - 1024)
-                    last = self.pos + (q+7)//3
-                    self.kv_requests[kernel] += (last//8 - first//8 + 1) * 8 * 4096
-            else:
-                if "attention_chunk_compact" in self.measured:
-                    kernel = "attention_chunk_compact"
-                self.kv_requests[kernel] += sum(lengths) * 4096
         assert min(w, kv, a, table, out) >= 0
         self.sizes[kernel] += w + kv + a + table + out
+
+    def attention(self):
+        # Prompt steps always use separate projection, convolution and
+        # history kernels. The short-check ledger fuses those operations.
+        glob = self.layer in GLOBAL
+        path = self.prefix + "attn."
+        for name in ("wq_du", "wk_dv", "wv_dv", "wr_du", "gate_attn", "attn_sink_proj"):
+            self.dense(path + name + ".weight")
+        if glob:
+            for k in "kv":
+                self.dense(path + k + "_sconv.weight_proj")
+        tap = "static_w" if glob else "weight"
+        taps = sum(self.h.size(path + k + "_sconv." + tap) for k in "kv")
+        conv = (N + 3) * 2 * 1024 * 4 + (N * 2 * 32 * 4 if glob else 0)
+        self.sizes["kv_store"] += taps + conv + N * 4096
+        distances = [min(self.pos + t + 1, 1024) for t in range(N)]
+        lengths = [self.pos + t + 1 for t in range(N)] if glob else distances
+        projection = self.h.size(path + "rel_logits_proj.proj") * max(distances) // 1024
+        query = self.h.size(path + "q_l2_clip.scale") + self.h.size(path + "rel_l2_clip.scale") + projection
+        q = N * 3072 * 4
+        bias = sum(distances) * 24 * 4
+        self.sizes["query_chunk"] += query + N*(3072+384)*4 + q + bias
+        self.save(1024)
+        self.save(1024)
+        # Count the union of KV rows for the floor. Report repeated
+        # requests by threadgroup separately, before any cache reuse.
+        kv = 4096 * (lengths[0] + N - 1)
+        if self.matrix:
+            kernel = "attention_matrix"
+            for group in range(0, 3*N, 8):
+                first = 0 if glob else max(0, self.pos + group//3 + 1 - 1024)
+                last = self.pos + (group+7)//3
+                self.kv_requests[kernel] += (last//8 - first//8 + 1) * 8 * 4096
+        else:
+            kernel = "attention_chunk_compact" if "attention_chunk_compact" in self.measured else "attention_chunk"
+            self.sizes[kernel] += 2 * sum(lengths) * 24 * 4
+            self.kv_requests[kernel] += sum(lengths) * 4096
+        self.sizes[kernel] += kv + 3*q + N*24*4 + bias
+        self.dense(path + "wo_ud.weight")
+        self.sizes["conv_static"] += self.h.size(self.prefix + "attn_sconv.weight") + (2*N+3)*X
+        self.save(H)
 
     def dense(self, name):
         rows, cols = self.h.shape(name)
@@ -63,9 +83,17 @@ class Prompt(Target):
         # Only four rows survive after a chunk longer than the rollback window.
         self.sizes["save_history"] += 2 * 4 * cols * 4
 
-    def res(self, sources, query, gain=None):
+    def res(self, sources, query, gain=None, pair=0):
         if query != "attn_res.output_query":
             super().res(sources, query, gain)
+
+    def control(self, names, normed):
+        # Full prompt chunks always run the standalone pair norms.
+        super().control(names, normed=False)
+
+    def quant(self, nv, rows, cols):
+        kernel = "quant_nvfp4_chunk" if nv else "quant_mxfp8_chunk"
+        self.sizes[kernel] += 2 * N * rows * cols * 4
 
     def heads(self):
         # All three positions are non-final prompt steps.
@@ -80,7 +108,7 @@ class Prompt(Target):
             assert 0 <= tokens <= min(items, N) and items <= tiles * width
             family = "rowpair" if self.paired and width >= 8 else "expert"
             kernel = f"{family}_{'nvfp4' if nv else 'mxfp8'}_{width}"
-            if kernel == "rowpair_nvfp4_16" and kernel + "_scale" in self.measured:
+            if kernel + "_scale" in self.measured:
                 kernel += "_scale"
             # One indirect record. Wide kernels load the padding slots too.
             meta = 12 + 8*tiles + 4*(tiles*width if width >= 8 else items)

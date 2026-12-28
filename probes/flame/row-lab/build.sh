@@ -7,13 +7,14 @@ tmp=$(mktemp -d "$p/build/tmp.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 case "${1:-base}" in
     base) rev=fbe0c22; out="$p/build"; extra=("$p/wide.metal"); flagsSwift=() ;;
-    next) rev=735547a; out="$p/build/next"; extra=("$tmp/share.metal"); flagsSwift=(-D NEXT) ;;
+    next) rev=062eb47; out="$p/build/next"; extra=("$tmp/share.metal"); flagsSwift=(-D NEXT) ;;
+    join) rev=062eb47; out="$p/build/join"; extra=("$tmp/join.metal"); flagsSwift=(-D JOIN) ;;
     *) exit 2 ;;
 esac
 mkdir -p "$out"
 git archive "$rev" engine | tar -x -C "$tmp"
 e="$tmp/engine"
-python3 -B "$p/prepare.py" "$e" "$tmp"
+python3 -B "$p/prepare.py" "$e" "$tmp" "${1:-base}"
 if [[ "$rev" == fbe0c22 ]]; then extra+=("$tmp"/plan_*.metal); fi
 for f in "${extra[@]}" "$e"/kernels/*.metal; do
     flags=
@@ -25,7 +26,7 @@ taskpolicy -b nice -n 19 swiftc -O -j 1 ${flagsSwift[@]+"${flagsSwift[@]}"} -mod
     "$tmp/Engine.swift" "$e"/{Weights,Profile,Table,Draft,Drafter}.swift -o "$tmp/bench"
 for f in head_table packed lanes; do
     ln -sfn "../../../../engine/build-instruct/$f" "$p/build/$f"
-    if [[ "$rev" == 735547a ]]; then ln -sfn "../$f" "$out/$f"; fi
+    if [[ "$out" != "$p/build" ]]; then ln -sfn "../$f" "$out/$f"; fi
     test -e "$out/$f"
 done
 mv "$tmp/bench" "$tmp/ix.metallib" "$out/"

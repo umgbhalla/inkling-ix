@@ -163,7 +163,7 @@ follow-up. They do not provide two clean repetitions.
 
 ## Smaller NVFP4 and wide MXFP8
 
-The follow-up uses the gated `735547a` engine as the control [S]. Both
+The follow-up uses the gated engine merged as `062eb47` [S]. Both
 arms already share scales for the largest NVFP4 tiles. Each candidate
 changes one additional kernel. The NVFP4 candidate uses two adjacent
 8-column chains for tiles with 5 to 8 users [S]. The MXFP8 candidate
@@ -193,3 +193,60 @@ Reduce each receipt [S].
 python3 -B probes/flame/row-lab/report.py probes/results/clean/FL-wide-next-0
 python3 -B probes/flame/row-lab/report.py probes/results/clean/FL-wide-next-9728
 ```
+
+Each position produced 8 comparisons per variant [M]. All checked
+buffers matched. All four timing runs had other CPU activity.
+NVFP4 won 16 of 16 comparisons and MXFP8 won 10 of 16 [M].
+Only the smaller NVFP4 change advanced to the engine gate.
+
+| Position [S] | Variant | Run 1 AB ms [M] | Run 1 BA ms [M] | Run 2 AB ms [M] | Run 2 BA ms [M] |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | nv8 | 2.391 | 0.934 | 0.664 | 1.758 |
+| 0 | mx16 | 0.053 | 0.464 | 0.999 | -0.441 |
+| 9728 | nv8 | 1.934 | 1.558 | 1.898 | 2.251 |
+| 9728 | mx16 | 0.367 | 0.443 | 0.087 | 0.435 |
+
+## Matrix attention reduction
+
+Each block of 8 keys and values requests 4096 bytes and executes
+32 matrix operations of 1024 FLOP each [S]. Include the padded blocks.
+The request counts below come from [the prompt table](../prompt-cost/costs.csv).
+They include repeated accesses to KV. They do not measure DRAM traffic.
+
+| Position [S] | KV requests GB [E] | GFLOP [E] | Split ms [M] | TFLOP/s [E] | ms at 10.4 TFLOP/s [E] |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.491 | 19.93 | 6.41 | 3.11 | 1.92 |
+| 4608 | 31.143 | 249.14 | 28.12 | 8.86 | 23.96 |
+| 9728 | 47.249 | 377.99 | 40.88 | 9.25 | 36.35 |
+
+The extra work from the middle to the final position runs at 10.10
+TFLOP/s [E], close to the [mixed-input loop](../../results/ORIGINAL-WEIGHT-KERNELS.md)
+at 10.4 TFLOP/s [M]. The difference between the observed time and
+that estimate is roughly 4 to 5 ms at every position [E]. That motivates
+a change to the fixed reduction and gate work.
+
+The join probe reuses the paired host above at `062eb47` [S]. Keep the
+original score, normalization and value chains. The upper 4 SIMD groups
+publish their sums, then the lower 4 groups add their matching chains
+and write back into the same slots. Each lane owns its own slot for this
+read and write. A single representative owns each normalization slot.
+After the second barrier, all 8 groups finish 2 disjoint output blocks
+each [S]. The final tree remains ((0+4)+(2+6))+((1+5)+(3+7)) [S].
+The CPU check compares the symbolic trees and enumerates output lanes.
+
+Build and check [S].
+
+```sh
+bash probes/flame/row-lab/build.sh join
+python3 -B probes/flame/row-lab/check.py
+```
+
+The coordinator runs each position with the same inputs [S].
+
+```sh
+bash probes/flame/row-lab/next.sh "$PROMPT" 0 join
+bash probes/flame/row-lab/next.sh "$PROMPT" 9728 join
+```
+
+The receipts are `FL-wide-join-0` and `FL-wide-join-9728` [S].
+Pass each receipt folder to `report.py`.

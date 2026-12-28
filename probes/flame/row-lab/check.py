@@ -50,6 +50,28 @@ def grid(rows, users, chains, block=8):
         assert groups == reference
 
 
+def attention_join():
+    # Symbolic sums preserve both operand order and parentheses.
+    parts = list(range(8))
+    for distance in (4, 2, 1):
+        parts = [(parts[i], parts[i + distance]) for i in range(distance)]
+    slots = [(i, i+4) for i in range(4)]
+    assert parts[0] == ((slots[0], slots[2]), (slots[1], slots[3]))
+    for valid in range(1, 9):
+        writes, representatives = [], []
+        for lane in range(32):
+            row = (lane & 7) // 2 + (4 if lane & 16 else 0)
+            col = 2 * ((2 if lane & 8 else 0) + (lane & 1))
+            if lane == 2 * (row & 3) + (16 if row & 4 else 0):
+                representatives.append(row)
+            if row < valid:
+                for sg in range(8):
+                    for ct in (sg, sg+8):
+                        writes.extend([(row, ct*8 + col), (row, ct*8 + col+1)])
+        assert sorted(representatives) == list(range(8))
+        assert sorted(writes) == [(r, c) for r in range(valid) for c in range(128)]
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to enable checks")
@@ -62,4 +84,5 @@ if __name__ == "__main__":
     grid(4, 2, 2, block=16)
     for users in [1, 2]:
         grid(4, users, 1, block=16)
+    attention_join()
     print("[M] All 257 populations map each user once. All row and chain layouts match.")

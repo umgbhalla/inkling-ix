@@ -2,7 +2,8 @@
 from pathlib import Path
 import sys
 
-engine, out = map(Path, sys.argv[1:])
+engine, out = map(Path, sys.argv[1:3])
+join = sys.argv[3:] == ["join"]
 plan = (engine / "kernels/plan.metal").read_text()
 
 
@@ -13,7 +14,12 @@ def replace(source, before, after):
 
 s = (engine / "Engine.swift").read_text()
 followup = "Self.sharedScale" in s
-if followup:
+if join:
+    attention = (engine / "kernels/attention_matrix.metal").read_text()
+    header = attention[:attention.index("    // 3-level tree")]
+    header = replace(header, "kernel void attention_matrix(", "kernel void wide_join(")
+    (out / "join.metal").write_text(header + Path(__file__).with_name("join.metal").read_text())
+elif followup:
     # Keep the baseline and the candidate in separate translation units.
     # One chain spans 8 columns for NV and 16 for MX.
     original = (engine / "kernels/rowpair.metal").read_text()
@@ -49,7 +55,7 @@ s = replace(s, "            pipes[name] = try! device.makeComputePipelineState(f
                     do {
                         let p = try device.makeComputePipelineState(function: fn)
                         print("CAP \\(name) width=\\(p.threadExecutionWidth) threads=\\(p.maxTotalThreadsPerThreadgroup) bytes=\\(p.staticThreadgroupMemoryLength)")
-                        let need = name == "wide_rows" || name == "wide_users" ? 256 : 128
+                        let need = ["wide_rows", "wide_users", "wide_join"].contains(name) ? 256 : 128
                         if p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= need &&
                            p.staticThreadgroupMemoryLength <= device.maxThreadgroupMemoryLength { pipes[name] = p }
                     } catch { print("UNAVAILABLE \\(name) \\(error)") }
@@ -73,7 +79,11 @@ s = replace(s, '    func at(_ name: String, _ floats: Int = 0) -> Ref { (scratch
     }''')
 s = replace(s, '        let L = "layers.\\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0',
             '        labVisit = v\n        let L = "layers.\\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0')
-if followup:
+if join:
+    s = replace(s, '            group("attention_matrix", attnRefs, args,',
+                '''            if lab == "join" { labCalls += 1 }
+            group(lab == "join" ? "wide_join" : "attention_matrix", attnRefs, args,''')
+elif followup:
     s = replace(s, '                let threads = pair ? Self.pairedThreads[kernel]! : 32',
                 """                let change = pair && ((lab == "nv8" && nv && width == 8)
                                   || (lab == "mx16" && !nv && width == 16))

@@ -81,6 +81,8 @@ final class Engine {
     let kv: KVLayout
     private(set) var pipes: [String: MTLComputePipelineState] = [:]
     private let layout, laneTable: DenseTable?
+    private let firstLayer: FirstLayer?
+    var form = Int(ProcessInfo.processInfo.environment["IX_FORM"] ?? "2")!  // LAB
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -222,6 +224,7 @@ final class Engine {
         } else {
             laneTable = nil
         }
+        firstLayer = FirstLayer(library: library, model: model, device: device)
         fp8Table = make(256 * 4)
         let fp8 = fp8Table.contents().bindMemory(to: Float.self, capacity: 256)
         for b in 0..<256 {
@@ -540,6 +543,13 @@ final class Engine {
             groups("attn_res_pair", [at("R"), query, out, at("pair")], (args, UInt32(pair)), 1, by: 768)
         }
     }
+    /// Queries, keys, values and position scores of attention, before their norms and convs.
+    private func project(_ a: String, _ xi: [Ref]) {
+        gemv(a + "wq_du.weight", xi[0], at("qraw"), rows: 3072)
+        gemv(a + "wk_dv.weight", xi[1], at("kraw"), rows: 1024)
+        gemv(a + "wv_dv.weight", xi[2], at("vraw"), rows: 1024)
+        gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
+    }
     private func attnResNorm(_ sources: [Int], plus: Int? = nil, _ query: Ref, _ gain: String, _ out: Ref) {
         groups("attn_res_norm", [at("R"), query, weight(gain), out], ResArgs(sources, plus, 1), 1, by: 768)
     }
@@ -547,7 +557,8 @@ final class Engine {
     // MARK: the model
 
     /// Layer l as visit v. Residual slots: sources are `blocks` then `partial`; the result goes to `next`.
-    private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?) {
+    private func visit(_ l: Int, _ v: Int, pos: Int, blocks: [Int], partial: Int, next: Int, bank: [Int]?,
+                       ids: Ref) {
         let L = "layers.\(l).", a = L + "attn.", isGlobal = GLOBAL.contains(l), boundary = l % 6 == 0
         let p = UInt32(pos), A = 7
         // Short checks already dispatch one residual mix per token with disjoint scratch.
@@ -557,11 +568,15 @@ final class Engine {
         let foldAttention = fold && !isGlobal
         func hist(_ stream: Int) -> Ref { history(v, stream, lane) }
 
+        // Layer 0 sees nothing but the token itself, so its projections can come from a table.
+        let table = v == 0 && form == 2 ? firstLayer : nil
+
         // attention inputs (L1-L5)
         var xi = [at("xi"), at("xi"), at("xi")]
         if isGlobal || bank != nil { xi = (0..<3).map { at("xi", $0 * H) } }
         var streams = [Ref](repeating: blocks.isEmpty ? slot(partial) : at("s"), count: 3)
-        if !blocks.isEmpty && !isGlobal && bank == nil {
+        if table != nil {
+        } else if !blocks.isEmpty && !isGlobal && bank == nil {
             attnResNorm(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"),
                         L + "attn_norm.weight", xi[0])
         } else {
@@ -588,19 +603,32 @@ final class Engine {
                 norm(streams[0], L + "attn_norm.weight", xi[0])
             }
         }
-        then()
-        gemv(a + "wq_du.weight", xi[0], at("qraw"), rows: 3072)
-        gemv(a + "wk_dv.weight", xi[1], at("kraw"), rows: 1024)
-        gemv(a + "wv_dv.weight", xi[2], at("vraw"), rows: 1024)
-        gemv(a + "wr_du.weight", xi[0], at("rel"), rows: 384)
+        if table == nil { then() }
         // Only the packed, single-owner attention_all path can use this schedule.
         // A long global visit joins blocks. A local visit always fits its ring.
         let overlapGate = !readingMatrix && owners == nil && active.count == 1 && (!isGlobal || pos < KVLayout.block)
             && layout != nil && pipes["attention_ungated"] != nil && pipes["apply_gate"] != nil
         // A few tokens at once are checked guesses: their gate waits for the stage of the queries, which reads little memory.
         let lateGate = owners == nil && active.count > 1 && active.count <= 8
-        if !overlapGate && !lateGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
-        gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
+        // Traces expose the original gate and attention vectors. Keep both materialized there.
+        let gateFold = overlapGate && onVisit == nil
+            && layout?.matrices[a + "gate_attn.weight"] != nil
+            && layout?.matrices[a + "wo_ud.weight"] != nil
+            && pipes["windowed_wo_gated"]?.threadExecutionWidth == 32
+            && (pipes["windowed_wo_gated"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 32
+        if let table {
+            eachToken(ids) { ids, t, rows in
+                bind("lookup", [(table.buffer, 0), ids, at("qraw")],
+                     SIMD4<UInt32>(UInt32(FirstLayer.cols), UInt32(arena.size / 4), UInt32(FirstLayer.gate.lowerBound),
+                                   UInt32(gateFold ? FirstLayer.gate.upperBound : 0)), token: t)
+                enc.dispatchThreads(MTLSize(width: FirstLayer.cols, height: rows, depth: 1),
+                                    threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+            }
+        } else {
+            project(a, xi)
+            if !overlapGate && !lateGate { gemv(a + "gate_attn.weight", xi[0], at("gate"), rows: 3072) }
+            gemv(a + "attn_sink_proj.weight", xi[0], at("sink"), rows: 24)
+        }
         if isGlobal {
             gemv(a + "k_sconv.weight_proj", xi[1], at("ktap"), rows: 32)
             gemv(a + "v_sconv.weight_proj", xi[2], at("vtap"), rows: 32)
@@ -611,15 +639,9 @@ final class Engine {
         if let owners {
             attentionTogether(l, v, owners)
         } else if readingMatrix || active.count > 1 {
-            attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate ? xi[0] : nil)
+            attentionChunk(l, v, pos: pos, hist: hist, gateInput: lateGate && table == nil ? xi[0] : nil)
         } else {  // one token: fused kv_store + query + attention, and wo_ud + conv
-            // Traces expose the original gate and attention vectors. Keep both materialized there.
-            let gateFold = overlapGate && onVisit == nil
-                && layout?.matrices[a + "gate_attn.weight"] != nil
-                && layout?.matrices[a + "wo_ud.weight"] != nil
-                && pipes["windowed_wo_gated"]?.threadExecutionWidth == 32
-                && (pipes["windowed_wo_gated"]?.maxTotalThreadsPerThreadgroup ?? 0) >= 32
-            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil, gateSigmoid: gateFold)
+            attend(l, v, [(lane, pos)], gateInput: overlapGate ? xi[0] : nil, gateSigmoid: gateFold, gateKnown: table != nil)
             if let layout, let z = layout.matrices[a + "wo_ud.weight"] {
                 let data = (layout.compact, z.compact)
                 let args = (UInt32(z.cols), p, UInt32(z.packed))
@@ -714,7 +736,8 @@ final class Engine {
 
     /// Keys, values, queries and attention for one token of each owner. A long global visit works in blocks, so that
     /// every GPU core takes part, and joins them after a barrier. Up to KVLayout.block positions both ways give the same bits.
-    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil, gateSigmoid: Bool = false) {
+    private func attend(_ l: Int, _ v: Int, _ owners: [Owner], gateInput: Ref? = nil, gateSigmoid: Bool = false,
+                        gateKnown: Bool = false) {
         let a = "layers.\(l).attn.", isGlobal = GLOBAL.contains(l), tap = isGlobal ? "static_w" : "weight"
         let room = (cap + KVLayout.block - 1) / KVLayout.block
         let parts = [at("parts"), at("parts", 24 * room), at("parts", 48 * room)]  // maximum, sum and values of each block
@@ -751,7 +774,7 @@ final class Engine {
         }
         if let gateInput {
             precondition(owners.count == 1 && blocks(owners[0]) == 1 && active.count == 1)
-            gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072, output: gateSigmoid ? .gate : .rounded)
+            if !gateKnown { gemv(a + "gate_attn.weight", gateInput, at("gate"), rows: 3072, output: gateSigmoid ? .gate : .rounded) }
             then()
             if gateSigmoid { return }
             groups("apply_gate", [at("attn"), at("gate")], none, 24, by: 32)
@@ -1149,6 +1172,53 @@ final class Engine {
         }
     }
 
+    /// What layer 0 projects from each of these token ids, for the table.
+    func firstLayerRows(_ ids: Range<Int>) -> [UnsafeBufferPointer<Float>] {
+        precondition(ids.count <= chunk)
+        let input = ids.map(UInt32.init), a = "layers.0.attn."
+        let list = device.makeBuffer(bytes: input, length: input.count * 4, options: .storageModeShared)!
+        active = 0..<ids.count
+        defer { active = 0..<1 }
+        cb = queue.makeCommandBuffer()!
+        open()
+        embedNorm((list, 0))
+        then()
+        norm(slot(0), "layers.0.attn_norm.weight", at("xi"))
+        then()
+        project(a, [at("xi"), at("xi"), at("xi")])
+        gemv(a + "gate_attn.weight", at("xi"), at("gate"), rows: 3072)
+        gemv(a + "attn_sink_proj.weight", at("xi"), at("sink"), rows: 24)
+        enc.endEncoding()
+        cb.commit()
+        cb.waitUntilCompleted()
+        if let e = cb.error { fatalError("GPU error: \(e)") }
+        // The regions follow each other without a gap, so one row is one copy.
+        var next = arena.offsets["qraw"]!
+        for (name, n) in [("qraw", 3072), ("kraw", 1024), ("vraw", 1024), ("rel", 384), ("gate", 3072), ("sink", 24)] {
+            precondition(arena.offsets[name] == next)
+            next += n * 4
+        }
+        let base = scratch.contents() + arena.offsets["qraw"]!
+        return (0..<ids.count).map {
+            UnsafeBufferPointer(start: (base + $0 * arena.size).assumingMemoryBound(to: Float.self), count: FirstLayer.cols)
+        }
+    }
+    func checkFirst(width: Int, step: Int) -> (Int, Int) {  // LAB
+        var rows = 0, bad = 0, used = 0
+        let t = firstLayer!.buffer.contents().assumingMemoryBound(to: UInt16.self)
+        for f in stride(from: 0, to: VOCAB, by: step) {
+            let ids = f..<min(f + width, VOCAB)
+            for (i, r) in firstLayerRows(ids).enumerated() {
+                rows += 1
+                let w = t + (f + i) * FirstLayer.cols
+                if (0..<FirstLayer.cols).contains(where: { r[$0].bitPattern != UInt32(w[$0]) << 16 }) { bad += 1 }
+            }
+            used += 1
+            if used % 1000 == 0 { usleep(500_000) }
+        }
+        return (rows, bad)
+    }
+
     /// Encode one token at position pos, whose id is in `token`.
     func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, lane * 4), heads: head ? 1 : 0) }
 
@@ -1171,21 +1241,40 @@ final class Engine {
         return cb
     }
 
+    /// The ids of a step lie side by side, but texts written together keep theirs by lane.
+    private func eachToken(_ ids: Ref, _ dispatch: (_ ids: Ref, _ token: Int, _ rows: Int) -> Void) {
+        guard let owners else { return dispatch(ids, active.lowerBound, active.count) }
+        for t in active { dispatch((ids.0, ids.1 + owners[t].lane * 4), t, 1) }
+    }
+
+    private func embedNorm(_ ids: Ref) {
+        eachToken(ids) { ids, t, rows in
+            bind("embed_norm", [weight("embed.weight"), ids, weight("embed_norm.weight"), slot(0)], UInt32(arena.size / 4), token: t)
+            enc.dispatchThreadgroups(MTLSize(width: 1, height: rows, depth: 1),
+                                     threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+        }
+    }
+
     private func encode(pos: Int, ids: Ref, heads: Int) -> MTLCommandBuffer {
         cb = queue.makeCommandBuffer()!
         open()
-        for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + (owners?[t].lane ?? t) * 4), at("u")], none, H, token: t) }
-        then()
-        norm(at("u"), "embed_norm.weight", slot(0))
-        then()
-        if let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
+        if form == 0 {  // LAB: the form before
+            for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + (owners?[t].lane ?? t) * 4), at("u")], none, H, token: t) }
+            then()
+            norm(at("u"), "embed_norm.weight", slot(0))
+            then()
+            if let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
+        } else {
+            embedNorm(ids)
+        }
 
         // Slots: 0 embedding, 1 prelude, (2,3) or (5,6) the two core blocks of a pass, 4 coda, 7 attention output.
         // A pass reads the previous pass's pair as its bank, so passes alternate pairs.
         var v = 0, blocks: [Int] = [], partial = 0
         func run(_ l: Int, next: Int, bank: [Int]?) {
             let target = l % 6 == 0 ? next : partial
-            visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank)
+            visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank, ids: ids)
+            if form != 0, v == 0, let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
             if l % 6 == 0 { blocks.append(partial) }
             partial = target
             if let drafter, let part = drafter.taps[v] {
@@ -1293,6 +1382,7 @@ final class Engine {
         let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
     }
+    var arenaBytes: Int { arena.size }  // LAB
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
 }
 

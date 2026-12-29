@@ -26,15 +26,19 @@ struct DenseTable {
     let compact, map: MTLBuffer
     let matrices: [String:Matrix]
 
-    private static func matches(_ fd: Int32, _ stamp: [Int64]?) -> Bool {
+    fileprivate static func stamp(_ fd: Int32) -> [Int64]? {
         var s = stat()
-        guard fd >= 0, fstat(fd, &s) == 0, (s.st_mode & S_IFMT) == S_IFREG else { return false }
-        return stamp == [Int64(s.st_dev), Int64(bitPattern: s.st_ino), s.st_size,
-                         Int64(s.st_mtimespec.tv_sec), Int64(s.st_mtimespec.tv_nsec),
-                         Int64(s.st_ctimespec.tv_sec), Int64(s.st_ctimespec.tv_nsec)]
+        guard fd >= 0, fstat(fd, &s) == 0, (s.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return [Int64(s.st_dev), Int64(bitPattern: s.st_ino), s.st_size,
+                Int64(s.st_mtimespec.tv_sec), Int64(s.st_mtimespec.tv_nsec),
+                Int64(s.st_ctimespec.tv_sec), Int64(s.st_ctimespec.tv_nsec)]
     }
 
-    private static func buffer(_ fd: Int32, bytes: Int, gpu: MTLDevice) -> MTLBuffer? {
+    private static func matches(_ fd: Int32, _ stamp: [Int64]?) -> Bool {
+        stamp != nil && self.stamp(fd) == stamp
+    }
+
+    fileprivate static func buffer(_ fd: Int32, bytes: Int, gpu: MTLDevice) -> MTLBuffer? {
         let page = Int(getpagesize())
         let length = (bytes + page - 1) / page * page
         guard let ptr = mmap(nil, length, PROT_READ, MAP_SHARED, fd, 0), ptr != MAP_FAILED else { return nil }
@@ -76,5 +80,50 @@ struct DenseTable {
         matrices = entries
         compact = data
         map = order
+    }
+}
+
+// Layer 0 attends from the token embedding alone, so its six projections depend only on the token id. This table holds them
+// for every id, rounded as the engine rounds them: 3.4 GB, written by `ix first`. Without it the engine computes them.
+struct FirstLayer {
+    static let cols = 3072 + 1024 + 1024 + 384 + 3072 + 24  // q, k, v, position, gate, sink
+    static let gate = 5504..<8576
+    let buffer: MTLBuffer
+    private struct Receipt: Codable { let model, table: [Int64] }
+
+    init?(library: String, model: String, device: MTLDevice) {
+        let dir = URL(fileURLWithPath: library).deletingLastPathComponent().appendingPathComponent("first")
+        guard let raw = try? Data(contentsOf: dir.appendingPathComponent("ready.json")),
+              let ready = try? JSONDecoder().decode(Receipt.self, from: raw) else { return nil }
+        let source = open(model, O_RDONLY), table = open(dir.appendingPathComponent("table").path, O_RDONLY)
+        defer { for fd in [source, table] where fd >= 0 { close(fd) } }
+        guard DenseTable.stamp(source) == ready.model, DenseTable.stamp(table) == ready.table,
+              ready.table[2] == Int64(VOCAB * Self.cols * 2),
+              let b = DenseTable.buffer(table, bytes: VOCAB * Self.cols * 2, gpu: device) else { return nil }
+        buffer = b
+    }
+
+    /// `rows` gives the values of up to 512 ids at a time.
+    static func write(model: String, to dir: URL, rows: (Range<Int>) -> [UnsafeBufferPointer<Float>]) {
+        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("ready.json"))
+        let path = dir.appendingPathComponent("table").path, source = open(model, O_RDONLY)
+        unlink(path)  // a running engine keeps the old file it has mapped
+        let table = open(path, O_RDWR | O_CREAT, 0o644)
+        precondition(source >= 0 && table >= 0)
+        for first in stride(from: 0, to: VOCAB, by: 512) {
+            var out = [UInt16]()
+            out.reserveCapacity(512 * cols)
+            for row in rows(first..<min(first + 512, VOCAB)) {
+                for x in row {
+                    precondition(x.bitPattern & 0xffff == 0)  // already rounded to bf16
+                    out.append(UInt16(x.bitPattern >> 16))
+                }
+            }
+            out.withUnsafeBytes { precondition(Darwin.write(table, $0.baseAddress!, $0.count) == $0.count) }
+        }
+        fsync(table)
+        let receipt = Receipt(model: DenseTable.stamp(source)!, table: DenseTable.stamp(table)!)
+        try! JSONEncoder().encode(receipt).write(to: dir.appendingPathComponent("ready.json"))
     }
 }

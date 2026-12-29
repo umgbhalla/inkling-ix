@@ -22,7 +22,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | kernels/lanes.metal | lane-packed attention projections for steps of 4 to 8 tokens [S] |
 | kernels/whole.metal | matrix products with the 12-bit dense weights |
 | kernels/rowpair.metal, plan.metal | experts of large prompt chunks, 32 rows per group, and their tile plan |
-| Table.swift, build_packed.py, pack.cpp | the 12-bit dense weights: loading them, and building them once (optional) |
+| Table.swift, build_packed.py, pack.cpp | the 12-bit dense weights: loading them, and building them once (optional). Table.swift also holds the table of layer 0 |
 | Writer.swift | the decode loop: reads new tokens, writes an answer, checks guesses. Used by generate and chat |
 | Chat.swift, chat.py | a chat that stays open: the engine side, and the side you type in |
 | Together.swift | several texts at once |
@@ -47,7 +47,7 @@ Tokens in, tokens out. Official weights, mapped straight into the GPU, all 48 la
 | `--temp T --seed S` | After the arguments of `ix generate` and `ix chat`. Draws tokens at temperature T, 0.01 to 100, instead of taking the best one. The same text, temperature, seed and model give the same answer, with or without guessing. Without `--seed`, `ix` uses seed 0, while `ix.py` draws one and shows it. Without `--temp`, or at 0, nothing changes |
 
 `ix.py --chat` thinks first, then answers. `--effort 0` asks for the least thinking. It takes 0 to 0.99, or none, minimal, low, medium, high, xhigh, max.
-Without a question it opens a conversation: the engine stays loaded, about 20 GB of memory, and reads only each new message. Old thinking stays in the chat. There is room for 16,384 tokens, `--room` changes that. `--speed` shows the speed after each answer.
+Without a question it opens a conversation: the engine stays loaded, about 25 GB of memory, and reads only each new message. Old thinking stays in the chat. There is room for 16,384 tokens, `--room` changes that. `--speed` shows the speed after each answer.
 `/more` goes on with a cut answer, `/paste` takes several lines, `/reset` starts again.
 `--temp 0.7` lets answers vary. 0, the default, always picks the likeliest token. `--seed` repeats an answer. Without it every new chat gets its own seed, which is shown.
 
@@ -68,6 +68,8 @@ taskpolicy -b nice -n 19 python3 engine/build_packed.py --lanes MODEL.safetensor
 ```
 
 The extra table and row map use 1.03 GB [M] on Instruct. The builder decodes and checks each BF16 word.
+`engine/build-instruct/ix first MODEL.safetensors - engine/build-instruct/first` writes the table of layer 0: what its attention projects from each token id, 3.4 GB.
+It has to be written again when the order of additions in the dense kernels or their rounding changes. `scripts/gate.sh` compares the engine with and without it.
 Keep the table files and model immutable after setup. If you change or copy the model, rebuild the tables.
 A missing table or a receipt that no longer matches the model or table files leaves the previous kernels in use.
 

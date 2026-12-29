@@ -33,7 +33,7 @@ Check of 8, 11.7 ms over the floor [M]:
 Kept and lost ideas with their numbers: [EXPERIMENTS.md](../../docs/EXPERIMENTS.md), rows 23 to 32 and the list below them. All attempts as data: [climb.jsonl](../results/climb.jsonl).
 
 End to end against the build before this work (`14f6b62`), 4 code prompts, 128 tokens, same tokens [M]: plain 73.5 → 76.2 tokens/s, with the drafter 149.6 → 156.8. Single runs with other programs on the CPU. An earlier test the same day gave 75.8 and 158.3, so the last digits are noise.
-Reading 10,000 prompt tokens: 17.2 → 12.0 s of GPU time, two runs of the final build [M]. The flame graphs above were taken before the last two changes (rows 31 and 32), which save at most 0.3 ms in a check of 4 or 8 tokens.
+Reading 10,000 prompt tokens: 17.2 → 12.0 s of GPU time, two runs of the final build [M]. The flame graphs above were taken before the last changes (rows 31 to 33), which save at most 0.5 ms in a check of 4 or 8 tokens. The byte ledger describes the engine up to row 32: it does not know the table of layer 0.
 Over [24 kinds of text](../results/DAY-24-KINDS.md) with the drafter: 129.8 → 139.5 tokens/s, 7.5% per prompt on average.
 
 ## How it was measured

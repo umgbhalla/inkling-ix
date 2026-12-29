@@ -1,0 +1,14 @@
+LOCAL vs GLOBAL layers: the only difference is HOW FAR BACK attention may look.
+
+  local layer : a token sees only the last 1,024 tokens (itself included). Older ones are invisible.
+  global layer: a token sees EVERY earlier token, back to the very first.
+
+Pattern: in every block of 6 layers, 5 are local and the 6th is global (the diagram's
+"5 local layers, then 1 global layer"). Global = layers 5, 11, 17, 23.
+Layers 11 and 17 sit in the loop, so they run 3 times: 8 of the 48 visits are global.
+
+Why mix both: local layers are cheap. Their memory and work stop growing after 1,024 tokens.
+Global layers carry information across the whole text, so nothing far back is lost:
+a fact at token 10 reaches token 900,000 through layer 5, 11, 17 or 23.
+
+At 1M tokens: about 31 GiB with this design, about 183 GiB if every visit were global.

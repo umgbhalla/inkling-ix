@@ -1,0 +1,2 @@
+Layer 0 as a dataflow graph: splits (yellow), merges (blue), weight matmuls (red), state (purple).
+Ends where layer 1 starts: B = [x0], P = A + F.

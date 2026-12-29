@@ -1,0 +1,18 @@
+STEP 2: embedding RMSNorm   (X -> x0)
+Done for each token on its own. Here for token "_cat" (row 1 of X):
+
+  a) square every one of the 2,304 numbers
+  b) average them                         mean(row^2) = 1.00005
+  c) square root (+ 1e-6 for safety)      rms         = 1.00003
+  d) divide the row by rms                -> every row now has rms exactly 1
+  e) multiply position i by gain[i]       gain = learned 2,304 numbers, same for all tokens
+
+  x0[i] = row[i] / rms * gain[i]
+
+first 6 positions:
+   row   -1.172 +3.156 +0.809 +0.467 -0.441 -0.336
+   /rms  -1.172 +3.156 +0.809 +0.467 -0.441 -0.336
+   gain  +0.906 +0.398 +0.373 +0.867 +0.867 +0.479
+   x0    -1.062 +1.258 +0.302 +0.405 -0.383 -0.161
+Every token goes through the same 5 steps with the same gain. Tokens still do not see each other.
+x0 is now kept for the whole pass: it is the first entry in the list every later layer can read.

@@ -1,0 +1,1 @@
+Red = weight matmuls, the cost at batch 1. Scores grow with text length T; everything else per token is fixed.

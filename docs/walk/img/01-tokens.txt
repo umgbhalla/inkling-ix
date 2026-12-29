@@ -1,0 +1,55 @@
+
+----------------------------------------------------------------------
+STEP 1a. Text -> pieces -> numbers
+----------------------------------------------------------------------
+sentence: "The cat sat on the mat."
+
+The tokenizer cuts the text into pieces it knows. "_" marks a space before the piece.
+Each piece has a fixed number (its id) in a list of 200,058 pieces:
+
+      The  ->  id 371
+     _cat  ->  id 151683
+     _sat  ->  id 152377
+      _on  ->  id 149894
+     _the  ->  id 149876
+     _mat  ->  id 151131
+        .  ->  id 13
+
+So the model never sees letters. It sees 7 numbers: [371, 151683, 152377, 149894, 149876, 151131, 13]
+
+----------------------------------------------------------------------
+STEP 1b. Each id picks one row of 2,304 numbers (the embedding)
+----------------------------------------------------------------------
+The embedding table has one row per id. Row 151683 belongs to "_cat".
+Each row is 2,304 numbers. The first 6 of each:
+
+      The: +2.4844  +0.0303  +0.2715  -0.5078  -0.5938  -0.2578  ...
+     _cat: -1.1719  +3.1562  +0.8086  +0.4668  -0.4414  -0.3359  ...
+     _sat: -0.3652  +1.6719  +1.1719  -0.9453  +1.5156  +0.0752  ...
+      _on: +1.7578  +0.4688  +0.8906  -1.3281  -0.3066  +0.0008  ...
+     _the: +1.5547  -0.5547  -0.3125  -0.0654  -0.6758  -1.1562  ...
+     _mat: -1.8359  -0.9023  -0.7852  -0.8594  +0.4746  -0.3027  ...
+        .: +0.8047  -1.0156  -0.5039  +0.0508  +0.6250  -1.2422  ...
+
+These numbers were learned in training. Pieces used in similar ways got similar rows.
+
+----------------------------------------------------------------------
+STEP 1c. RMSNorm: make every row the same size
+----------------------------------------------------------------------
+RMSNorm divides each row by its typical size (root mean square) and multiplies each of
+the 2,304 positions by a learned gain. In this checkpoint the rows already have size 1,
+so the division changes almost nothing; the learned gain does the work:
+
+   x0 = row / rms(row) * gain
+
+      The: rms 1.0000   ->  x0 starts +2.251  +0.012  +0.101  -0.440
+     _cat: rms 1.0000   ->  x0 starts -1.062  +1.258  +0.302  +0.405
+     _sat: rms 1.0000   ->  x0 starts -0.331  +0.666  +0.437  -0.820
+      _on: rms 0.9999   ->  x0 starts +1.593  +0.187  +0.332  -1.152
+     _the: rms 1.0000   ->  x0 starts +1.409  -0.221  -0.117  -0.057
+     _mat: rms 1.0001   ->  x0 starts -1.664  -0.359  -0.293  -0.745
+        .: rms 0.9998   ->  x0 starts +0.729  -0.405  -0.188  +0.044
+
+x0 is where the model starts: 7 tokens, each a list of 2,304 numbers.
+Right plot: compare "The" with "_the", or "_cat" with "_mat". Nothing has looked at
+other tokens yet: each token is still alone. Mixing between tokens starts in step 2 (attention).

@@ -3,6 +3,7 @@
 - [How the engine works](HOW-IT-WORKS.md): the model, the shortcuts, one real round drawn step by step.
 - [What Lean proves](PROOFS.md), and what is only tested.
 - [Experiments](EXPERIMENTS.md): every checkpoint, and the ideas that lost.
+- [Walk through layer 0](walk/README.md): one sentence through every operation of layer 0, with real weights, pictures and history.
 
 ## Research and measurements
 

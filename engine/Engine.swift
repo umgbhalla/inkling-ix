@@ -82,7 +82,6 @@ final class Engine {
     private(set) var pipes: [String: MTLComputePipelineState] = [:]
     private let layout, laneTable: DenseTable?
     private let firstLayer: FirstLayer?
-    var form = Int(ProcessInfo.processInfo.environment["IX_FORM"] ?? "2")!  // LAB
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -569,13 +568,14 @@ final class Engine {
         func hist(_ stream: Int) -> Ref { history(v, stream, lane) }
 
         // Layer 0 sees nothing but the token itself, so its projections can come from a table.
-        let table = v == 0 && form == 2 ? firstLayer : nil
+        let table = v == 0 ? firstLayer : nil
 
         // attention inputs (L1-L5)
         var xi = [at("xi"), at("xi"), at("xi")]
         if isGlobal || bank != nil { xi = (0..<3).map { at("xi", $0 * H) } }
         var streams = [Ref](repeating: blocks.isEmpty ? slot(partial) : at("s"), count: 3)
         if table != nil {
+            // Nothing to prepare: the table holds the projections themselves.
         } else if !blocks.isEmpty && !isGlobal && bank == nil {
             attnResNorm(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"),
                         L + "attn_norm.weight", xi[0])
@@ -1203,21 +1203,6 @@ final class Engine {
             UnsafeBufferPointer(start: (base + $0 * arena.size).assumingMemoryBound(to: Float.self), count: FirstLayer.cols)
         }
     }
-    func checkFirst(width: Int, step: Int) -> (Int, Int) {  // LAB
-        var rows = 0, bad = 0, used = 0
-        let t = firstLayer!.buffer.contents().assumingMemoryBound(to: UInt16.self)
-        for f in stride(from: 0, to: VOCAB, by: step) {
-            let ids = f..<min(f + width, VOCAB)
-            for (i, r) in firstLayerRows(ids).enumerated() {
-                rows += 1
-                let w = t + (f + i) * FirstLayer.cols
-                if (0..<FirstLayer.cols).contains(where: { r[$0].bitPattern != UInt32(w[$0]) << 16 }) { bad += 1 }
-            }
-            used += 1
-            if used % 1000 == 0 { usleep(500_000) }
-        }
-        return (rows, bad)
-    }
 
     /// Encode one token at position pos, whose id is in `token`.
     func step(pos: Int, head: Bool) -> MTLCommandBuffer { encode(pos: pos, ids: (token, lane * 4), heads: head ? 1 : 0) }
@@ -1258,15 +1243,7 @@ final class Engine {
     private func encode(pos: Int, ids: Ref, heads: Int) -> MTLCommandBuffer {
         cb = queue.makeCommandBuffer()!
         open()
-        if form == 0 {  // LAB: the form before
-            for t in active { threads("embed", [weight("embed.weight"), (ids.0, ids.1 + (owners?[t].lane ?? t) * 4), at("u")], none, H, token: t) }
-            then()
-            norm(at("u"), "embed_norm.weight", slot(0))
-            then()
-            if let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
-        } else {
-            embedNorm(ids)
-        }
+        embedNorm(ids)
 
         // Slots: 0 embedding, 1 prelude, (2,3) or (5,6) the two core blocks of a pass, 4 coda, 7 attention output.
         // A pass reads the previous pass's pair as its bank, so passes alternate pairs.
@@ -1274,7 +1251,7 @@ final class Engine {
         func run(_ l: Int, next: Int, bank: [Int]?) {
             let target = l % 6 == 0 ? next : partial
             visit(l, v, pos: pos, blocks: blocks, partial: partial, next: target, bank: bank, ids: ids)
-            if form != 0, v == 0, let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
+            if v == 0, let drafter, let part = drafter.taps[-1] { drafterKeep(drafter, slot(0), part: part, pos: pos) }
             if l % 6 == 0 { blocks.append(partial) }
             partial = target
             if let drafter, let part = drafter.taps[v] {
@@ -1382,7 +1359,6 @@ final class Engine {
         let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
     }
-    var arenaBytes: Int { arena.size }  // LAB
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
 }
 

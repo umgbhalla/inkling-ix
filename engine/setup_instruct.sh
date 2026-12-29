@@ -9,6 +9,7 @@ bash "$here/build.sh" "$out"
 out="$(cd "$out" && pwd)"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 py() { taskpolicy -b nice -n 19 uv run -q --with numpy python "$@"; }
 py "$here/build_head.py" "$weights" "$out/head_table"
+"$out/ix" first "$weights" - "$out/first"  # 6 seconds, 3.4 GB
 taskpolicy -b nice -n 19 python3 "$here/build_packed.py" "$weights" "$out/packed"
 taskpolicy -b nice -n 19 python3 "$here/build_packed.py" --lanes "$weights" "$out/lanes"
 

@@ -187,9 +187,12 @@ final class Drafter {
     }
     private func encodeSlots() {
         let all = Self.slots, s = arena.size / 4
-        for t in 0..<all { threads("embed", [(target.buffer, target["embed.weight"]), (ids, t * 4), at(shape.normed ? "h" : "x", t)], [], H, 1) }
-        if shape.normed { then() }
-        for t in 0..<(shape.normed ? all : 0) { groups("rms_norm", [at("h", t), (target.buffer, target["embed_norm.weight"]), at("x", t)], [], 1, 1, by: 256) }
+        let table = (target.buffer, target["embed.weight"])
+        if shape.normed {
+            groups("embed_norm", [table, (ids, 0), (target.buffer, target["embed_norm.weight"]), at("x")], u32(s), 1, all, by: 256)
+        } else {
+            for t in 0..<all { threads("embed", [table, (ids, t * 4), at("x", t)], [], H, 1) }
+        }
         for i in 0..<shape.layers {
             let p = "layers.\(i).", a = p + "self_attn."
             then()

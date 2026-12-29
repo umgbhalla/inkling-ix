@@ -10,6 +10,7 @@
 //   ix features MODEL IDS_FILE OUT       per token [4,2304] f32: residual before visits 5, 23, 41, then y (drafter input)
 //   ix draft MODEL IDS_FILE OUT          per position of the text: 7 guesses and their confidence, and OUT.hidden for
 //                                        build_drafter.py (needs IX_DRAFTER)
+//   ix first MODEL - OUT_DIR             the table of layer 0 for every token id (3.4 GB), for the folder of ix.metallib
 import Foundation
 import Metal
 
@@ -40,14 +41,14 @@ extension Sampling {
 }
 
 let args = CommandLine.arguments
-let usage = "usage: ix generate|chat|together|profile|state|hidden|trace|features|draft MODEL IDS_FILE COUNT|OUT, or ix chat MODEL ROOM STOP. generate and chat take --temp T and --seed S at the end"
+let usage = "usage: ix generate|chat|together|profile|state|hidden|trace|features|draft|first MODEL IDS_FILE COUNT|OUT, or ix chat MODEL ROOM STOP. generate and chat take --temp T and --seed S at the end"
 guard args.count >= 5 else { fail(usage) }
 let mode = args[1]
 guard args.count == 5 || mode == "generate" || mode == "chat" else { fail(usage) }
 let sampling = Sampling.parse(args[5...])
 let count: Int
 switch mode {
-case "state", "hidden", "trace", "features", "draft", "first", "pairs": count = 0
+case "state", "hidden", "trace", "features", "draft", "first": count = 0
 case "chat":
     count = 0
 case "generate", "together", "profile":
@@ -71,12 +72,8 @@ if mode == "together" {
 // Prompt tokens per GPU step. Any size gives the same bits; IX_CHUNK exists to check that.
 let limit = min(max(Int(ProcessInfo.processInfo.environment["IX_CHUNK"] ?? "") ?? KVLayout.chunk, 1), KVLayout.chunk)
 let draftingAllowed = ProcessInfo.processInfo.environment["IX_DRAFT"] != "0"
-if mode == "first" {  // args[3] unused, args[4] the folder
+if mode == "first" {
     let engine = Engine(model: args[2], library: library, cap: 64, chunk: KVLayout.chunk)
-    if args[4] == "check" {  // LAB
-        for (w, s) in [(1, 8), (8, 8), (2, 64), (4, 64), (16, 64)] { print("width \(w): rows and differences", engine.checkFirst(width: w, step: s)) }
-        exit(0)
-    }
     FirstLayer.write(model: args[2], to: URL(fileURLWithPath: args[4]), rows: engine.firstLayerRows)
     exit(0)
 }
@@ -171,38 +168,6 @@ if mode == "trace" {
         out.append(Data(buffer: engine.floats("y", H)))
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
-} else if mode == "pairs" {  // LAB: args[4] = width,formA,formB,pairs,rest ms
-    let a = args[4].split(separator: ",").map { Int($0)! }, n = a[0], at = prompt.count - n
-    for pos in stride(from: 0, to: at, by: 512) {
-        let cb = engine.step(pos: pos, prompt: prompt[pos..<min(pos + 512, at)], heads: 0, reading: true)
-        cb.commit(); finish(cb)
-    }
-    let past = Data(bytes: engine.history.contents(), count: engine.history.length)
-    func one(_ form: Int) -> (Double, Data) {
-        engine.form = form
-        if n > 29 { past.withUnsafeBytes { memcpy(engine.history.contents(), $0.baseAddress!, $0.count) } }
-        let cb: MTLCommandBuffer
-        if n == 1 { engine.setToken(prompt[at]); cb = engine.step(pos: at, head: true) }
-        else { cb = engine.step(pos: at, prompt: prompt[at..<at + n], heads: n <= 8 ? n : 0, reading: n > 8) }
-        cb.commit(); finish(cb)
-        var d = Data()
-        if n <= 8 {
-            for t in 0..<n { d.append(Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState(t)))) }
-            d.append(Data(bytes: engine.generated.contents() + at * 4, count: n * 4))
-        } else { let r = engine.at("R"); for t in 0..<n { d.append(Data(bytes: r.0.contents() + r.1 + t * engine.arenaBytes + 4 * H * 4, count: H * 4)) } }
-        return ((cb.gpuEndTime - cb.gpuStartTime) * 1e3, d)
-    }
-    var gains: [[Double]] = [[], []], base: [Double] = []
-    for k in 0..<a[3] {
-        if k % a[5] == 0 { usleep(UInt32(a[4] * 1000)); _ = one(a[1]) }
-        let order = k % 2, first = one(a[1 + order]), second = one(a[2 - order])
-        let (x, y) = order == 0 ? (first, second) : (second, first)
-        precondition(x.1 == y.1, "different bits")
-        gains[order].append(x.0 - y.0); base.append(x.0)
-    }
-    func med(_ x: [Double]) -> Double { x.sorted()[x.count / 2] }
-    print(String(format: "PAIR pos=%d width=%d forms=%d/%d base=%.3f ms saved AB=%+.3f BA=%+.3f faster=%d/%d same_bits=1", at, n, a[1], a[2],
-                 med(base), med(gains[0]), med(gains[1]), (gains[0] + gains[1]).filter { $0 > 0 }.count, a[3]))
 } else {
     let stop = Int(ProcessInfo.processInfo.environment["IX_STOP"] ?? "")  // ends the text right after that token
     let writer = Writer(engine, chunk: chunk, drafting: drafting, stop: stop)

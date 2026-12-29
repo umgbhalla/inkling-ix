@@ -1,7 +1,6 @@
 // Residual stream pieces: embedding, norms, attention residual, controllers, short convs.
 #include "common.h"
 
-// (E1) first half: widen one embedding row. The token id comes from the GPU.
 // One row of a bf16 table per token: `stride` floats apart in the output. Grid: columns x tokens.
 // The table of layer 0 keeps the gate before its sigmoid, which the output projection of a single token expects done.
 struct LookupArgs { uint cols, stride, gateFrom, gateTo; };
@@ -12,14 +11,15 @@ kernel void lookup(device const ushort *table [[buffer(0)]], device const uint *
     out[g.y * a.stride + g.x] = g.x >= a.gateFrom && g.x < a.gateTo ? sigmoid(v) : v;
 }
 
+// (E1) first half: widen one embedding row. The token id comes from the GPU.
 kernel void embed(device const ushort *table [[buffer(0)]], device const uint *token [[buffer(1)]],
                   device float *out [[buffer(2)]], uint c [[thread_position_in_grid]]) {
     out[c] = widen(table[ulong(token[0]) * H + c]);
 }
 
-// RMSN(x; w) over H values.
 inline float load(device const float *x, uint c) { return x[c]; }
 inline float load(device const ushort *x, uint c) { return widen(x[c]); }
+// RMSN(x; w) over H values, from floats or from a bf16 row.
 template <typename Row>
 inline void rms_norm_row(Row x, device const ushort *w, device float *y,
                          uint tid, uint sg, threadgroup float *part) {
@@ -59,7 +59,7 @@ kernel void rms_norm_chunk(device const float *x [[buffer(0)]], device const ush
     rms_norm_row(x + off, w, y + off, t.x, sg, part);
 }
 
-// Embedding row and its norm in one kernel. Grid: 1 x tokens.
+// (E1) in one kernel: the embedding row of each token, normed. Grid: 1 x tokens.
 kernel void embed_norm(device const ushort *table [[buffer(0)]], device const uint *ids [[buffer(1)]],
                        device const ushort *w [[buffer(2)]], device float *y [[buffer(3)]], constant uint &stride [[buffer(4)]],
                        uint2 g [[threadgroup_position_in_grid]], uint2 t [[thread_position_in_threadgroup]],

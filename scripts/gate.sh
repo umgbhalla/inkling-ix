@@ -44,6 +44,14 @@ for c in $steps; do
   [ "$c" = 1 ] || { [ -s "$TMP/state.1" ] && cmp -s "$TMP/state.1" "$TMP/state.$c"; say $? "state after 1,700 tokens: steps of 1 and $c"; rm -f "$TMP/state.$c"; }
 done
 
+# The table of layer 0 against the projections themselves, in a build folder without the table.
+if [ -d "$BUILD/first" ]; then
+  mkdir "$TMP/bare"; for f in "$BUILD"/*; do [ "${f##*/}" = first ] || ln -s "$f" "$TMP/bare/"; done
+  for c in 1 512; do run IX_CHUNK=$c -- "$TMP/bare/ix" state "$MODEL" "$TMP/long" "$TMP/bare.$c" >/dev/null; done
+  [ -s "$TMP/bare.1" ] && cmp -s "$TMP/state.1" "$TMP/bare.1" && cmp -s "$TMP/state.1" "$TMP/bare.512"; say $? "state with and without the table of layer 0"
+  rm -f "$TMP"/bare.*
+fi
+
 if wants far; then
 # Past 4,096 positions global attention works in blocks. 4,865 = 9 * 512 + 257 = 19 * 256 + 1: the 256 run ends on one token.
 for f in wrap prompt wrap prompt; do cat "$DATA/$f.ids"; echo; done | tr -s '\n' ' ' | cut -d' ' -f1-4865 >"$TMP/far"

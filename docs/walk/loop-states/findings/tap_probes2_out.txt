@@ -1,0 +1,343 @@
+done 1305s
+texts ['t1_prose64', 't2_code64', 't3_chat64', 't4_num64', 't5_rep64', 't6_test16bos'] n [57, 59, 59, 59, 34, 11] cands 16537
+
+== k=1: pooled over 279 positions
+A|-                    mrr 0.373 top1 0.323 top5 0.405 medrank     13
+A|B1                   mrr 0.367 top1 0.326 top5 0.391 medrank     16
+A|B2^0                 mrr 0.365 top1 0.323 top5 0.391 medrank     17
+A|B2^1                 mrr 0.365 top1 0.323 top5 0.387 medrank     18
+A|B2^2                 mrr 0.365 top1 0.323 top5 0.384 medrank     17
+A|B3^0                 mrr 0.363 top1 0.323 top5 0.384 medrank     18
+A|B3^1                 mrr 0.364 top1 0.323 top5 0.380 medrank     16
+A|B3^2                 mrr 0.367 top1 0.323 top5 0.394 medrank     16
+A|B4                   mrr 0.375 top1 0.326 top5 0.405 medrank     14
+A|f46                  mrr 0.370 top1 0.323 top5 0.401 medrank     15
+A|inc[4,22,40]         mrr 0.355 top1 0.323 top5 0.373 medrank     21
+A|rh[x0,40,41,46]      mrr 0.359 top1 0.323 top5 0.369 medrank     18
+A|tap22                mrr 0.364 top1 0.323 top5 0.387 medrank     18
+A|tap4                 mrr 0.366 top1 0.326 top5 0.394 medrank     17
+A|tap40                mrr 0.366 top1 0.323 top5 0.391 medrank     15
+A|x0                   mrr 0.365 top1 0.323 top5 0.387 medrank     15
+L|-                    mrr 0.782 top1 0.688 top5 0.900 medrank      0
+L|B1                   mrr 0.321 top1 0.251 top5 0.373 medrank     15
+L|B2^0                 mrr 0.320 top1 0.265 top5 0.351 medrank     17
+L|B2^1                 mrr 0.315 top1 0.258 top5 0.351 medrank     18
+L|B2^2                 mrr 0.320 top1 0.265 top5 0.358 medrank     19
+L|B3^0                 mrr 0.326 top1 0.265 top5 0.358 medrank     15
+L|B3^1                 mrr 0.330 top1 0.251 top5 0.376 medrank     11
+L|B3^2                 mrr 0.370 top1 0.262 top5 0.480 medrank      5
+L|B4                   mrr 0.372 top1 0.269 top5 0.491 medrank      5
+L|f46                  mrr 0.355 top1 0.265 top5 0.455 medrank      7
+L|inc[4,22,40]         mrr 0.330 top1 0.244 top5 0.384 medrank      9
+L|rh[x0,40,41,46]      mrr 0.338 top1 0.244 top5 0.412 medrank      9
+L|tap22                mrr 0.313 top1 0.254 top5 0.341 medrank     18
+L|tap4                 mrr 0.323 top1 0.262 top5 0.362 medrank     16
+L|tap40                mrr 0.341 top1 0.247 top5 0.409 medrank      8
+L|x0                   mrr 0.322 top1 0.247 top5 0.376 medrank     13
+L|y                    mrr 0.377 top1 0.272 top5 0.491 medrank      5
+P|B1                   mrr 0.152 top1 0.097 top5 0.176 medrank     54
+P|B2^0                 mrr 0.112 top1 0.065 top5 0.143 medrank     68
+P|B2^1                 mrr 0.101 top1 0.043 top5 0.136 medrank     75
+P|B2^2                 mrr 0.104 top1 0.036 top5 0.143 medrank     74
+P|B3^0                 mrr 0.167 top1 0.108 top5 0.211 medrank     55
+P|B3^1                 mrr 0.181 top1 0.115 top5 0.219 medrank     43
+P|B3^2                 mrr 0.232 top1 0.168 top5 0.290 medrank     33
+P|B4                   mrr 0.283 top1 0.233 top5 0.323 medrank     29
+P|f46                  mrr 0.272 top1 0.219 top5 0.326 medrank     30
+P|mean                 mrr 0.087 top1 0.047 top5 0.093 medrank     78
+P|nx                   mrr 0.377 top1 0.323 top5 0.409 medrank     13
+P|tap22                mrr 0.087 top1 0.025 top5 0.125 medrank     77
+P|tap4                 mrr 0.147 top1 0.090 top5 0.179 medrank     55
+P|tap40                mrr 0.207 top1 0.140 top5 0.265 medrank     33
+P|x0                   mrr 0.164 top1 0.097 top5 0.204 medrank     42
+P|y                    mrr 0.283 top1 0.222 top5 0.344 medrank     25
+
+== k=2: pooled over 279 positions
+A|-                    mrr 0.153 top1 0.090 top5 0.194 medrank     41
+A|B1                   mrr 0.157 top1 0.090 top5 0.211 medrank     44
+A|B2^0                 mrr 0.149 top1 0.082 top5 0.201 medrank     45
+A|B2^1                 mrr 0.151 top1 0.079 top5 0.197 medrank     40
+A|B2^2                 mrr 0.154 top1 0.093 top5 0.197 medrank     49
+A|B3^0                 mrr 0.156 top1 0.090 top5 0.186 medrank     43
+A|B3^1                 mrr 0.149 top1 0.075 top5 0.211 medrank     47
+A|B3^2                 mrr 0.149 top1 0.075 top5 0.204 medrank     48
+A|B4                   mrr 0.147 top1 0.079 top5 0.201 medrank     47
+A|f46                  mrr 0.152 top1 0.086 top5 0.197 medrank     47
+A|inc[4,22,40]         mrr 0.153 top1 0.075 top5 0.208 medrank     46
+A|rh[x0,40,41,46]      mrr 0.142 top1 0.065 top5 0.201 medrank     46
+A|tap22                mrr 0.146 top1 0.075 top5 0.211 medrank     52
+A|tap4                 mrr 0.157 top1 0.090 top5 0.204 medrank     42
+A|tap40                mrr 0.153 top1 0.079 top5 0.204 medrank     47
+A|x0                   mrr 0.127 top1 0.057 top5 0.161 medrank     50
+L|-                    mrr 0.134 top1 0.018 top5 0.262 medrank     19
+L|B1                   mrr 0.118 top1 0.047 top5 0.179 medrank     61
+L|B2^0                 mrr 0.071 top1 0.018 top5 0.097 medrank     67
+L|B2^1                 mrr 0.086 top1 0.036 top5 0.108 medrank     70
+L|B2^2                 mrr 0.097 top1 0.039 top5 0.125 medrank     68
+L|B3^0                 mrr 0.122 top1 0.061 top5 0.154 medrank     61
+L|B3^1                 mrr 0.135 top1 0.068 top5 0.168 medrank     52
+L|B3^2                 mrr 0.150 top1 0.090 top5 0.183 medrank     54
+L|B4                   mrr 0.131 top1 0.061 top5 0.190 medrank     48
+L|f46                  mrr 0.125 top1 0.065 top5 0.168 medrank     57
+L|inc[4,22,40]         mrr 0.132 top1 0.065 top5 0.172 medrank     53
+L|rh[x0,40,41,46]      mrr 0.131 top1 0.061 top5 0.176 medrank     51
+L|tap22                mrr 0.094 top1 0.032 top5 0.136 medrank     70
+L|tap4                 mrr 0.117 top1 0.047 top5 0.161 medrank     58
+L|tap40                mrr 0.150 top1 0.079 top5 0.204 medrank     49
+L|x0                   mrr 0.082 top1 0.032 top5 0.100 medrank     69
+L|y                    mrr 0.124 top1 0.050 top5 0.197 medrank     55
+P|B1                   mrr 0.122 top1 0.065 top5 0.154 medrank     67
+P|B2^0                 mrr 0.072 top1 0.022 top5 0.100 medrank     78
+P|B2^1                 mrr 0.078 top1 0.029 top5 0.090 medrank     82
+P|B2^2                 mrr 0.092 top1 0.036 top5 0.115 medrank     72
+P|B3^0                 mrr 0.125 top1 0.065 top5 0.161 medrank     64
+P|B3^1                 mrr 0.131 top1 0.065 top5 0.165 medrank     54
+P|B3^2                 mrr 0.149 top1 0.086 top5 0.186 medrank     52
+P|B4                   mrr 0.126 top1 0.054 top5 0.176 medrank     55
+P|f46                  mrr 0.121 top1 0.061 top5 0.168 medrank     61
+P|mean                 mrr 0.088 top1 0.047 top5 0.093 medrank     76
+P|nx                   mrr 0.165 top1 0.100 top5 0.197 medrank     39
+P|tap22                mrr 0.080 top1 0.022 top5 0.108 medrank     80
+P|tap4                 mrr 0.117 top1 0.047 top5 0.161 medrank     66
+P|tap40                mrr 0.147 top1 0.082 top5 0.197 medrank     56
+P|x0                   mrr 0.080 top1 0.032 top5 0.100 medrank     74
+P|y                    mrr 0.115 top1 0.050 top5 0.179 medrank     66
+
+== k=3: pooled over 279 positions
+A|-                    mrr 0.091 top1 0.036 top5 0.111 medrank     79
+A|B1                   mrr 0.094 top1 0.036 top5 0.136 medrank     81
+A|B2^0                 mrr 0.086 top1 0.036 top5 0.104 medrank     77
+A|B2^1                 mrr 0.104 top1 0.047 top5 0.161 medrank     70
+A|B2^2                 mrr 0.092 top1 0.043 top5 0.108 medrank     76
+A|B3^0                 mrr 0.109 top1 0.054 top5 0.151 medrank     68
+A|B3^1                 mrr 0.101 top1 0.043 top5 0.147 medrank     72
+A|B3^2                 mrr 0.107 top1 0.050 top5 0.133 medrank     65
+A|B4                   mrr 0.098 top1 0.043 top5 0.133 medrank     79
+A|f46                  mrr 0.096 top1 0.039 top5 0.125 medrank     80
+A|inc[4,22,40]         mrr 0.112 top1 0.054 top5 0.147 medrank     65
+A|rh[x0,40,41,46]      mrr 0.119 top1 0.047 top5 0.190 medrank     61
+A|tap22                mrr 0.109 top1 0.050 top5 0.154 medrank     69
+A|tap4                 mrr 0.104 top1 0.043 top5 0.151 medrank     68
+A|tap40                mrr 0.114 top1 0.061 top5 0.140 medrank     62
+A|x0                   mrr 0.096 top1 0.039 top5 0.129 medrank     69
+P|B1                   mrr 0.085 top1 0.025 top5 0.104 medrank     73
+P|B2^0                 mrr 0.081 top1 0.039 top5 0.086 medrank     78
+P|B2^1                 mrr 0.091 top1 0.036 top5 0.115 medrank     66
+P|B2^2                 mrr 0.085 top1 0.043 top5 0.090 medrank     80
+P|B3^0                 mrr 0.092 top1 0.039 top5 0.108 medrank     74
+P|B3^1                 mrr 0.095 top1 0.043 top5 0.118 medrank     69
+P|B3^2                 mrr 0.114 top1 0.047 top5 0.161 medrank     64
+P|B4                   mrr 0.109 top1 0.047 top5 0.154 medrank     64
+P|f46                  mrr 0.118 top1 0.061 top5 0.147 medrank     66
+P|mean                 mrr 0.087 top1 0.043 top5 0.090 medrank     78
+P|nx                   mrr 0.080 top1 0.032 top5 0.108 medrank     84
+P|tap22                mrr 0.099 top1 0.050 top5 0.100 medrank     63
+P|tap4                 mrr 0.102 top1 0.047 top5 0.125 medrank     73
+P|tap40                mrr 0.116 top1 0.054 top5 0.158 medrank     64
+P|x0                   mrr 0.107 top1 0.054 top5 0.151 medrank     69
+P|y                    mrr 0.099 top1 0.047 top5 0.125 medrank     69
+
+== k=4: pooled over 279 positions
+A|-                    mrr 0.133 top1 0.065 top5 0.186 medrank     58
+A|B1                   mrr 0.127 top1 0.065 top5 0.179 medrank     58
+A|B2^0                 mrr 0.106 top1 0.029 top5 0.176 medrank     63
+A|B2^1                 mrr 0.117 top1 0.047 top5 0.172 medrank     66
+A|B2^2                 mrr 0.106 top1 0.036 top5 0.168 medrank     65
+A|B3^0                 mrr 0.114 top1 0.036 top5 0.183 medrank     66
+A|B3^1                 mrr 0.124 top1 0.047 top5 0.190 medrank     65
+A|B3^2                 mrr 0.121 top1 0.050 top5 0.176 medrank     61
+A|B4                   mrr 0.122 top1 0.054 top5 0.168 medrank     56
+A|f46                  mrr 0.119 top1 0.050 top5 0.183 medrank     60
+A|inc[4,22,40]         mrr 0.124 top1 0.057 top5 0.168 medrank     61
+A|rh[x0,40,41,46]      mrr 0.129 top1 0.061 top5 0.176 medrank     56
+A|tap22                mrr 0.119 top1 0.043 top5 0.168 medrank     63
+A|tap4                 mrr 0.122 top1 0.065 top5 0.186 medrank     72
+A|tap40                mrr 0.116 top1 0.039 top5 0.172 medrank     63
+A|x0                   mrr 0.127 top1 0.057 top5 0.176 medrank     58
+P|B1                   mrr 0.104 top1 0.047 top5 0.125 medrank     74
+P|B2^0                 mrr 0.088 top1 0.029 top5 0.133 medrank     75
+P|B2^1                 mrr 0.095 top1 0.043 top5 0.104 medrank     81
+P|B2^2                 mrr 0.081 top1 0.029 top5 0.093 medrank     96
+P|B3^0                 mrr 0.083 top1 0.029 top5 0.097 medrank    103
+P|B3^1                 mrr 0.131 top1 0.075 top5 0.161 medrank     70
+P|B3^2                 mrr 0.112 top1 0.039 top5 0.151 medrank     57
+P|B4                   mrr 0.120 top1 0.057 top5 0.168 medrank     58
+P|f46                  mrr 0.098 top1 0.025 top5 0.158 medrank     65
+P|mean                 mrr 0.093 top1 0.047 top5 0.097 medrank     76
+P|nx                   mrr 0.147 top1 0.093 top5 0.168 medrank     64
+P|tap22                mrr 0.088 top1 0.029 top5 0.111 medrank     73
+P|tap4                 mrr 0.100 top1 0.047 top5 0.125 medrank     76
+P|tap40                mrr 0.096 top1 0.029 top5 0.136 medrank     58
+P|x0                   mrr 0.104 top1 0.036 top5 0.133 medrank     56
+P|y                    mrr 0.102 top1 0.032 top5 0.143 medrank     66
+
+== paired deltas (MRR) with 95% CI: position-bootstrap | text-cluster bootstrap | texts improved of 6
+k1 A|x0                 vs A|-        -0.008  pos[-0.013,-0.004] txt[-0.011,-0.005] 0/6
+k1 A|tap4               vs A|-        -0.007  pos[-0.012,-0.002] txt[-0.011,-0.003] 1/6
+k1 A|B1                 vs A|-        -0.006  pos[-0.011,-0.001] txt[-0.011,-0.003] 1/6
+k1 A|tap22              vs A|-        -0.009  pos[-0.013,-0.006] txt[-0.010,-0.009] 0/6
+k1 A|B2^0               vs A|-        -0.009  pos[-0.012,-0.006] txt[-0.011,-0.007] 0/6
+k1 A|B2^1               vs A|-        -0.009  pos[-0.012,-0.006] txt[-0.009,-0.007] 1/6
+k1 A|B2^2               vs A|-        -0.008  pos[-0.011,-0.005] txt[-0.009,-0.007] 0/6
+k1 A|B3^0               vs A|-        -0.010  pos[-0.015,-0.007] txt[-0.013,-0.008] 0/6
+k1 A|B3^1               vs A|-        -0.009  pos[-0.013,-0.006] txt[-0.011,-0.007] 0/6
+k1 A|tap40              vs A|-        -0.007  pos[-0.010,-0.004] txt[-0.009,-0.005] 0/6
+k1 A|B3^2               vs A|-        -0.006  pos[-0.009,-0.003] txt[-0.009,-0.003] 0/6
+k1 A|f46                vs A|-        -0.003  pos[-0.005,-0.002] txt[-0.004,-0.002] 0/6
+k1 A|B4                 vs A|-        +0.002  pos[-0.002,+0.006] txt[-0.001,+0.004] 3/6
+k1 A|inc[4,22,40]       vs A|-        -0.018  pos[-0.024,-0.012] txt[-0.022,-0.014] 0/6
+k1 A|rh[x0,40,41,46]    vs A|-        -0.015  pos[-0.022,-0.009] txt[-0.021,-0.008] 0/6
+k1 A|-                  vs P|y        +0.090  pos[+0.066,+0.115] txt[+0.074,+0.110] 6/6
+k1 P|nx                 vs P|mean     +0.290  pos[+0.243,+0.337] txt[+0.217,+0.367] 6/6
+k1 P|y                  vs P|mean     +0.196  pos[+0.156,+0.239] txt[+0.133,+0.262] 6/6
+k1 P|tap40              vs P|y        -0.076  pos[-0.103,-0.051] txt[-0.155,-0.028] 0/6
+k1 P|B3^2               vs P|y        -0.051  pos[-0.075,-0.030] txt[-0.116,-0.008] 1/6
+k1 P|f46                vs P|y        -0.011  pos[-0.024,-0.000] txt[-0.031,+0.006] 2/6
+k1 P|x0                 vs P|y        -0.119  pos[-0.151,-0.088] txt[-0.141,-0.098] 0/6
+k1 P|tap4               vs P|y        -0.136  pos[-0.169,-0.101] txt[-0.208,-0.081] 0/6
+k2 A|x0                 vs A|-        -0.027  pos[-0.045,-0.010] txt[-0.053,-0.010] 0/6
+k2 A|tap4               vs A|-        +0.004  pos[-0.008,+0.016] txt[-0.011,+0.018] 3/6
+k2 A|B1                 vs A|-        +0.003  pos[-0.006,+0.013] txt[-0.007,+0.017] 3/6
+k2 A|tap22              vs A|-        -0.008  pos[-0.021,+0.005] txt[-0.021,+0.005] 3/6
+k2 A|B2^0               vs A|-        -0.004  pos[-0.017,+0.008] txt[-0.022,+0.013] 3/6
+k2 A|B2^1               vs A|-        -0.003  pos[-0.014,+0.009] txt[-0.017,+0.007] 4/6
+k2 A|B2^2               vs A|-        +0.001  pos[-0.012,+0.014] txt[-0.010,+0.008] 3/6
+k2 A|B3^0               vs A|-        +0.002  pos[-0.007,+0.012] txt[-0.005,+0.009] 3/6
+k2 A|B3^1               vs A|-        -0.005  pos[-0.017,+0.007] txt[-0.019,+0.008] 2/6
+k2 A|tap40              vs A|-        -0.001  pos[-0.010,+0.009] txt[-0.009,+0.011] 2/6
+k2 A|B3^2               vs A|-        -0.005  pos[-0.015,+0.005] txt[-0.017,+0.008] 2/6
+k2 A|f46                vs A|-        -0.001  pos[-0.012,+0.010] txt[-0.014,+0.012] 3/6
+k2 A|B4                 vs A|-        -0.007  pos[-0.016,+0.002] txt[-0.018,+0.001] 2/6
+k2 A|inc[4,22,40]       vs A|-        -0.000  pos[-0.013,+0.012] txt[-0.013,+0.009] 3/6
+k2 A|rh[x0,40,41,46]    vs A|-        -0.011  pos[-0.030,+0.007] txt[-0.031,+0.007] 2/6
+k2 A|-                  vs P|y        +0.039  pos[+0.020,+0.060] txt[+0.023,+0.064] 6/6
+k2 P|nx                 vs P|mean     +0.077  pos[+0.045,+0.109] txt[+0.025,+0.127] 5/6
+k2 P|y                  vs P|mean     +0.027  pos[+0.001,+0.054] txt[-0.001,+0.061] 5/6
+k2 P|tap40              vs P|y        +0.032  pos[+0.015,+0.051] txt[+0.012,+0.052] 5/6
+k2 P|B3^2               vs P|y        +0.034  pos[+0.014,+0.056] txt[+0.015,+0.050] 5/6
+k2 P|f46                vs P|y        +0.007  pos[-0.006,+0.020] txt[+0.001,+0.015] 4/6
+k2 P|x0                 vs P|y        -0.035  pos[-0.059,-0.012] txt[-0.071,-0.007] 1/6
+k2 P|tap4               vs P|y        +0.002  pos[-0.019,+0.023] txt[-0.022,+0.018] 3/6
+k3 A|x0                 vs A|-        +0.005  pos[-0.011,+0.021] txt[-0.010,+0.025] 4/6
+k3 A|tap4               vs A|-        +0.013  pos[-0.000,+0.028] txt[+0.000,+0.028] 4/6
+k3 A|B1                 vs A|-        +0.003  pos[-0.009,+0.015] txt[-0.008,+0.010] 4/6
+k3 A|tap22              vs A|-        +0.018  pos[-0.002,+0.038] txt[-0.011,+0.052] 4/6
+k3 A|B2^0               vs A|-        -0.005  pos[-0.020,+0.009] txt[-0.024,+0.011] 3/6
+k3 A|B2^1               vs A|-        +0.013  pos[-0.000,+0.029] txt[-0.011,+0.041] 4/6
+k3 A|B2^2               vs A|-        +0.001  pos[-0.020,+0.022] txt[-0.024,+0.023] 2/6
+k3 A|B3^0               vs A|-        +0.018  pos[+0.001,+0.038] txt[-0.006,+0.051] 4/6
+k3 A|B3^1               vs A|-        +0.010  pos[-0.004,+0.025] txt[-0.005,+0.023] 5/6
+k3 A|tap40              vs A|-        +0.023  pos[+0.004,+0.043] txt[+0.004,+0.041] 5/6
+k3 A|B3^2               vs A|-        +0.016  pos[-0.002,+0.034] txt[-0.009,+0.039] 4/6
+k3 A|f46                vs A|-        +0.005  pos[-0.006,+0.017] txt[-0.010,+0.016] 4/6
+k3 A|B4                 vs A|-        +0.007  pos[-0.001,+0.017] txt[-0.010,+0.021] 4/6
+k3 A|inc[4,22,40]       vs A|-        +0.021  pos[+0.004,+0.039] txt[-0.004,+0.050] 4/6
+k3 A|rh[x0,40,41,46]    vs A|-        +0.028  pos[+0.009,+0.047] txt[+0.000,+0.053] 4/6
+k3 A|-                  vs P|y        -0.008  pos[-0.030,+0.015] txt[-0.032,+0.020] 2/6
+k3 P|nx                 vs P|mean     -0.007  pos[-0.023,+0.008] txt[-0.034,+0.013] 4/6
+k3 P|y                  vs P|mean     +0.012  pos[-0.007,+0.031] txt[-0.008,+0.027] 4/6
+k3 P|tap40              vs P|y        +0.017  pos[-0.002,+0.038] txt[+0.006,+0.039] 5/6
+k3 P|B3^2               vs P|y        +0.015  pos[-0.006,+0.036] txt[-0.001,+0.037] 4/6
+k3 P|f46                vs P|y        +0.019  pos[+0.003,+0.038] txt[+0.007,+0.033] 5/6
+k3 P|x0                 vs P|y        +0.008  pos[-0.015,+0.032] txt[-0.017,+0.043] 4/6
+k3 P|tap4               vs P|y        +0.003  pos[-0.023,+0.028] txt[-0.016,+0.033] 4/6
+k4 A|x0                 vs A|-        -0.005  pos[-0.020,+0.009] txt[-0.015,+0.006] 2/6
+k4 A|tap4               vs A|-        -0.011  pos[-0.029,+0.006] txt[-0.027,+0.011] 3/6
+k4 A|B1                 vs A|-        -0.006  pos[-0.019,+0.007] txt[-0.023,+0.010] 2/6
+k4 A|tap22              vs A|-        -0.014  pos[-0.030,+0.001] txt[-0.050,+0.014] 2/6
+k4 A|B2^0               vs A|-        -0.026  pos[-0.045,-0.008] txt[-0.074,+0.005] 2/6
+k4 A|B2^1               vs A|-        -0.016  pos[-0.035,+0.003] txt[-0.055,+0.019] 4/6
+k4 A|B2^2               vs A|-        -0.027  pos[-0.045,-0.008] txt[-0.069,+0.004] 2/6
+k4 A|B3^0               vs A|-        -0.019  pos[-0.036,-0.004] txt[-0.061,+0.007] 3/6
+k4 A|B3^1               vs A|-        -0.009  pos[-0.027,+0.009] txt[-0.051,+0.027] 3/6
+k4 A|tap40              vs A|-        -0.017  pos[-0.034,-0.001] txt[-0.050,+0.013] 2/6
+k4 A|B3^2               vs A|-        -0.011  pos[-0.027,+0.003] txt[-0.036,+0.011] 2/6
+k4 A|f46                vs A|-        -0.014  pos[-0.026,-0.003] txt[-0.026,-0.001] 2/6
+k4 A|B4                 vs A|-        -0.011  pos[-0.023,-0.000] txt[-0.024,+0.002] 2/6
+k4 A|inc[4,22,40]       vs A|-        -0.009  pos[-0.024,+0.005] txt[-0.020,+0.007] 2/6
+k4 A|rh[x0,40,41,46]    vs A|-        -0.004  pos[-0.018,+0.009] txt[-0.014,+0.009] 2/6
+k4 A|-                  vs P|y        +0.031  pos[+0.011,+0.053] txt[+0.011,+0.055] 5/6
+k4 P|nx                 vs P|mean     +0.054  pos[+0.025,+0.084] txt[+0.004,+0.120] 5/6
+k4 P|y                  vs P|mean     +0.009  pos[-0.012,+0.029] txt[-0.015,+0.046] 3/6
+k4 P|tap40              vs P|y        -0.006  pos[-0.026,+0.014] txt[-0.032,+0.016] 3/6
+k4 P|B3^2               vs P|y        +0.010  pos[-0.009,+0.031] txt[-0.007,+0.031] 4/6
+k4 P|f46                vs P|y        -0.003  pos[-0.014,+0.007] txt[-0.012,+0.003] 2/6
+k4 P|x0                 vs P|y        +0.002  pos[-0.015,+0.021] txt[-0.022,+0.021] 4/6
+k4 P|tap4               vs P|y        -0.002  pos[-0.022,+0.020] txt[-0.042,+0.023] 5/6
+k1 L|x0                 vs L|-        -0.460  pos[-0.510,-0.409] txt[-0.541,-0.357] 0/6
+k1 L|tap4               vs L|-        -0.459  pos[-0.513,-0.408] txt[-0.534,-0.362] 0/6
+k1 L|tap22              vs L|-        -0.470  pos[-0.523,-0.418] txt[-0.548,-0.367] 0/6
+k1 L|tap40              vs L|-        -0.442  pos[-0.491,-0.392] txt[-0.513,-0.347] 0/6
+k1 L|B3^2               vs L|-        -0.412  pos[-0.459,-0.365] txt[-0.470,-0.342] 0/6
+k1 L|f46                vs L|-        -0.427  pos[-0.477,-0.378] txt[-0.499,-0.341] 0/6
+k1 L|B4                 vs L|-        -0.411  pos[-0.457,-0.362] txt[-0.474,-0.325] 0/6
+k1 L|y                  vs L|-        -0.406  pos[-0.451,-0.359] txt[-0.486,-0.290] 0/6
+k1 L|inc[4,22,40]       vs L|-        -0.452  pos[-0.503,-0.402] txt[-0.525,-0.359] 0/6
+k1 L|rh[x0,40,41,46]    vs L|-        -0.444  pos[-0.493,-0.395] txt[-0.517,-0.355] 0/6
+k2 L|x0                 vs L|-        -0.052  pos[-0.083,-0.022] txt[-0.077,-0.030] 0/6
+k2 L|tap4               vs L|-        -0.018  pos[-0.051,+0.017] txt[-0.037,-0.001] 3/6
+k2 L|tap22              vs L|-        -0.041  pos[-0.070,-0.011] txt[-0.061,-0.020] 1/6
+k2 L|tap40              vs L|-        +0.016  pos[-0.020,+0.054] txt[-0.021,+0.052] 3/6
+k2 L|B3^2               vs L|-        +0.016  pos[-0.022,+0.054] txt[-0.028,+0.059] 4/6
+k2 L|f46                vs L|-        -0.010  pos[-0.043,+0.024] txt[-0.039,+0.026] 4/6
+k2 L|B4                 vs L|-        -0.003  pos[-0.036,+0.028] txt[-0.034,+0.028] 4/6
+k2 L|y                  vs L|-        -0.010  pos[-0.042,+0.022] txt[-0.036,+0.018] 2/6
+k2 L|inc[4,22,40]       vs L|-        -0.002  pos[-0.036,+0.033] txt[-0.030,+0.031] 3/6
+k2 L|rh[x0,40,41,46]    vs L|-        -0.003  pos[-0.037,+0.033] txt[-0.021,+0.017] 4/6
+
+== lambdas chosen (A family, k=2)
+A|- [0.01, 10.0, 0.31622776601683794, 3.1622776601683795, 3.1622776601683795, 1.0]
+A|tap40 [0.1, 3.1622776601683795, 1.0, 3.1622776601683795, 3.1622776601683795, 1.0]
+A|B3^2 [0.03162277660168379, 3.1622776601683795, 1.0, 3.1622776601683795, 3.1622776601683795, 0.31622776601683794]
+A|x0 [1.0, 10.0, 0.1, 10.0, 1.0, 0.31622776601683794]
+A|tap4 [0.1, 10.0, 0.1, 3.1622776601683795, 0.1, 0.31622776601683794]
+
+== L family: fraction of folds where lambda=inf (no correction) was chosen
+L|- 1 1.0
+L|- 2 1.0
+L|B1 1 0.0
+L|B1 2 0.0
+L|B2^0 1 0.0
+L|B2^0 2 0.16666666666666666
+L|B2^1 1 0.0
+L|B2^1 2 0.0
+L|B2^2 1 0.0
+L|B2^2 2 0.16666666666666666
+L|B3^0 1 0.0
+L|B3^0 2 0.0
+L|B3^1 1 0.0
+L|B3^1 2 0.0
+L|B3^2 1 0.0
+L|B3^2 2 0.0
+L|B4 1 0.0
+L|B4 2 0.0
+L|f46 1 0.0
+L|f46 2 0.0
+L|inc[4,22,40] 1 0.0
+L|inc[4,22,40] 2 0.0
+L|rh[x0,40,41,46] 1 0.0
+L|rh[x0,40,41,46] 2 0.0
+L|tap22 1 0.16666666666666666
+L|tap22 2 0.0
+L|tap4 1 0.0
+L|tap4 2 0.0
+L|tap40 1 0.0
+L|tap40 2 0.0
+L|x0 1 0.0
+L|x0 2 0.0
+L|y 1 0.0
+L|y 2 0.0
+
+== t5 copy span: n second-copy positions 9 of 34
+P|mean               k1 first 0.086 second 0.031 | k2 first 0.081 second 0.050 | k3 first 0.083 second 0.043 | k4 first 0.094 second 0.042
+P|y                  k1 first 0.314 second 0.343 | k2 first 0.142 second 0.163 | k3 first 0.065 second 0.051 | k4 first 0.091 second 0.052
+A|-                  k1 first 0.464 second 0.358 | k2 first 0.185 second 0.183 | k3 first 0.116 second 0.094 | k4 first 0.110 second 0.049
+A|tap40              k1 first 0.462 second 0.353 | k2 first 0.179 second 0.170 | k3 first 0.098 second 0.050 | k4 first 0.098 second 0.047
+A|B3^2               k1 first 0.464 second 0.353 | k2 first 0.176 second 0.180 | k3 first 0.094 second 0.049 | k4 first 0.098 second 0.041
+A|f46                k1 first 0.461 second 0.353 | k2 first 0.176 second 0.184 | k3 first 0.092 second 0.049 | k4 first 0.092 second 0.045
+A|x0                 k1 first 0.459 second 0.357 | k2 first 0.153 second 0.203 | k3 first 0.096 second 0.062 | k4 first 0.078 second 0.040
+A|tap4               k1 first 0.458 second 0.350 | k2 first 0.151 second 0.171 | k3 first 0.109 second 0.099 | k4 first 0.119 second 0.059
+A|inc[4,22,40]       k1 first 0.454 second 0.346 | k2 first 0.176 second 0.167 | k3 first 0.094 second 0.042 | k4 first 0.103 second 0.045
+A|rh[x0,40,41,46]    k1 first 0.459 second 0.350 | k2 first 0.181 second 0.182 | k3 first 0.100 second 0.042 | k4 first 0.085 second 0.038
+L|-                  k1 first 0.635 second 0.889 | k2 first 0.135 second 0.219
+L|tap40              k1 first 0.343 second 0.294 | k2 first 0.151 second 0.078

@@ -21,6 +21,7 @@
 | 13 | [Layers 1 to 4](13-layers-1-4.md) | the (B, P) state, depth mix over [x0, P], P accumulating |
 | 14 | [Full pass](14-full-pass.md) | all 48 visits + head; per-token predictions, logit lens, loop controllers |
 | 15 | [Design choices](15-design-choices.md) | why each choice, second-order effects, repo findings, references |
+| 16 | [Loop and drafter states](16-loop-states.md) | which hidden states matter, measured over 6 texts |
 
 ![layer 0 dataflow](img/15-flow-1.png)
 

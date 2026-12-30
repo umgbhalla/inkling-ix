@@ -18,6 +18,7 @@
 | 10 | [Mix and router](10-mix-router.md) | attn conv → depth mix [x0, A] → top 8 of 128 |
 | 11 | [Experts and residual](11-experts-residual.md) | what an expert is, NVFP4, SwiGLU, B = [x0], P = A + F |
 | 12 | [Precompute ideas](12-precompute.md) | table by id for layer 0 |
+| 13 | [Layers 1 to 4](13-layers-1-4.md) | the (B, P) state, depth mix over [x0, P], P accumulating |
 
 ![layer 0 dataflow](img/15-flow-1.png)
 

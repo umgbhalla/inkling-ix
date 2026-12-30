@@ -17,12 +17,11 @@ func run(_ name: String, _ c: Float, _ slices: Range<UInt64>, _ label: String) {
         gpu += cb.gpuEndTime - cb.gpuStartTime
         if gpu > 1.5 { usleep(1_500_000); gpu = 0 }
     }
-    print("\(label): \(UInt64(slices.count) * UInt64(n)) values, \(o[0]) differ, exponent fields \(o[1])...\(o[2]), plain x*r differs \(o[3])")
+    print("\(label): \(UInt64(slices.count) * UInt64(n)) values, \(o[0]) differ, exponent fields \(o[1])...\(o[2])" + (name == "shared_random" ? ", \(o[3]) with x * r alone" : ""))
 }
 run("constant_all", Float(5).squareRoot(), 0..<64, "x / sqrt(5)")
 run("constant_all", 3, 0..<64, "x / 3")
 run("constant_all", Float(128).squareRoot(), 0..<64, "x / sqrt(128)")
 run("constant_all", 25, 0..<64, "x / 25")
-run("constant_all", 48, 0..<64, "x / 48")
+run("constant_all", 6, 0..<64, "x / 6")
 run("shared_random", 0, 0..<64, "x / z")
-run("reciprocal_all", 0, 15..<32, "1 / b from 2^-7 up")

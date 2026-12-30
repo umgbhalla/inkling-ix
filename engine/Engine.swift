@@ -339,12 +339,8 @@ final class Engine {
     func at(_ name: String, _ floats: Int = 0) -> Ref { (scratch, arena.offsets[name]! + floats * 4) }
     private func slot(_ i: Int) -> Ref { at("R", i * H) }
     private func weight(_ name: String, _ bytes: Int = 0) -> Ref { (w.buffer, w[name] + bytes) }
-    /// A query of the residual mix, divided by sqrt(H) once and for all.
-    private func query(_ name: String, _ bytes: Int = 0) -> Ref {
-        if ProcessInfo.processInfo.environment["LAB_Q48"] == nil && (form == 0 || labRaw) { return weight(name, bytes) }
-        return (queries, queryOffsets[name]! + bytes)
-    }
-    let labRaw = ProcessInfo.processInfo.environment["LAB_ONLY"].map { !$0.contains("attn_res") } ?? false  // LAB
+    /// A query of the residual mix, already divided by sqrt(H).
+    private func query(_ name: String, _ bytes: Int = 0) -> Ref { (queries, queryOffsets[name]! + bytes) }
 
     // MARK: encoding helpers
 
@@ -441,12 +437,10 @@ final class Engine {
         enc.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
                                  threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
-    private let labWidths = Dictionary(uniqueKeysWithValues: (ProcessInfo.processInfo.environment["LAB_W"] ?? "").split(separator: ",").map { let p = $0.split(separator: "="); return (String(p[0]), Int(p[1])!) })
-    private func spread(_ kernel: String) -> Int { form == 1 ? labWidths[kernel] ?? 256 : 256 }  // LAB
     private func each<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int) {
         forEachToken(kernel, buffers, args) {
             enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
-                                threadsPerThreadgroup: MTLSize(width: min(n, spread(kernel)), height: 1, depth: 1))
+                                threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
         }
     }
     /// Dispatch one grid row per token. With a group width, n counts
@@ -457,7 +451,7 @@ final class Engine {
             if pipes[batch] != nil {
                 bind(batch, buffers, UInt32(arena.size / 4), token: active.lowerBound)
                 let grid = MTLSize(width: n, height: active.count, depth: 1)
-                let size = MTLSize(width: width ?? min(n, spread(kernel)), height: 1, depth: 1)
+                let size = MTLSize(width: width ?? min(n, 256), height: 1, depth: 1)
                 if width != nil { enc.dispatchThreadgroups(grid, threadsPerThreadgroup: size) }
                 else { enc.dispatchThreads(grid, threadsPerThreadgroup: size) }
                 return
@@ -469,7 +463,7 @@ final class Engine {
     private func threads<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, token t: Int) {
         bind(kernel, buffers, args, token: t)
         enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
-                            threadsPerThreadgroup: MTLSize(width: min(n, spread(kernel)), height: 1, depth: 1))
+                            threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
     }
     private func indirect<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ grid: Ref, by threads: Int) {
         bind(kernel, buffers, args, token: active.lowerBound)
@@ -1380,17 +1374,6 @@ final class Engine {
     func finalState(_ t: Int) -> Slice<UnsafeBufferPointer<Float>> {
         let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
-    }
-    var arenaBytes: Int { arena.size }  // LAB
-    var sets: [[String: MTLComputePipelineState]] = [[:], [:]]
-    var form = 1 { didSet { pipes = sets[form] } }
-    func lab(_ old: String) {
-        sets[1] = pipes
-        let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: old))
-        for name in pipes.keys where lib.functionNames.contains(name) { sets[0][name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!) }
-        if let only = ProcessInfo.processInfo.environment["LAB_ONLY"]?.split(separator: ",").map(String.init) {
-            for name in pipes.keys where !only.contains(name) { if let p = sets[0][name] { sets[1][name] = p } }
-        }
     }
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
 }

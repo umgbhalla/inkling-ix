@@ -1,0 +1,6 @@
+x / sqrt(5): 4294967296 values, 12742322 differ, exponent fields 2...25
+x / 3: 4294967296 values, 123032888 differ, exponent fields 2...24
+x / sqrt(128): 4294967296 values, 139726992 differ, exponent fields 4...25
+x / 25: 4294967296 values, 87017862 differ, exponent fields 5...25
+x / 6: 4294967296 values, 117440484 differ, exponent fields 3...24
+x / z: 4294967296 values, 0 differ, exponent fields 999...0, 1163441683 with x * r alone

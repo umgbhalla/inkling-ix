@@ -76,7 +76,7 @@ inline void quant_nvfp4_row(device const float *x, device float *y,
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float amax = simd_max(lane < groups ? peaks[lane] : 0.0f);
     float enc = amax > 0 ? 1536.0f / amax : 0.0f;
-    float s6 = e4m3(divide(peak * enc, 6.0f, 1.0f / 6.0f)), s4 = e4m3(peak * enc * 0.25f);
+    float s6 = e4m3(divide(peak * enc, 6.0f)), s4 = e4m3(peak * enc * 0.25f);
     float q6[16], q4[16], err6 = 0, err4 = 0;
     for (uint i = 0; i < 16; i++) {
         float v = in[i] * enc;
@@ -149,7 +149,6 @@ kernel void expert_nvfp4(device const uint *codes [[buffer(0)]], device const uc
                          device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
                          device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
                          device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
-                         device const float *fp8 [[buffer(8)]],
                          uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     uint out = group * 4 + tid / 8, lane = tid % 8;
     uint slot = out / H, e = ids[slot], words = a.cols / 8;
@@ -182,7 +181,6 @@ kernel void expert_nvfp4(device const uint *codes [[buffer(0)]], device const uc
 kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const uchar *scales [[buffer(1)]],
                          device const uint *ids [[buffer(4)]], device const float4 *x [[buffer(5)]],
                          device float *y [[buffer(6)]], constant ExpertArgs &a [[buffer(7)]],
-                         device const float *fp8 [[buffer(8)]],
                          uint group [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     uint out = group * 4 + tid / 8, lane = tid % 8;
     uint slot = out / H, blocks = a.cols / 16;
@@ -193,9 +191,7 @@ kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const 
     float sum = 0;
     for (uint b = lane; b < blocks; b += 8) {
         float scale = mxfp8_scale(s[b / 2]);
-        UNROLL for (uint i = b * 4; i < b * 4 + 4; i++) {
-            sum = chain(sum, in[i], float4(fp8_raw(w[i])) * scale);
-        }
+        UNROLL for (uint i = b * 4; i < b * 4 + 4; i++) sum = chain(sum, in[i], float4(fp8_raw(w[i])) * scale);
     }
     threadgroup float part[32];
     part[tid] = sum;
@@ -211,7 +207,7 @@ kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const 
 inline void swiglu_row(device const float *h, device const float *gamma,
                        device float *act, uint i) {
     float g = h[2 * i], u = h[2 * i + 1];
-    act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(divide(u, 25.0f, 1.0f / 25.0f)) * gamma[i / 1152]);
+    act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(divide(u, 25.0f)) * gamma[i / 1152]);
 }
 kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
                    device float *act [[buffer(2)]], uint i [[thread_position_in_grid]]) {
@@ -389,6 +385,7 @@ struct TileArgs { uint cols, perSlot, stride; };
 
 // THIN_ROWS rows, eight chains per row, two rows per thread. A thread loads each input once for both of its rows
 // and decodes each weight once for all actual users.
+// Here the table of FP8 values beats the shift that the other expert kernels use [M].
 template <uint USERS, bool NVFP4>
 inline void thin_rows(device const uint *codes, device const uchar *scales,
                       device const float *amax, device const float *denom,

@@ -127,8 +127,8 @@ kernel void attention_matrix(device const float4 *q [[buffer(0)]],
         float2 e = (partial[0][ct][lane] + partial[2][ct][lane])
                  + (partial[1][ct][lane] + partial[3][ct][lane]);
         uint d0 = ct * 8 + col0, d1 = ct * 8 + col1;
-        float o0 = divide(e.x, z, 1.0f / z) * open;
-        float o1 = divide(e.y, z, 1.0f / z) * open;
+        float o0 = divide(e.x, z) * open;
+        float o1 = divide(e.y, z) * open;
         of[base + d0] = bf(o0 * sigmoid(gf[base + d0]));
         of[base + d1] = bf(o1 * sigmoid(gf[base + d1]));
     }

@@ -150,9 +150,9 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
         ACC3(0, x0) ACC3(1, x1) ACC3(2, x2) ACC3(3, x3) ACC3(4, x4)
 #undef ACC3
         for (uint i = 0; i < 3; i++) {
-            out[c[i]] = divide(o0[i], zS.x, 1.0f / zS.x);
-            out[H + c[i]] = divide(o1[i], zS.y, 1.0f / zS.y);
-            out[2 * H + c[i]] = divide(o2[i], zS.z, 1.0f / zS.z);
+            out[c[i]] = divide(o0[i], zS.x);
+            out[H + c[i]] = divide(o1[i], zS.y);
+            out[2 * H + c[i]] = divide(o2[i], zS.z);
         }
     } else if (two) {
         float3 o0 = 0, o1 = 0;
@@ -160,7 +160,7 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
         ACC2(0, x0) ACC2(1, x1) ACC2(2, x2) ACC2(3, x3) ACC2(4, x4)
 #undef ACC2
         for (uint i = 0; i < 3; i++) {
-            float2 v = float2(divide(o0[i], zS.x, 1.0f / zS.x), divide(o1[i], zS.y, 1.0f / zS.y));
+            float2 v = float2(divide(o0[i], zS.x), divide(o1[i], zS.y));
             out[c[i]] = v.x;
             out[H + c[i]] = v.y;
             if (Messages) messages[c[i]] = v;
@@ -170,7 +170,7 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
 #define ACC1(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
         ACC1(0, x0) ACC1(1, x1) ACC1(2, x2) ACC1(3, x3) ACC1(4, x4)
 #undef ACC1
-        for (uint i = 0; i < 3; i++) out[c[i]] = divide(o0[i], zS.x, 1.0f / zS.x);
+        for (uint i = 0; i < 3; i++) out[c[i]] = divide(o0[i], zS.x);
     }
 }
 
@@ -371,9 +371,9 @@ inline void mix_single(device const float *R, device const float *Q, constant Re
 #define ACCN(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
     ACCN(0, x0) ACCN(1, x1) ACCN(2, x2) ACCN(3, x3) ACCN(4, x4)
 #undef ACCN
-    uS[c.x] = divide(o0.x, zS, 1.0f / zS);
-    uS[c.y] = divide(o0.y, zS, 1.0f / zS);
-    uS[c.z] = divide(o0.z, zS, 1.0f / zS);
+    uS[c.x] = divide(o0.x, zS);
+    uS[c.y] = divide(o0.y, zS);
+    uS[c.z] = divide(o0.z, zS);
 }
 
 kernel void attn_res_norm(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],

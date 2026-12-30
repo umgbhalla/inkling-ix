@@ -1,7 +1,5 @@
 // Is the cheap division equal to x / c in every bit? Constants: every float. Shared divisors: random pairs.
-#include <metal_stdlib>
-using namespace metal;
-#include "divide.h"
+#include "../../engine/kernels/common.h"
 struct Args { uint base; float c; };
 kernel void constant_all(device atomic_uint *out [[buffer(0)]], constant Args &a [[buffer(1)]], uint i [[thread_position_in_grid]]) {
     uint bits = a.base + i;
@@ -26,15 +24,4 @@ kernel void shared_random(device atomic_uint *out [[buffer(0)]], constant Args &
     uint want = as_type<uint>(x / z), got = as_type<uint>(divide(x, z, r));
     if (want != got) atomic_fetch_add_explicit(&out[0], 1, memory_order_relaxed);
     if (want != as_type<uint>(x * r)) atomic_fetch_add_explicit(&out[3], 1, memory_order_relaxed);
-}
-// 1 / b for every float from 1 up
-kernel void reciprocal_all(device atomic_uint *out [[buffer(0)]], constant Args &a [[buffer(1)]], uint i [[thread_position_in_grid]]) {
-    float b = as_type<float>(a.base + i);
-    if (!isfinite(b)) return;
-    if (as_type<uint>(1.0f / b) != as_type<uint>(reciprocal(b))) {
-        atomic_fetch_add_explicit(&out[0], 1, memory_order_relaxed);
-        uint e = ((a.base + i) >> 23) & 255;
-        atomic_fetch_min_explicit(&out[1], e, memory_order_relaxed);
-        atomic_fetch_max_explicit(&out[2], e, memory_order_relaxed);
-    }
 }

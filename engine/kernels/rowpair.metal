@@ -9,7 +9,7 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
                         device const float *amax [[buffer(2)]], device const float *denom [[buffer(3)]],
                         device const Tile *tiles [[buffer(4)]], device const float *x [[buffer(5)]],
                         device float *y [[buffer(6)]], constant TileArgs &a [[buffer(7)]],
-                        device const float *fp8 [[buffer(8)]], uint2 group [[threadgroup_position_in_grid]],
+                        uint2 group [[threadgroup_position_in_grid]],
                         uint lane [[thread_index_in_simdgroup]], uint p [[simdgroup_index_in_threadgroup]]) {
     device const Tile &tile = tiles[group.y];
     // Adjacent NVFP4 chains share a scale for 16 columns. Each SIMD
@@ -74,19 +74,19 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
 template [[host_name("rowpair_nvfp4_16_scale")]] kernel void rowpair<16, true>(
     device const uchar *, device const uchar *, device const float *, device const float *,
     device const Tile *, device const float *, device float *, constant TileArgs &,
-    device const float *, uint2, uint, uint);
+    uint2, uint, uint);
 
 template [[host_name("rowpair_mxfp8_16")]] kernel void rowpair<16, false>(
     device const uchar *, device const uchar *, device const float *, device const float *,
     device const Tile *, device const float *, device float *, constant TileArgs &,
-    device const float *, uint2, uint, uint);
+    uint2, uint, uint);
 
 template [[host_name("rowpair_nvfp4_8_scale")]] kernel void rowpair<8, true>(
     device const uchar *, device const uchar *, device const float *, device const float *,
     device const Tile *, device const float *, device float *, constant TileArgs &,
-    device const float *, uint2, uint, uint);
+    uint2, uint, uint);
 
 template [[host_name("rowpair_mxfp8_8")]] kernel void rowpair<8, false>(
     device const uchar *, device const uchar *, device const float *, device const float *,
     device const Tile *, device const float *, device float *, constant TileArgs &,
-    device const float *, uint2, uint, uint);
+    uint2, uint, uint);

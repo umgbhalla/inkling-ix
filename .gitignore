@@ -13,6 +13,7 @@ __pycache__/
 probes/.bin/
 /probes/megakernel/**/build/
 /probes/flame/**/build/
+/probes/fold/build/
 /probes/megakernel/ix-astra/gate
 /probes/megakernel/ix-astra/chains/chains
 /probes/megakernel/ix-astra/swiglu/pair

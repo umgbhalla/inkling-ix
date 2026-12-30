@@ -26,9 +26,10 @@ template <typename T> inline T divide(T x, float c, float r) {
     return copysign(fma(fma(T(-c), q, x), T(r), q), x);
 }
 constant float ROOT5 = 2.2360679775f, ROOT128 = 11.313708499f;
-template <typename T> inline T by_root5(T x) { return divide(x, ROOT5, 1.0f / ROOT5); }
-template <typename T> inline T by3(T x) { return divide(x, 3.0f, 1.0f / 3.0f); }
-inline float by_root128(float x) { return divide(x, ROOT128, 1.0f / ROOT128); }
+template <typename T> inline T divide(T x, float c) { return divide(x, c, 1.0f / c); }
+template <typename T> inline T by_root5(T x) { return divide(x, ROOT5); }
+template <typename T> inline T by3(T x) { return divide(x, 3.0f); }
+inline float by_root128(float x) { return divide(x, ROOT128); }
 inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
 
 // The low nibbles of two 16-bit words give halves scaled by 2^-14 [S].

@@ -249,3 +249,16 @@ original loop.
   rsqrt and softmax serially (removing `rS/eS` and one barrier): hash-equal but clearly slower —
   res2 0.826-0.888x, res3 0.808-0.850x, norm 0.911-0.918x (`METAL-perf2-attnres-1bar`); kept
   parallel per-source reduction + barrier.
+
+## Folding sweep: what gained nothing [M]
+
+Paired steps in one process at position 1,160, both orders, same bits everywhere. The same library against itself
+(`FL-fold-same-1`, 256 pairs a run) gave -0.08 / -0.08 and +0.15 / +0.06 ms, so one run of one token cannot show less than about 0.15 ms.
+
+- **FP8 by shift in the expert kernels for two to four users**: check of 8 0.12 to 0.28 ms slower (NVFP4) and 0.08 to 0.20 slower (MXFP8)
+  (`FL-fold-thin-nv-8`, `FL-fold-thin-mx-8`). They keep the table. The kernels for one user and for eight or more gain.
+- **1 / (1 + exp(-x)) from a fast guess and two corrections**: -0.13 to +0.04 ms per token, -0.02 to +0.08 per check of 8 (`FL-fold-sigmoid-*`).
+- **Router with four neighbouring experts per lane, no arrays** (from ix-metal): -0.17 to +0.18 ms per token, mixed at 4 and 8 (`FL-fold-route-*`).
+- **Threadgroups of 64 instead of 256** in controller_up: -0.08 to +0.00 ms per token. In epilogue and swiglu: -0.04 to +0.05 (`FL-fold-w-ctl64b`, `FL-fold-w-rest64`).
+- **E4M3 rounding by adding a large float** (from ix-astra) is kept because it is simpler. Alone it is within the noise at one token
+  (-0.01 to +0.10, `FL-fold-quant-1b`) and small at 8 and 512 (0.04 to 0.15 and 0.08 to 0.55).

@@ -191,7 +191,7 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
     acc = 0;
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
-    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
@@ -319,7 +319,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     UNROLL for (uint m = 0; m < 3; m++) {
         uint h = h0 + m;
         float open = sigmoid((m == 0 ? top0 : m == 1 ? top1 : top2) + log(zsum[m]) - sink[off + h]);
-        float4 g4 = gate[off / 4 + h * 32 + lane], o = divide(asum[m], zsum[m], 1.0f / zsum[m]) * open;
+        float4 g4 = gate[off / 4 + h * 32 + lane], o = divide(asum[m], zsum[m]) * open;
         out[off / 4 + h * 32 + lane] = float4(bf(o.x * sigmoid(g4.x)), bf(o.y * sigmoid(g4.y)),
                                               bf(o.z * sigmoid(g4.z)), bf(o.w * sigmoid(g4.w)));
     }
@@ -531,10 +531,10 @@ kernel void attention_one(
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
     if (!ApplyGate) {
-        out[head * 32 + lane] = divide(acc, z, 1.0f / z) * open;
+        out[head * 32 + lane] = divide(acc, z) * open;
         return;
     }
-    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }

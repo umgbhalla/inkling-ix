@@ -250,7 +250,7 @@ kernel void attention_join(device const float *ptop [[buffer(0)]], device const 
         acc = fma(pacc[(head * blocks + b) * 32 + lane], float4(f), acc);
     }
     float open = sigmoid(top + log(z) - sink[head]);
-    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }

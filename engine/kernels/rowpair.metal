@@ -19,7 +19,7 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
     uint r = lane % 8 / 2 + lane / 16 * 4, k = lane % 2 * 2 + lane / 8 % 2 * 4;
     uint first = group.x * 32 + r, rowBytes = NVFP4 ? a.cols / 2 : a.cols, rowScales = a.cols / (NVFP4 ? 16 : 32);
     ulong row = ulong(tile.expert) * H + first;
-    float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
+    float outer = NVFP4 ? nvfp4_outer(amax[tile.expert], denom[0]) : 1;
     device const uchar *w = codes + row * rowBytes + (NVFP4 ? k / 2 : k), *s = scales + row * rowScales;
     // The input matrix has columns as rows: this lane holds column c + r of users k and k + 1.
     device const float *in[U][2];
@@ -40,7 +40,7 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
                 mine(u[d][j]) = float2(in[j][0][c + d * 8], in[j][1][c + d * 8]);
             UNROLL for (uint i = 0; i < 4; i++) {
                 uchar scaleCode = s[i * 8 * rowScales + c / (2 * BLOCK)];
-                float scale = NVFP4 ? nvfp4_scale(fp8[scaleCode], outer) : as_type<float>(uint(scaleCode) << 23);
+                float scale = NVFP4 ? nvfp4_scale(scaleCode, outer) : mxfp8_scale(scaleCode);
                 UNROLL for (uint d = 0; d < CHAINS; d++) {
                     simdgroup_float8x8 v;
                     if (NVFP4) {
@@ -48,7 +48,7 @@ kernel void rowpair(device const uchar *codes [[buffer(0)]], device const uchar 
                         mine(v) = e2m1_raw(code | code << 12) * scale;
                     } else {
                         device const uchar *code = w + i * 8 * rowBytes + c;
-                        mine(v) = float2(fp8[code[0]], fp8[code[1]]) * scale;
+                        mine(v) = float2(fp8_raw(uchar2(code[0], code[1]))) * scale;
                     }
                     UNROLL for (uint j = 0; j < U; j++)
                         simdgroup_multiply_accumulate(part[d][i][j], v, u[d][j], part[d][i][j]);

@@ -93,7 +93,7 @@ kernel void attention_team(device const float4 *q [[buffer(0)]], device const us
     }
     if (part != 0) return;
     float open = sigmoid(all + log(zsum) - sink[off + mine]);
-    float4 g = gate[off / 4 + mine * 32 + lane], o = asum / zsum * open;
+    float4 g = gate[off / 4 + mine * 32 + lane], o = divide(asum, zsum, 1.0f / zsum) * open;
     out[off / 4 + mine * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                              bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }

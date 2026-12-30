@@ -19,16 +19,31 @@ inline ushort bf_bits(float x) {  // nearest-even to bf16
     return ushort((u + 0x7FFFu + ((u >> 16) & 1u)) >> 16);
 }
 inline float bf(float x) { return widen(bf_bits(x)); }
+// x / c with r = 1 / c: a guess, its exact remainder, one correction. Same bits as x / c unless |x| is below about 2^-100,
+// where the remainder underflows (probes/fold tries every float). The sign of a zero is kept.
+template <typename T> inline T divide(T x, float c, float r) {
+    T q = x * r;
+    return copysign(fma(fma(T(-c), q, x), T(r), q), x);
+}
+constant float ROOT5 = 2.2360679775f, ROOT128 = 11.313708499f;
+template <typename T> inline T by_root5(T x) { return divide(x, ROOT5, 1.0f / ROOT5); }
+template <typename T> inline T by3(T x) { return divide(x, 3.0f, 1.0f / 3.0f); }
+inline float by_root128(float x) { return divide(x, ROOT128, 1.0f / ROOT128); }
 inline float sigmoid(float x) { return 1.0f / (1.0f + exp(-x)); }
 
 // The low nibbles of two 16-bit words give halves scaled by 2^-14 [S].
-// Moving the compensating 2^14 to the rounded scale changes only its exponent
-// for the model's range, so the final product rounds to the same bits.
 inline float2 e2m1_raw(uint pair) {
     uint bits = ((pair & 0x00070007u) << 9) | ((pair & 0x00080008u) << 12);
     return float2(as_type<half2>(bits));
 }
-inline float nvfp4_scale(float block, float outer) { return (block * outer) * 0x1p14f; }
+// An FP8 byte (E4M3) is a half scaled by 2^-8 once its seven magnitude bits move up by 7, zero and subnormals included [S].
+inline half4 fp8_raw(uchar4 b) { ushort4 u = ushort4(b); return as_type<half4>(ushort4((u & 127) << 7 | (u & 128) << 8)); }
+inline half2 fp8_raw(uchar2 b) { ushort2 u = ushort2(b); return as_type<half2>(ushort2((u & 127) << 7 | (u & 128) << 8)); }
+// The powers of two that both decodes leave out go into the factor that all of a row shares. That moves only exponents,
+// so every product rounds to the same bits. Block scales have no sign.
+inline float nvfp4_outer(float amax, float denom) { return amax / denom * 0x1p22f; }
+inline float nvfp4_scale(uchar block, float outer) { return float(as_type<half>(ushort(block << 7))) * outer; }
+inline float mxfp8_scale(uchar block) { return as_type<float>((uint(block) + 8) << 23); }
 
 // Every a * b + c in these kernels that chunk and one-token paths share is written fma(a, b, c). A plain a * b + c lets
 // the last compiler stage round once or twice as it likes, and nothing would make it choose alike in two kernels.
@@ -41,7 +56,7 @@ inline void finish_wo_channel(float now, float lag3, float lag2, float lag1,
                               device const ushort4 *taps, device float *hist, device float *y,
                               uint pos, uint c, uint stride, uint token) {
     float dot = conv4(widen(taps[c]), lag3, lag2, lag1, now);
-    y[token * stride + c] = bf((dot + now) / sqrt(5.0f));
+    y[token * stride + c] = bf(by_root5(dot + now));
     hist[(pos % PAST) * H + c] = now;
 }
 #define UNROLL _Pragma("clang loop unroll(full)")

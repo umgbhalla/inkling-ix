@@ -48,7 +48,7 @@ guard args.count == 5 || mode == "generate" || mode == "chat" else { fail(usage)
 let sampling = Sampling.parse(args[5...])
 let count: Int
 switch mode {
-case "state", "hidden", "trace", "features", "draft", "first": count = 0
+case "state", "hidden", "trace", "features", "draft", "first", "pairs": count = 0
 case "chat":
     count = 0
 case "generate", "together", "profile":
@@ -168,6 +168,39 @@ if mode == "trace" {
         out.append(Data(buffer: engine.floats("y", H)))
     }
     try! out.write(to: URL(fileURLWithPath: args[4]))
+} else if mode == "pairs" {  // LAB: args[4] = width,formA,formB,pairs,rest ms
+    let a = args[4].split(separator: ",").map { Int($0)! }, n = a[0], at = prompt.count - n
+    for pos in stride(from: 0, to: at, by: 512) {
+        let cb = engine.step(pos: pos, prompt: prompt[pos..<min(pos + 512, at)], heads: 0, reading: true)
+        cb.commit(); finish(cb)
+    }
+    engine.lab(ProcessInfo.processInfo.environment["LAB_OLD"]!)
+    let past = Data(bytes: engine.history.contents(), count: engine.history.length)
+    func one(_ form: Int) -> (Double, Data) {
+        engine.form = form
+        if n > 29 { past.withUnsafeBytes { memcpy(engine.history.contents(), $0.baseAddress!, $0.count) } }
+        let cb: MTLCommandBuffer
+        if n == 1 { engine.setToken(prompt[at]); cb = engine.step(pos: at, head: true) }
+        else { cb = engine.step(pos: at, prompt: prompt[at..<at + n], heads: n <= 8 ? n : 0, reading: n > 8) }
+        cb.commit(); finish(cb)
+        var d = Data()
+        if n <= 8 {
+            for t in 0..<n { d.append(Data(buffer: UnsafeBufferPointer(rebasing: engine.finalState(t)))) }
+            d.append(Data(bytes: engine.generated.contents() + at * 4, count: n * 4))
+        } else { let r = engine.at("R"); for t in 0..<n { d.append(Data(bytes: r.0.contents() + r.1 + t * engine.arenaBytes + 4 * H * 4, count: H * 4)) } }
+        return ((cb.gpuEndTime - cb.gpuStartTime) * 1e3, d)
+    }
+    var gains: [[Double]] = [[], []], base: [Double] = []
+    for k in 0..<a[3] {
+        if k % a[5] == 0 { usleep(UInt32(a[4] * 1000)); _ = one(a[1]) }
+        let order = k % 2, first = one(a[1 + order]), second = one(a[2 - order])
+        let (x, y) = order == 0 ? (first, second) : (second, first)
+        precondition(x.1 == y.1, "different bits")
+        gains[order].append(x.0 - y.0); base.append(x.0)
+    }
+    func med(_ x: [Double]) -> Double { x.sorted()[x.count / 2] }
+    print(String(format: "PAIR pos=%d width=%d forms=%d/%d base=%.3f ms saved AB=%+.3f BA=%+.3f faster=%d/%d same_bits=1", at, n, a[1], a[2],
+                 med(base), med(gains[0]), med(gains[1]), (gains[0] + gains[1]).filter { $0 > 0 }.count, a[3]))
 } else {
     let stop = Int(ProcessInfo.processInfo.environment["IX_STOP"] ?? "")  // ends the text right after that token
     let writer = Writer(engine, chunk: chunk, drafting: drafting, stop: stop)

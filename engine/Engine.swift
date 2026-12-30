@@ -82,6 +82,8 @@ final class Engine {
     private(set) var pipes: [String: MTLComputePipelineState] = [:]
     private let layout, laneTable: DenseTable?
     private let firstLayer: FirstLayer?
+    private let queries: MTLBuffer
+    private let queryOffsets: [String: Int]
     private var arena = Arena()
     let scratch, keys, values, history, fp8Table, token, generated: MTLBuffer
     let headCodes, headScales, headErr: MTLBuffer
@@ -224,6 +226,18 @@ final class Engine {
             laneTable = nil
         }
         firstLayer = FirstLayer(library: library, model: model, device: device)
+        let names = (0..<23).map { "attn_res.attn_queries.\($0)" } + (0..<24).map { "attn_res.mlp_queries.\($0)" }
+            + ["attn_res.output_query", "middle_cycle_cross_pass_queries", "middle_cycle_cross_pass_kv_queries"]
+        let sizes = names.map { weights.shape($0)!.reduce(1, *) }
+        queries = make(sizes.reduce(0, +) * 4)
+        var offsets: [String: Int] = [:], next = queries.contents().assumingMemoryBound(to: Float.self)
+        for (name, n) in zip(names, sizes) {
+            let q = (weights.buffer.contents() + weights[name]).assumingMemoryBound(to: Float.self)
+            offsets[name] = UnsafeRawPointer(next) - UnsafeRawPointer(queries.contents())
+            for i in 0..<n { next[i] = q[i] / 48 }  // sqrt(H)
+            next += n
+        }
+        queryOffsets = offsets
         fp8Table = make(256 * 4)
         let fp8 = fp8Table.contents().bindMemory(to: Float.self, capacity: 256)
         for b in 0..<256 {
@@ -325,6 +339,12 @@ final class Engine {
     func at(_ name: String, _ floats: Int = 0) -> Ref { (scratch, arena.offsets[name]! + floats * 4) }
     private func slot(_ i: Int) -> Ref { at("R", i * H) }
     private func weight(_ name: String, _ bytes: Int = 0) -> Ref { (w.buffer, w[name] + bytes) }
+    /// A query of the residual mix, divided by sqrt(H) once and for all.
+    private func query(_ name: String, _ bytes: Int = 0) -> Ref {
+        if ProcessInfo.processInfo.environment["LAB_Q48"] == nil && (form == 0 || labRaw) { return weight(name, bytes) }
+        return (queries, queryOffsets[name]! + bytes)
+    }
+    let labRaw = ProcessInfo.processInfo.environment["LAB_ONLY"].map { !$0.contains("attn_res") } ?? false  // LAB
 
     // MARK: encoding helpers
 
@@ -421,10 +441,12 @@ final class Engine {
         enc.dispatchThreadgroups(MTLSize(width: n, height: 1, depth: 1),
                                  threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
     }
+    private let labWidths = Dictionary(uniqueKeysWithValues: (ProcessInfo.processInfo.environment["LAB_W"] ?? "").split(separator: ",").map { let p = $0.split(separator: "="); return (String(p[0]), Int(p[1])!) })
+    private func spread(_ kernel: String) -> Int { form == 1 ? labWidths[kernel] ?? 256 : 256 }  // LAB
     private func each<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int) {
         forEachToken(kernel, buffers, args) {
             enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
-                                threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+                                threadsPerThreadgroup: MTLSize(width: min(n, spread(kernel)), height: 1, depth: 1))
         }
     }
     /// Dispatch one grid row per token. With a group width, n counts
@@ -435,7 +457,7 @@ final class Engine {
             if pipes[batch] != nil {
                 bind(batch, buffers, UInt32(arena.size / 4), token: active.lowerBound)
                 let grid = MTLSize(width: n, height: active.count, depth: 1)
-                let size = MTLSize(width: width ?? min(n, 256), height: 1, depth: 1)
+                let size = MTLSize(width: width ?? min(n, spread(kernel)), height: 1, depth: 1)
                 if width != nil { enc.dispatchThreadgroups(grid, threadsPerThreadgroup: size) }
                 else { enc.dispatchThreads(grid, threadsPerThreadgroup: size) }
                 return
@@ -447,7 +469,7 @@ final class Engine {
     private func threads<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ n: Int, token t: Int) {
         bind(kernel, buffers, args, token: t)
         enc.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
-                            threadsPerThreadgroup: MTLSize(width: min(n, 256), height: 1, depth: 1))
+                            threadsPerThreadgroup: MTLSize(width: min(n, spread(kernel)), height: 1, depth: 1))
     }
     private func indirect<A>(_ kernel: String, _ buffers: [Ref], _ args: A?, _ grid: Ref, by threads: Int) {
         bind(kernel, buffers, args, token: active.lowerBound)
@@ -577,19 +599,19 @@ final class Engine {
         if table != nil {
             // Nothing to prepare: the table holds the projections themselves.
         } else if !blocks.isEmpty && !isGlobal && bank == nil {
-            attnResNorm(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"),
+            attnResNorm(blocks + [partial], query("attn_res.attn_queries.\(l - 1)"),
                         L + "attn_norm.weight", xi[0])
         } else {
             if !blocks.isEmpty {
-                attnRes(blocks + [partial], weight("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1,
+                attnRes(blocks + [partial], query("attn_res.attn_queries.\(l - 1)"), isGlobal ? 3 : 1,
                         at("s"), pair: foldAttention ? 0 : nil)
                 if isGlobal { streams = (0..<3).map { at("s", $0 * H) } }
             }
             if let bank {  // messages: 0 attn, 1 mlp, 2 k, 3 v
                 let row = 2 * (l - 6) * H * 4
                 // The main query writes both message halves. Pair 1 survives until the MLP controller.
-                attnRes(bank, weight("middle_cycle_cross_pass_queries", row), 2, at("msg"), pair: fold ? 0 : nil)
-                attnRes(bank, weight("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H),
+                attnRes(bank, query("middle_cycle_cross_pass_queries", row), 2, at("msg"), pair: fold ? 0 : nil)
+                attnRes(bank, query("middle_cycle_cross_pass_kv_queries", row), 2, at("msg", 2 * H),
                         pair: foldAttention ? 2 : nil)
                 then()
                 streams = control(L, [("attn", 0), ("k", 2), ("v", 3)], streams, normed: foldAttention)
@@ -663,7 +685,7 @@ final class Engine {
         }
 
         // MoE input (L20-L22)
-        let query = weight("attn_res.mlp_queries.\(l)")
+        let query = query("attn_res.mlp_queries.\(l)")
         if bank == nil {
             if boundary { attnResNorm(blocks + [partial, A], query, L + "mlp_norm.weight", at("moe_x")) }
             else { attnResNorm(blocks + [partial], plus: A, query, L + "mlp_norm.weight", at("moe_x")) }
@@ -1279,7 +1301,7 @@ final class Engine {
 
         if let drafter {
             then()
-            attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
+            attnResNorm(blocks + [partial], query("attn_res.output_query"), "norm.weight", at("y"))
             then()
             drafterKeep(drafter, at("y"), part: drafter.shape.parts - 1, pos: pos)
             // Several heads mean guesses are being checked, so not all of these tokens are final.
@@ -1309,7 +1331,7 @@ final class Engine {
                 active = batch
                 // The drafter already computed y for the entire chunk.
                 if drafter == nil {
-                    attnResNorm(blocks + [partial], weight("attn_res.output_query"), "norm.weight", at("y"))
+                    attnResNorm(blocks + [partial], query("attn_res.output_query"), "norm.weight", at("y"))
                     then()
                 }
                 if tiled, (4...8).contains(count), headBatch == 8, sampling == nil, owners == nil,
@@ -1358,6 +1380,17 @@ final class Engine {
     func finalState(_ t: Int) -> Slice<UnsafeBufferPointer<Float>> {
         let r = at("y"), p = r.0.contents() + r.1 + t * arena.size
         return UnsafeBufferPointer(start: p.assumingMemoryBound(to: Float.self), count: H)[0..<H]
+    }
+    var arenaBytes: Int { arena.size }  // LAB
+    var sets: [[String: MTLComputePipelineState]] = [[:], [:]]
+    var form = 1 { didSet { pipes = sets[form] } }
+    func lab(_ old: String) {
+        sets[1] = pipes
+        let lib = try! device.makeLibrary(URL: URL(fileURLWithPath: old))
+        for name in pipes.keys where lib.functionNames.contains(name) { sets[0][name] = try! device.makeComputePipelineState(function: lib.makeFunction(name: name)!) }
+        if let only = ProcessInfo.processInfo.environment["LAB_ONLY"]?.split(separator: ",").map(String.init) {
+            for name in pipes.keys where !only.contains(name) { if let p = sets[0][name] { sets[1][name] = p } }
+        }
     }
     func setToken(_ id: Int) { token.contents().storeBytes(of: UInt32(id), toByteOffset: lane * 4, as: UInt32.self) }
 }

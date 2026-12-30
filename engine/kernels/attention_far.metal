@@ -59,7 +59,7 @@ kernel void attention_blocks(
                                  widen(vw[lag * 1024 + c]) + vtap[kv * 4 + lag]);
                 acc = fma(w, x, acc);
             }
-            float2 y = (acc + now) / 3.0f;
+            float2 y = by3(acc + now);
             yk = bf(y.x); yv = bf(y.y);
             float2 ss = simd_sum(float2(yk * yk, yv * yv));
             if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
@@ -133,9 +133,9 @@ kernel void attention_blocks(
     #pragma clang loop unroll_count(4)
     for (; j + 1024 <= pos && j < loopEnd; j += Team) {
         float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
-        float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
-        float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f);
-        float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f);
+        float s0 = by_root128(simd_sum(dot(qv0, kf)));
+        float s1 = by_root128(simd_sum(dot(qv1, kf)));
+        float s2 = by_root128(simd_sum(dot(qv2, kf)));
         if (lane == 0) {
             scoreOut[h0 * a.cap + j] = s0;
             scoreOut[h1 * a.cap + j] = s1;
@@ -147,9 +147,9 @@ kernel void attention_blocks(
     for (; j < loopEnd; j += Team) {
         float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
         uint dist = pos - j;
-        float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + biasS[0][dist];
-        float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f) + biasS[1][dist];
-        float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f) + biasS[2][dist];
+        float s0 = by_root128(simd_sum(dot(qv0, kf))) + biasS[0][dist];
+        float s1 = by_root128(simd_sum(dot(qv1, kf))) + biasS[1][dist];
+        float s2 = by_root128(simd_sum(dot(qv2, kf))) + biasS[2][dist];
         if (lane == 0) {
             scoreOut[h0 * a.cap + j] = s0;
             scoreOut[h1 * a.cap + j] = s1;
@@ -159,9 +159,9 @@ kernel void attention_blocks(
     }
     if (hasNewest && sg == (pos - blockStart) % Team) {
         float4 kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
-        float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + biasS[0][0];
-        float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f) + biasS[1][0];
-        float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f) + biasS[2][0];
+        float s0 = by_root128(simd_sum(dot(qv0, kf))) + biasS[0][0];
+        float s1 = by_root128(simd_sum(dot(qv1, kf))) + biasS[1][0];
+        float s2 = by_root128(simd_sum(dot(qv2, kf))) + biasS[2][0];
         if (lane == 0) {
             scoreOut[h0 * a.cap + pos] = s0;
             scoreOut[h1 * a.cap + pos] = s1;
@@ -250,7 +250,7 @@ kernel void attention_join(device const float *ptop [[buffer(0)]], device const 
         acc = fma(pacc[(head * blocks + b) * 32 + lane], float4(f), acc);
     }
     float open = sigmoid(top + log(z) - sink[head]);
-    float4 g = gate[head * 32 + lane], o = acc / z * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }

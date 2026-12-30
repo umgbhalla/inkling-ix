@@ -35,7 +35,7 @@ kernel void kv_store(device const float *kraw [[buffer(0)]], device const float 
             acc = fma(w, x, acc);
         }
     }
-    float2 y = (acc + now) / (a.dynamic ? 3.0f : sqrt(5.0f));
+    float2 y = a.dynamic ? by3(acc + now) : by_root5(acc + now);
     y = float2(bf(y.x), bf(y.y));
     threadgroup float2 part[4];
     float2 s = simd_sum(y * y);
@@ -139,7 +139,7 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
         uint row = (a.first + sg) % RING;
         #pragma clang loop unroll_count(8)
         for (uint j = a.first + sg; j <= a.pos; j += 8) {
-            float s = simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
+            float s = by_root128(simd_sum(dot(qv, widen(K[(row * 8 + kv) * 32 + lane])))) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
             row += 8;
@@ -149,13 +149,13 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
         uint j = a.first + sg;
         #pragma clang loop unroll_count(8)
         for (; j + 1024 <= a.pos; j += 8) {
-            float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f);
+            float s = by_root128(simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))));
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
         }
         #pragma clang loop unroll_count(8)
         for (; j <= a.pos; j += 8) {
-            float s = simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane]))) / sqrt(128.0f) + bias[head * 1024 + (a.pos - j)];
+            float s = by_root128(simd_sum(dot(qv, widen(K[(j * 8 + kv) * 32 + lane])))) + bias[head * 1024 + (a.pos - j)];
             if (lane == 0) mine[j - a.first] = s;
             top = max(top, s);
         }
@@ -191,7 +191,7 @@ inline void attend_head(device const float4 *q, device const ushort4 *K, device 
     acc = 0;
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
-    float4 g = gate[head * 32 + lane], o = acc / z * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }
@@ -249,9 +249,9 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
             #pragma clang loop unroll_count(6)
             for (; j < end && j + 1024 <= pos; j += 8) {
                 float4 kf = widen(K[(j * 8 + kv) * 32 + lane]);
-                float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f);
-                float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f);
-                float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f);
+                float s0 = by_root128(simd_sum(dot(qv0, kf)));
+                float s1 = by_root128(simd_sum(dot(qv1, kf)));
+                float s2 = by_root128(simd_sum(dot(qv2, kf)));
                 if (lane == 0) {
                     sp[h0 * a.cap + j] = s0;
                     sp[h1 * a.cap + j] = s1;
@@ -265,9 +265,9 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
         for (; j < end; j += 8) {
             float4 kf = widen(K[(row * 8 + kv) * 32 + lane]);
             uint dist = pos - j;
-            float s0 = simd_sum(dot(qv0, kf)) / sqrt(128.0f) + bp[h0 * 1024 + dist];
-            float s1 = simd_sum(dot(qv1, kf)) / sqrt(128.0f) + bp[h1 * 1024 + dist];
-            float s2 = simd_sum(dot(qv2, kf)) / sqrt(128.0f) + bp[h2 * 1024 + dist];
+            float s0 = by_root128(simd_sum(dot(qv0, kf))) + bp[h0 * 1024 + dist];
+            float s1 = by_root128(simd_sum(dot(qv1, kf))) + bp[h1 * 1024 + dist];
+            float s2 = by_root128(simd_sum(dot(qv2, kf))) + bp[h2 * 1024 + dist];
             if (lane == 0) {
                 sp[h0 * a.cap + (j - first)] = s0;
                 sp[h1 * a.cap + (j - first)] = s1;
@@ -319,7 +319,7 @@ kernel void attention_chunk(device const float4 *q [[buffer(0)]],
     UNROLL for (uint m = 0; m < 3; m++) {
         uint h = h0 + m;
         float open = sigmoid((m == 0 ? top0 : m == 1 ? top1 : top2) + log(zsum[m]) - sink[off + h]);
-        float4 g4 = gate[off / 4 + h * 32 + lane], o = asum[m] / zsum[m] * open;
+        float4 g4 = gate[off / 4 + h * 32 + lane], o = divide(asum[m], zsum[m], 1.0f / zsum[m]) * open;
         out[off / 4 + h * 32 + lane] = float4(bf(o.x * sigmoid(g4.x)), bf(o.y * sigmoid(g4.y)),
                                               bf(o.z * sigmoid(g4.z)), bf(o.w * sigmoid(g4.w)));
     }
@@ -350,7 +350,7 @@ kernel void wo_conv(device const ushort4 *W [[buffer(0)]], device const float4 *
         float4 t = widen(w[c]);
         float dot = conv4(t, hist[((a.pos - 3) % PAST) * H + c], hist[((a.pos - 2) % PAST) * H + c],
                           hist[((a.pos - 1) % PAST) * H + c], now);
-        y[c] = bf((dot + now) / sqrt(5.0f));
+        y[c] = bf(by_root5(dot + now));
     }
 }
 
@@ -403,7 +403,7 @@ kernel void attention_one(
                 : float2(widen(kw[c * 4 + i]), widen(vw[c * 4 + i]));
             acc = fma(w, x, acc);
         }
-        float2 y = (acc + now) / (dyn ? 3.0f : sqrt(5.0f));
+        float2 y = dyn ? by3(acc + now) : by_root5(acc + now);
         yk = bf(y.x); yv = bf(y.y);
         float2 ss = simd_sum(float2(yk * yk, yv * yv));
         if (simd_is_first()) { partK[sg] = ss.x; partV[sg] = ss.y; }
@@ -459,7 +459,7 @@ kernel void attention_one(
         #pragma clang loop unroll_count(4)
         for (uint j = a.first + sg; j < a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + row * 1024 + kvbase + lane * 4));
-            float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
+            float s = by_root128(simd_sum(dot(qv4, kf))) + biasS[a.pos - j];
             if (lane == 0) scoresS[j - a.first] = s;
             top = max(top, s);
             row += Team;
@@ -470,21 +470,21 @@ kernel void attention_one(
         #pragma clang loop unroll_count(4)
         for (; j + 1024 <= a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
-            float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f);
+            float s = by_root128(simd_sum(dot(qv4, kf)));
             if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
             top = max(top, s);
         }
         #pragma clang loop unroll_count(4)
         for (; j < a.pos; j += Team) {
             float4 kf = widen(*(device const ushort4 *)(K + j * 1024 + kvbase + lane * 4));
-            float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[a.pos - j];
+            float s = by_root128(simd_sum(dot(qv4, kf))) + biasS[a.pos - j];
             if (lane == 0) scoreOut[head * a.cap + (j - a.first)] = s;
             top = max(top, s);
         }
     }
     if (a.pos >= a.first && sg == newest % Team) {
         float4 kf = float4(kcur[lane * 4], kcur[lane * 4 + 1], kcur[lane * 4 + 2], kcur[lane * 4 + 3]);
-        float s = simd_sum(dot(qv4, kf)) / sqrt(128.0f) + biasS[0];
+        float s = by_root128(simd_sum(dot(qv4, kf))) + biasS[0];
         if (lane == 0) { if (!dyn) scoresS[a.pos - a.first] = s; else scoreOut[head * a.cap + (a.pos - a.first)] = s; }
         top = max(top, s);
     }
@@ -531,10 +531,10 @@ kernel void attention_one(
     for (uint i = 0; i < 8; i++) { z += zs[i]; acc += accs[i][lane]; }
     float open = sigmoid(top + log(z) - sink[head]);
     if (!ApplyGate) {
-        out[head * 32 + lane] = acc / z * open;
+        out[head * 32 + lane] = divide(acc, z, 1.0f / z) * open;
         return;
     }
-    float4 g = gate[head * 32 + lane], o = acc / z * open;
+    float4 g = gate[head * 32 + lane], o = divide(acc, z, 1.0f / z) * open;
     out[head * 32 + lane] = float4(bf(o.x * sigmoid(g.x)), bf(o.y * sigmoid(g.y)),
                                    bf(o.z * sigmoid(g.z)), bf(o.w * sigmoid(g.w)));
 }

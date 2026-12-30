@@ -81,9 +81,9 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
                         uint tid, uint sg, threadgroup MixScratch &shared, threadgroup float2 *messages) {
     uint3 c = tid + uint3(0, 768, 1536);
     bool many = !Messages && a.nq == 3, two = Messages || a.nq >= 2;
-    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f, q1 = 0, q2 = 0;  // sqrt(2304) = 48
-    if (two) q1 = float3(Q[H + c.x], Q[H + c.y], Q[H + c.z]) / 48.0f;
-    if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]) / 48.0f;
+    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]), q1 = 0, q2 = 0;
+    if (two) q1 = float3(Q[H + c.x], Q[H + c.y], Q[H + c.z]);
+    if (many) q2 = float3(Q[2 * H + c.x], Q[2 * H + c.y], Q[2 * H + c.z]);
     threadgroup auto &part = shared.part;
     float3 x0, x1, x2, x3, x4;
 #define LOADRES(N) \
@@ -150,9 +150,9 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
         ACC3(0, x0) ACC3(1, x1) ACC3(2, x2) ACC3(3, x3) ACC3(4, x4)
 #undef ACC3
         for (uint i = 0; i < 3; i++) {
-            out[c[i]] = o0[i] / zS.x;
-            out[H + c[i]] = o1[i] / zS.y;
-            out[2 * H + c[i]] = o2[i] / zS.z;
+            out[c[i]] = divide(o0[i], zS.x, 1.0f / zS.x);
+            out[H + c[i]] = divide(o1[i], zS.y, 1.0f / zS.y);
+            out[2 * H + c[i]] = divide(o2[i], zS.z, 1.0f / zS.z);
         }
     } else if (two) {
         float3 o0 = 0, o1 = 0;
@@ -160,7 +160,7 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
         ACC2(0, x0) ACC2(1, x1) ACC2(2, x2) ACC2(3, x3) ACC2(4, x4)
 #undef ACC2
         for (uint i = 0; i < 3; i++) {
-            float2 v = float2(o0[i] / zS.x, o1[i] / zS.y);
+            float2 v = float2(divide(o0[i], zS.x, 1.0f / zS.x), divide(o1[i], zS.y, 1.0f / zS.y));
             out[c[i]] = v.x;
             out[H + c[i]] = v.y;
             if (Messages) messages[c[i]] = v;
@@ -170,7 +170,7 @@ inline void mix_sources(device const float *R, device const float *Q, device flo
 #define ACC1(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
         ACC1(0, x0) ACC1(1, x1) ACC1(2, x2) ACC1(3, x3) ACC1(4, x4)
 #undef ACC1
-        for (uint i = 0; i < 3; i++) out[c[i]] = o0[i] / zS.x;
+        for (uint i = 0; i < 3; i++) out[c[i]] = divide(o0[i], zS.x, 1.0f / zS.x);
     }
 }
 
@@ -252,7 +252,7 @@ inline float conv_chunk(device const float *x, device const float *hist, float4 
         past[lag] = lag <= t ? x[(t - lag) * stride + c] : hist[((pos + t - lag) % PAST) * H + c];
     float now = x[t * stride + c];
     float acc = conv4(w, past[3], past[2], past[1], now);
-    return bf((acc + now) / sqrt(5.0f));
+    return bf(by_root5(acc + now));
 }
 kernel void conv_static(device const float *x [[buffer(0)]], device const float *hist [[buffer(1)]],
                         device const ushort4 *w [[buffer(2)]], device float *y [[buffer(3)]],
@@ -310,7 +310,7 @@ kernel void epilogue(device const float *rows [[buffer(0)]], device float *hist 
     hist[(a.pos % PAST) * H + c] = now;
     float acc = conv4(t, hist[((a.pos - 3) % PAST) * H + c], hist[((a.pos - 2) % PAST) * H + c],
                       hist[((a.pos - 1) % PAST) * H + c], now);
-    float f = bf((acc + now) / sqrt(5.0f));
+    float f = bf(by_root5(acc + now));
     F[c] = f;
     next[c] = a.boundary ? bf(A[c] + f) : bf(P[c] + A[c] + f);
 }
@@ -325,7 +325,7 @@ struct SingleScratch {
 inline void mix_single(device const float *R, device const float *Q, constant ResArgs &a,
                        uint tid, uint sg, threadgroup SingleScratch &shared, threadgroup float *uS) {
     uint3 c = tid + uint3(0, 768, 1536);
-    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]) / 48.0f;
+    float3 q0 = float3(Q[c.x], Q[c.y], Q[c.z]);
     threadgroup auto &part = shared.part;
     float3 x0, x1, x2, x3, x4;
 #define LOADN(N) \
@@ -371,9 +371,9 @@ inline void mix_single(device const float *R, device const float *Q, constant Re
 #define ACCN(N, XN) if ((N) < a.nsrc) o0 = fma(float3(pS[N].x), XN, o0);
     ACCN(0, x0) ACCN(1, x1) ACCN(2, x2) ACCN(3, x3) ACCN(4, x4)
 #undef ACCN
-    uS[c.x] = o0.x / zS;
-    uS[c.y] = o0.y / zS;
-    uS[c.z] = o0.z / zS;
+    uS[c.x] = divide(o0.x, zS, 1.0f / zS);
+    uS[c.y] = divide(o0.y, zS, 1.0f / zS);
+    uS[c.z] = divide(o0.z, zS, 1.0f / zS);
 }
 
 kernel void attn_res_norm(device const float *R [[buffer(0)]], device const float *Q [[buffer(1)]],

@@ -45,11 +45,11 @@ kernel void route_chunk(device const float *zeta [[buffer(0)]], device const flo
 }
 
 inline float e4m3(float x) {  // nearest-even, saturating at 448
-    int ex;
-    float a = abs(x);
-    frexp(a, ex);
-    float step = ldexp(1.0f, max(ex - 1, -6) - 3);
-    return copysign(min(rint(a / step) * step, 448.0f), x);
+    // A float 2^20 times the power of two below a has steps of an eighth of that power. So adding it rounds, and
+    // taking it away again is exact. Below 2^-6 the step stays 2^-9.
+    float a = min(abs(x), 448.0f);
+    float bias = as_type<float>((as_type<uint>(max(a, 0x1p-6f)) & 0x7f800000u) + (20u << 23));
+    return copysign((a + bias) - bias, x);
 }
 // Round v to the nearest scaled E2M1 value. Even codes win midpoint ties.
 // Proved in lean/spec/IxSpec/QuantE2M1.lean (pick). Change both together.
@@ -76,7 +76,7 @@ inline void quant_nvfp4_row(device const float *x, device float *y,
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float amax = simd_max(lane < groups ? peaks[lane] : 0.0f);
     float enc = amax > 0 ? 1536.0f / amax : 0.0f;
-    float s6 = e4m3(min(peak * enc / 6.0f, 448.0f)), s4 = e4m3(min(peak * enc / 4.0f, 448.0f));
+    float s6 = e4m3(divide(peak * enc, 6.0f, 1.0f / 6.0f)), s4 = e4m3(peak * enc * 0.25f);
     float q6[16], q4[16], err6 = 0, err4 = 0;
     for (uint i = 0; i < 16; i++) {
         float v = in[i] * enc;
@@ -141,7 +141,7 @@ kernel void quant_mxfp8_chunk(device const float *x [[buffer(0)]], device float 
 }
 
 // Unit-scale decode for tests and probes.
-inline float2 e2m1_pair(uint pair) { return e2m1_raw(pair) * nvfp4_scale(1, 1); }
+inline float2 e2m1_pair(uint pair) { return e2m1_raw(pair) * 0x1p14f; }
 
 // (Q1, Q3, Q6) NVFP4 expert rows, 4 rows per threadgroup, 8 chains per row, 8 weights per step.
 struct ExpertArgs { uint cols, perSlot; };  // perSlot: each slot has its own input row
@@ -154,14 +154,14 @@ kernel void expert_nvfp4(device const uint *codes [[buffer(0)]], device const uc
     uint out = group * 4 + tid / 8, lane = tid % 8;
     uint slot = out / H, e = ids[slot], words = a.cols / 8;
     ulong row = ulong(e) * H + out % H;
-    float outer = amax[e] / denom[0], sum = 0;
+    float outer = nvfp4_outer(amax[e], denom[0]), sum = 0;
     device const uint *w = codes + row * words;
     device const uchar *s = scales + row * (words / 2);
     device const float4 *in = x + (a.perSlot ? slot * (a.cols / 4) : 0);
     #pragma clang loop unroll_count(6)
     for (uint i = lane; i < words; i += 8) {
         uint c = w[i];
-        float scale = nvfp4_scale(fp8[s[i / 2]], outer);
+        float scale = nvfp4_scale(s[i / 2], outer);
         // At each shift, decode columns j and j+4 together.
         float2 v0 = e2m1_raw(c), v1 = e2m1_raw(c >> 4);
         float2 v2 = e2m1_raw(c >> 8), v3 = e2m1_raw(c >> 12);
@@ -192,10 +192,9 @@ kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const 
     device const float4 *in = x + (a.perSlot ? slot * (a.cols / 4) : 0);
     float sum = 0;
     for (uint b = lane; b < blocks; b += 8) {
-        float scale = as_type<float>(uint(s[b / 2]) << 23);
+        float scale = mxfp8_scale(s[b / 2]);
         UNROLL for (uint i = b * 4; i < b * 4 + 4; i++) {
-            uchar4 c = w[i];
-            sum = chain(sum, in[i], float4(fp8[c.x], fp8[c.y], fp8[c.z], fp8[c.w]) * scale);
+            sum = chain(sum, in[i], float4(fp8_raw(w[i])) * scale);
         }
     }
     threadgroup float part[32];
@@ -212,7 +211,7 @@ kernel void expert_mxfp8(device const uchar4 *codes [[buffer(0)]], device const 
 inline void swiglu_row(device const float *h, device const float *gamma,
                        device float *act, uint i) {
     float g = h[2 * i], u = h[2 * i + 1];
-    act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(u / 25) * gamma[i / 1152]);
+    act[i] = bf(4 * tanh(g / 4) * sigmoid(g) * 25 * tanh(divide(u, 25.0f, 1.0f / 25.0f)) * gamma[i / 1152]);
 }
 kernel void swiglu(device const float *h [[buffer(0)]], device const float *gamma [[buffer(1)]],
                    device float *act [[buffer(2)]], uint i [[thread_position_in_grid]]) {
@@ -398,7 +397,7 @@ inline void thin_rows(device const uint *codes, device const uchar *scales,
                       uint tid, threadgroup float (*part)[THIN_ROWS * 8]) {
     const uint R = THIN_ROWS / 4;
     uint lane = tid % 8, mine = tid / 8 * R, words = a.cols / (NVFP4 ? 8 : 4);  // one word is 4 bytes
-    float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
+    float outer = NVFP4 ? amax[tile.expert] / denom[0] * 0x1p14f : 1;
     device const uint *w[R];
     device const uchar *s[R];
     UNROLL for (uint r = 0; r < R; r++) {
@@ -421,7 +420,7 @@ inline void thin_rows(device const uint *codes, device const uchar *scales,
             UNROLL for (uint t = 0; t < USERS; t++) { lo[t] = in[t][i * 2]; hi[t] = in[t][i * 2 + 1]; }
             UNROLL for (uint r = 0; r < R; r++) {
                 uint c = w[r][i];
-                float scale = nvfp4_scale(fp8[s[r][i / 2]], outer);
+                float scale = fp8[s[r][i / 2]] * outer;
                 float2 v0 = e2m1_raw(c), v1 = e2m1_raw(c >> 4);
                 float2 v2 = e2m1_raw(c >> 8), v3 = e2m1_raw(c >> 12);
                 float4 first = float4(v0.x, v1.x, v2.x, v3.x) * scale, second = float4(v0.y, v1.y, v2.y, v3.y) * scale;
@@ -487,7 +486,7 @@ kernel void expert_tile(device const uchar *codes [[buffer(0)]], device const uc
     uint r = lane % 8 / 2 + lane / 16 * 4, k = lane % 2 * 2 + lane / 8 % 2 * 4;
     uint first = group.x * 16 + r, rowBytes = NVFP4 ? a.cols / 2 : a.cols, rowScales = a.cols / (NVFP4 ? 16 : 32);
     ulong row = ulong(tile.expert) * H + first;
-    float outer = NVFP4 ? amax[tile.expert] / denom[0] : 1;
+    float outer = NVFP4 ? nvfp4_outer(amax[tile.expert], denom[0]) : 1;
     device const uchar *w = codes + row * rowBytes + (NVFP4 ? k / 2 : k), *s = scales + row * rowScales;
     // The input matrix has columns as rows: this lane holds column c + r of users k and k + 1.
     device const float *in[USERS / 8][2];
@@ -508,10 +507,10 @@ kernel void expert_tile(device const uchar *codes [[buffer(0)]], device const uc
             UNROLL for (uint i = 0; i < 2; i++) {
                 if (NVFP4) {
                     uint code = w[i * 8 * rowBytes + c / 2];
-                    mine(v) = e2m1_raw(code | code << 12) * nvfp4_scale(fp8[s[i * 8 * rowScales + c / 16]], outer);
+                    mine(v) = e2m1_raw(code | code << 12) * nvfp4_scale(s[i * 8 * rowScales + c / 16], outer);
                 } else {
                     device const uchar *code = w + i * 8 * rowBytes + c;
-                    mine(v) = float2(fp8[code[0]], fp8[code[1]]) * as_type<float>(uint(s[i * 8 * rowScales + c / 32]) << 23);
+                    mine(v) = float2(fp8_raw(uchar2(code[0], code[1]))) * mxfp8_scale(s[i * 8 * rowScales + c / 32]);
                 }
                 UNROLL for (uint j = 0; j < USERS / 8; j++) simdgroup_multiply_accumulate(part[i][j], v, u[j], part[i][j]);
             }

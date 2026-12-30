@@ -19,6 +19,8 @@
 | 11 | [Experts and residual](11-experts-residual.md) | what an expert is, NVFP4, SwiGLU, B = [x0], P = A + F |
 | 12 | [Precompute ideas](12-precompute.md) | table by id for layer 0 |
 | 13 | [Layers 1 to 4](13-layers-1-4.md) | the (B, P) state, depth mix over [x0, P], P accumulating |
+| 14 | [Full pass](14-full-pass.md) | all 48 visits + head; per-token predictions, logit lens, loop controllers |
+| 15 | [Design choices](15-design-choices.md) | why each choice, second-order effects, repo findings, references |
 
 ![layer 0 dataflow](img/15-flow-1.png)
 
@@ -26,6 +28,6 @@
 
     IX_MODEL=~/models/Inkling-2-Mini-Instruct python -I docs/walk/code/build.py
 
-It needs numpy, matplotlib, `tokenizers<1` and graphviz `dot`. It runs on the CPU, takes about 10 s and reads about 100 MB of weights.
+It needs numpy, matplotlib, `tokenizers<1` and graphviz `dot`. It runs on the CPU and takes about 2 minutes. The full pass reads about 10 GB of weights through mmap.
 
 Interactive: in IPython with `IPYTHON_KITTY_GRAPHICS=1`, exec the code files in build.py order and call the step functions (`step1()`, `emb()`, `next4()` … `next13()`).

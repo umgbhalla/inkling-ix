@@ -1,0 +1,65 @@
+## rel error of the token-specific part, per tap (median over texts [min,max]); RedHat taps also fc-part error after /
+| tap | fp8_tensor | fp8_row | int8_tensor | int8_row | int8_chan | int8_row_ok | mu_int8_row | int4g32_row_ok |
+|---|---|---|---|---|---|---|---|---|
+| x0 | 0.031 [0.031,0.032] / 0.020 | 0.028 [0.028,0.029] / 0.019 | 0.098 [0.095,0.104] / 0.046 | 0.067 [0.058,0.072] / 0.031 | 0.032 [0.008,0.035] / 0.021 | 0.018 [0.017,0.019] / 0.008 | 0.035 [0.033,0.037] / 0.016 | 0.128 [0.125,0.138] / 0.060 |
+| t04 | 0.047 [0.040,0.049] | 0.038 [0.035,0.040] | 0.141 [0.126,0.165] | 0.106 [0.089,0.113] | 0.034 [0.014,0.073] | 0.018 [0.016,0.019] | 0.022 [0.021,0.025] | 0.134 [0.126,0.139] |
+| t22 | 0.054 [0.050,0.059] | 0.043 [0.039,0.046] | 0.172 [0.165,0.187] | 0.135 [0.108,0.144] | 0.029 [0.022,0.279] | 0.022 [0.019,0.025] | 0.024 [0.022,0.027] | 0.144 [0.131,0.145] |
+| t40 | 0.039 [0.035,0.043] / 0.035 | 0.037 [0.033,0.041] / 0.034 | 0.074 [0.069,0.088] / 0.069 | 0.053 [0.048,0.065] / 0.051 | 0.034 [0.019,0.077] / 0.034 | 0.019 [0.017,0.026] / 0.019 | 0.023 [0.020,0.032] / 0.021 | 0.138 [0.123,0.158] / 0.133 |
+| t41 | 0.037 [0.034,0.040] / 0.038 | 0.036 [0.033,0.040] / 0.037 | 0.070 [0.055,0.085] / 0.079 | 0.042 [0.037,0.046] / 0.046 | 0.018 [0.014,0.098] / 0.020 | 0.021 [0.015,0.023] / 0.023 | 0.029 [0.027,0.036] / 0.033 | 0.142 [0.124,0.156] / 0.162 |
+| t46 | 0.048 [0.035,0.056] / 0.043 | 0.045 [0.034,0.051] / 0.041 | 0.097 [0.075,0.190] / 0.087 | 0.066 [0.050,0.082] / 0.060 | 0.029 [0.020,0.292] / 0.029 | 0.041 [0.033,0.053] / 0.037 | 0.032 [0.025,0.037] / 0.028 | 0.182 [0.144,0.205] / 0.165 |
+| y | 0.038 [0.032,0.039] / 0.040 | 0.036 [0.031,0.038] / 0.040 | 0.054 [0.042,0.071] / 0.062 | 0.036 [0.029,0.044] / 0.041 | 0.027 [0.016,0.101] / 0.030 | 0.015 [0.013,0.021] / 0.017 | 0.028 [0.020,0.042] / 0.033 | 0.137 [0.118,0.144] / 0.154 |
+
+## whole RedHat input -> fc -> hidden_norm: rel error of centred output, per text
+| text | T | fp8_tensor | fp8_row | int8_tensor | int8_row | int8_chan | int8_row_ok | mu_int8_row | int4g32_row_ok |
+|---|---|---|---|---|---|---|---|---|---|
+| test16 | 16 | 0.036 | 0.035 | 0.058 | 0.041 | 0.022 | 0.019 | 0.023 | 0.141 |
+| t6_test16bos | 16 | 0.035 | 0.034 | 0.063 | 0.044 | 0.015 | 0.019 | 0.025 | 0.141 |
+| t1_prose64 | 62 | 0.033 | 0.032 | 0.062 | 0.040 | 0.042 | 0.017 | 0.027 | 0.129 |
+| t2_code64 | 64 | 0.031 | 0.030 | 0.063 | 0.042 | 0.046 | 0.017 | 0.030 | 0.123 |
+| t3_chat64 | 64 | 0.032 | 0.031 | 0.080 | 0.041 | 0.095 | 0.018 | 0.031 | 0.129 |
+| t4_num64 | 64 | 0.033 | 0.032 | 0.082 | 0.050 | 0.034 | 0.023 | 0.036 | 0.138 |
+| t5_rep64 | 39 | 0.033 | 0.033 | 0.068 | 0.045 | 0.021 | 0.019 | 0.026 | 0.133 |
+
+worst-token cos(hn_q, hn) min over texts: fp8_tensor 0.99945, fp8_row 0.99943, int8_tensor 0.99375, int8_row 0.99795, int8_chan 0.95586, int8_row_ok 0.99934, mu_int8_row 0.99836, int4g32_row_ok 0.98988
+
+## int8 per-tensor vs per-row vs row+outliers: worst single-token centred error (max over texts)
+x0 int8_tensor 0.141, int8_row 0.122, int8_row_ok 0.028, mu_int8_row 0.059 | share of int8_row error in the 8 outlier dims 0.003
+t04 int8_tensor 0.236, int8_row 0.161, int8_row_ok 0.031, mu_int8_row 0.049 | share of int8_row error in the 8 outlier dims 0.003
+t22 int8_tensor 0.263, int8_row 0.204, int8_row_ok 0.045, mu_int8_row 0.058 | share of int8_row error in the 8 outlier dims 0.003
+t40 int8_tensor 0.124, int8_row 0.082, int8_row_ok 0.045, mu_int8_row 0.055 | share of int8_row error in the 8 outlier dims 0.003
+t41 int8_tensor 0.112, int8_row 0.076, int8_row_ok 0.037, mu_int8_row 0.069 | share of int8_row error in the 8 outlier dims 0.003
+t46 int8_tensor 0.336, int8_row 0.115, int8_row_ok 0.087, mu_int8_row 0.063 | share of int8_row error in the 8 outlier dims 0.003
+y int8_tensor 0.111, int8_row 0.068, int8_row_ok 0.032, mu_int8_row 0.075 | share of int8_row error in the 8 outlier dims 0.003
+
+## massive dims (top-8 by mean |x|, tokens>=1)
+- x0: in all texts [378, 420, 845, 1573] (4/8); mean pairwise Jaccard 0.61; top1 dim per text [378, 378, 378, 378, 1573, 378, 378]; top1 mean|x|/rms 16.8; energy top1/top8 0.20/0.35; centred energy in top8 0.147; mean-energy frac 0.33; sign constant top8 0.90; tok0 amax ratio max 1.0
+- t04: in all texts [378, 924, 1469, 1943, 2027, 2117, 2230] (7/8); mean pairwise Jaccard 0.94; top1 dim per text [1943, 1943, 1943, 1943, 1943, 1943, 1943]; top1 mean|x|/rms 26.1; energy top1/top8 0.30/0.55; centred energy in top8 0.064; mean-energy frac 0.68; sign constant top8 0.99; tok0 amax ratio max 1.2
+- t22: in all texts [378, 1943, 2027, 2110, 2117, 2230] (6/8); mean pairwise Jaccard 0.79; top1 dim per text [2027, 2027, 2027, 2027, 2027, 2027, 2027]; top1 mean|x|/rms 28.2; energy top1/top8 0.35/0.66; centred energy in top8 0.075; mean-energy frac 0.77; sign constant top8 1.00; tok0 amax ratio max 1.0
+- t40: in all texts [378, 924, 1943, 2027, 2230] (5/8); mean pairwise Jaccard 0.66; top1 dim per text [2027, 2027, 2027, 2027, 2027, 2027, 2027]; top1 mean|x|/rms 15.2; energy top1/top8 0.10/0.28; centred energy in top8 0.060; mean-energy frac 0.54; sign constant top8 0.97; tok0 amax ratio max 1.2
+- t41: in all texts [548, 924, 940, 1943, 2230] (5/8); mean pairwise Jaccard 0.61; top1 dim per text [924, 924, 924, 1943, 924, 1943, 924]; top1 mean|x|/rms 10.7; energy top1/top8 0.06/0.17; centred energy in top8 0.102; mean-energy frac 0.49; sign constant top8 0.91; tok0 amax ratio max 1.5
+- t46: in all texts [378, 479, 569, 940, 2012] (5/8); mean pairwise Jaccard 0.73; top1 dim per text [569, 569, 569, 479, 479, 940, 940]; top1 mean|x|/rms 15.7; energy top1/top8 0.11/0.46; centred energy in top8 0.105; mean-energy frac 0.71; sign constant top8 0.99; tok0 amax ratio max 1.4
+- y: in all texts [479, 940, 1219, 1896, 2230] (5/8); mean pairwise Jaccard 0.60; top1 dim per text [2230, 1219, 2230, 2230, 1896, 1219, 2230]; top1 mean|x|/rms 9.6; energy top1/top8 0.05/0.15; centred energy in top8 0.074; mean-energy frac 0.51; sign constant top8 0.91; tok0 amax ratio max 1.4
+
+dims massive in >=3 taps: {378: ['t04', 't22', 't40', 't41', 't46', 'x0', 'y'], 2230: ['t04', 't22', 't40', 't41', 't46', 'y'], 1943: ['t04', 't22', 't40', 't41', 'x0'], 2027: ['t04', 't22', 't40', 't41', 'x0'], 2117: ['t04', 't22', 't40', 't41'], 924: ['t04', 't40', 't41', 't46'], 1896: ['t22', 't40', 't41', 'y'], 2012: ['t40', 't41', 't46'], 548: ['t40', 't41', 't46'], 479: ['t41', 't46', 'y'], 940: ['t41', 't46', 'y']}
+
+## RedHat fc column norm at massive dims / median column norm
+- x0: median 1.26; at massive {'41': 1.805, '102': 0.936, '217': 2.001, '378': 1.37, '420': 1.919, '845': 1.787, '1219': 2.336, '1389': 2.244, '1397': 2.349, '1539': 2.038, '1573': 1.758, '1943': 1.56, '2027': 1.487, '2110': 1.327}; largest columns [395, 987, 277, 1274] at [2.630000114440918, 2.5999999046325684, 2.5299999713897705, 2.440000057220459]
+- t40: median 2.21; at massive {'378': 0.665, '548': 1.143, '675': 1.158, '758': 0.971, '924': 0.563, '1206': 1.041, '1770': 1.106, '1896': 0.917, '1943': 0.566, '2012': 0.741, '2027': 0.559, '2117': 0.92, '2230': 0.578}; largest columns [1647, 1979, 1972, 1815] at [1.8600000143051147, 1.850000023841858, 1.850000023841858, 1.840000033378601]
+- t41: median 2.13; at massive {'378': 0.376, '479': 0.607, '548': 0.703, '675': 0.951, '924': 0.395, '940': 0.448, '1702': 1.042, '1770': 0.752, '1896': 0.751, '1915': 0.628, '1943': 0.314, '2012': 0.359, '2027': 0.28, '2117': 0.729, '2230': 0.325}; largest columns [1979, 1975, 1647, 956] at [2.2899999618530273, 1.9500000476837158, 1.9500000476837158, 1.940000057220459]
+- t46: median 1.20; at massive {'359': 1.316, '378': 0.873, '479': 0.962, '548': 1.058, '569': 1.231, '924': 1.135, '940': 0.971, '1448': 1.107, '1549': 1.032, '2012': 0.946, '2230': 1.046}; largest columns [1910, 1206, 208, 542] at [1.5, 1.4900000095367432, 1.4900000095367432, 1.3700000047683716]
+- y: median 1.90; at massive {'183': 0.694, '359': 0.799, '378': 0.843, '479': 0.774, '511': 0.73, '574': 0.954, '808': 0.613, '940': 0.65, '1219': 0.33, '1449': 0.486, '1665': 0.469, '1896': 0.365, '2074': 0.692, '2230': 0.416}; largest columns [785, 1160, 939, 1663] at [1.2200000286102295, 1.2100000381469727, 1.2000000476837158, 1.2000000476837158]
+
+## int8 per-row with K outlier dims in bf16 (K from other texts): rel centred error, median over texts
+| tap | K=0 | K=2 | K=4 | K=8 | K=16 | K=32 | K=64 |
+|---|---|---|---|---|---|---|---|
+| x0 | 0.067 | 0.029 | 0.020 | 0.018 | 0.015 | 0.014 | 0.011 |
+| t04 | 0.106 | 0.051 | 0.031 | 0.018 | 0.015 | 0.013 | 0.011 |
+| t22 | 0.135 | 0.070 | 0.034 | 0.022 | 0.016 | 0.012 | 0.011 |
+| t40 | 0.053 | 0.032 | 0.025 | 0.019 | 0.012 | 0.011 | 0.011 |
+| t41 | 0.042 | 0.031 | 0.026 | 0.021 | 0.013 | 0.012 | 0.011 |
+| t46 | 0.066 | 0.063 | 0.054 | 0.041 | 0.019 | 0.013 | 0.011 |
+| y | 0.036 | 0.028 | 0.018 | 0.015 | 0.013 | 0.012 | 0.011 |
+
+bf16 floor of hn (rel centred): {'test16': 0.0023, 't6_test16bos': 0.0022, 't1_prose64': 0.002, 't2_code64': 0.0019, 't3_chat64': 0.0019, 't4_num64': 0.002, 't5_rep64': 0.0021}
+
+h mean-energy frac per text: {'test16': 0.483, 't6_test16bos': 0.46, 't1_prose64': 0.333, 't2_code64': 0.256, 't3_chat64': 0.256, 't4_num64': 0.369, 't5_rep64': 0.397}

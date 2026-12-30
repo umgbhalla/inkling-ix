@@ -8,6 +8,10 @@ Visit map (from chapter 14): prelude L0-5 = visits 0-5; pass p of the loop L6-17
 
 ## 1. The states that matter
 
+![Where every important state lives, who reads it, and the two drafters' taps. Dashed = cross-pass message bank; dotted = drafter taps.](img/16-state-map.png)
+*Where every important state lives, who reads it, and the two drafters' taps. Dashed = cross-pass message bank; dotted = drafter taps.*
+
+
 A reminder of the vocabulary (chapter 13): the residual is stored as finished **blocks** plus one open **partial** (the running sum of layer outputs since the last block border, every 6 layers). A layer reads a softmax mix over blocks and partial (AttnRes). So "B3^2" below means the sum of the outputs of L12-L17 in pass 2: one block, not the full residual.
 
 | state | where (visit / trace key) | who reads it | why it exists | what we measured |
@@ -27,6 +31,19 @@ A reminder of the vocabulary (chapter 13): the residual is stored as finished **
 The super-relevant three are **B3^2**, **tap40** and **y**. y because everything needs it, B3^2 because the coda reads it heavily and it is made by a single visit, tap40 because it is the last place the loop's content is still close to token space. The rest are either the restart point (x0, B1), the scratch space (B2, B3^0/1), or near-copies of y (f46, B4).
 
 ## 2. The loop, explained through these states
+
+![Each visit's write against its input. Only L17 in pass 2 writes nearly orthogonally (cos 0.03-0.11), on all 6 texts [M].](img/16-write-cos.png)
+*Each visit's write against its input. Only L17 in pass 2 writes nearly orthogonally (cos 0.03-0.11), on all 6 texts [M].*
+
+![Left: per token, B3 barely moves from pass 0 to 1 but rotates from pass 1 to 2. Right: pass 2 drops the three massive dims [M].](img/16-rotation.png)
+*Left: per token, B3 barely moves from pass 0 to 1 but rotates from pass 1 to 2. Right: pass 2 drops the three massive dims [M].*
+
+![Same layer, next pass. Writes agree (cos 0.6-0.97) until L16, then L17 pass 2 flips sign (cos -0.35 to -0.55) and keeps only about 2 of 8 experts [M].](img/16-pass-compare.png)
+*Same layer, next pass. Writes agree (cos 0.6-0.97) until L16, then L17 pass 2 flips sign (cos -0.35 to -0.55) and keeps only about 2 of 8 experts [M].*
+
+![What each later pass takes from the previous pass: weight on B2 (the rest is B3), per layer and stream, mean over 5 texts. Queries read B3; k/v at L7-9 and L14-15 pull B2 [M].](img/16-bank-routing.png)
+*What each later pass takes from the previous pass: weight on B2 (the rest is B3), per layer and stream, mean over 5 texts. Queries read B3; k/v at L7-9 and L14-15 pull B2 [M].*
+
 
 **Restart.** Every pass starts again from (blocks = [x0], partial = B1) [S refmath §5]. B1 is bit-identical in all three passes [M]. Later passes learn about earlier passes only through the bank.
 
@@ -49,6 +66,10 @@ The super-relevant three are **B3^2**, **tap40** and **y**. y because everything
 **Coda read.** The coda reads B3^2 through its q and k streams: L18-22 single-query weight 0.27-0.59, L23 q 0.67-0.82, L23 k 0.46-0.55 [M]. The L23 v stream barely reads it (0.002-0.010) and is almost all x0 [M]. The output query weights B4 0.79-0.85, B3^2 0.08-0.14, B2^2 about 0.01 [M].
 
 ## 3. Drafters: what they read, and whether it is right
+
+![Left: stopping before the coda loses the answer. Middle: tap precision options. Right: feeding the real drafters anything but the partial they get today makes them worse [M, from the findings files].](img/16-measured.png)
+*Left: stopping before the coda loses the answer. Middle: tap precision options. Right: feeding the real drafters anything but the partial they get today makes them worse [M, from the findings files].*
+
 
 | drafter | fc input, in order | trace keys | fc |
 |---|---|---|---|
@@ -77,6 +98,10 @@ These runs are on short contexts and are not comparable to the engine's 4.18/4.6
 - Dense t+2..t+4 probes are close to chance at this sample size [M]. The drafters read taps through attention over all past positions, which these per-position linear probes cannot see. Acceptance tests decide.
 
 ## 4. Second-order findings
+
+![Effective rank of each state after removing the mean: all are high, so low-rank compression of messages or drafter rings fails [M].](img/16-rank.png)
+*Effective rank of each state after removing the mean: all are high, so low-rank compression of messages or drafter rings fails [M].*
+
 
 **Adaptive passes: not per-token from pass deltas.**
 - Evidence: exit-after-pass-p (output query over the blocks present after pass p) agrees with the final top-1 0.20 / 0.25 / 0.39 after passes 0/1/2, against 0.87-1.00 for B4 [M] ([convergence](loop-states/findings/convergence.md)). Easy tokens rotate B3 *more*: on the repeated span cos(B3^1, B3^2) falls 0.20 → 0.02 on 13 of 13 pairs while the loss falls 2.22 → 0.30 nats [M]. The B2 step ratio does fall there (1.14 → 0.72, 12 of 13) [M], but over all text, holding position fixed, its link to loss is weak (pooled rho 0.23; it holds on prose, chat and numbers, not on code) [M].
@@ -120,3 +145,5 @@ These runs are on short contexts and are not comparable to the engine's 4.18/4.6
 6. **Base checkpoint and long context.** All of this is the Instruct checkpoint at T ≤ 64. Rotation deepens with position (cos 0.21-0.27 at tokens 1-15, 0.05-0.13 at 32-63 [M]), so long contexts may push it further.
 
 Caveats: 7 short texts, one checkpoint, CPU reference (sum order not pinned), no ablations run. Every serving claim marked [E] is a prediction until tested.
+
+Figures: `RUNS=<trace dir> python -I docs/walk/loop-states/figs.py` regenerates every image above from the traces.
